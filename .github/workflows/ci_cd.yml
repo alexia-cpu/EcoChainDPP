@@ -58,16 +58,9 @@ jobs:
             echo "Encara no hi ha tests creats, saltant..."
           fi
 
-      # Deploy
-      - name: Deploy to FIB VM via SSH
-        uses: appleboy/ssh-action@master
-        with:
-          host: ${{ secrets.VM_HOST }}
-          username: ${{ secrets.VM_USER }}
-          key: ${{ secrets.VM_SSH_KEY }}
-          port: ${{ secrets.VM_PORT }}
-          script: |
-            cd /ruta/del/projecte
-            git pull origin main
-            # Comanda per actualitzar els contenidors o Kubernetes
-            sudo k3s kubectl apply -f k8s/
+      # Deploy local directe (ja que estem al self-hosted runner de la VM)
+      - name: Update code and apply Kubernetes manifests
+        run: |
+          cd /ruta/on/tens/el/projecte/clonat
+          git pull origin main
+          sudo k3s kubectl apply -f k8s/
