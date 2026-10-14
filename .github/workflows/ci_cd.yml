@@ -34,3 +34,32 @@ jobs:
         run: |
           echo Add other actions to build,
           echo test, and deploy your project.
+        
+      # Test
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run tests
+        run: |
+          pytest
+
+      # Deploy
+      - name: Deploy to FIB VM via SSH
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          port: ${{ secrets.VM_PORT }}
+          script: |
+            cd /ruta/del/projecte
+            git pull origin main
+            # Comanda per actualitzar els contenidors o Kubernetes
+            sudo k3s kubectl apply -f k8s/
