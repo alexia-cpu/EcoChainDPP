@@ -61,6 +61,6 @@ jobs:
       # Deploy local directe (ja que estem al self-hosted runner de la VM)
       - name: Update code and apply Kubernetes manifests
         run: |
-          cd /ruta/on/tens/el/projecte/clonat
+          cd /EcoChainDPP
           git pull origin main
           sudo k3s kubectl apply -f k8s/
