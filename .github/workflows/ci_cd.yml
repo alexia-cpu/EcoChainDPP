@@ -52,7 +52,11 @@ jobs:
 
       - name: Run tests
         run: |
-          pytest
+          if [ -d "tests" ] || ls test_*.py 1> /dev/null 2>&1; then
+            pytest
+          else
+            echo "Encara no hi ha tests creats, saltant..."
+          fi
 
       # Deploy
       - name: Deploy to FIB VM via SSH
