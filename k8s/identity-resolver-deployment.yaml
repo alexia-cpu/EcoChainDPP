@@ -17,7 +17,8 @@ spec:
     spec:
       containers:
       - name: identity-resolver
-        image: ghcr.io/alexia-cpu/ecochain-identity-resolver:latest # (Canviar per la imatge real quan la tinguin)
+        image: ecochain-identity-resolver:latest # (Canviar per la imatge real quan la tinguin)
+        imagePullPolicy: Never # <--- AIXÒ ÉS CLAU: li diu a K3s que busqui localment i no a internet
         ports:
         - containerPort: 8080
         env:
