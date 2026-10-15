@@ -1,0 +1,92 @@
+openapi: 3.1.0
+info:
+  title: EcoChain Identity Resolver
+  version: 0.3.0
+  summary: Resolución del identificador del QR a sus credenciales (UNTP Identity Resolver)
+  description: |
+    Implementación mínima del Identity Resolver de UNTP
+    (https://untp.unece.org/docs/specification/IdentityResolver).
+
+    El QR de cada envase contiene `https://id.ecochain.local/dpp/{itemId}`, que es el
+    `credentialSubject.id` del DPP. El resolver **no verifica** nada: solo devuelve dónde
+    están las credenciales; el cliente (punto limpio, app) las descarga y las verifica.
+
+    Tipos de enlace (UNTP: `linkType` MUST ser URI http(s) absoluta), lista UN/CEFACT:
+    - `https://test.uncefact.org/vocabulary/link-type/dpp` → Digital Product Passport
+    - `https://test.uncefact.org/vocabulary/link-type/dte` → eventos de trazabilidad
+    - `https://test.uncefact.org/vocabulary/link-type/dfr` → registro de la instalación (futuro)
+
+    Se despliega como servicio aparte en Kubernetes (contenedor ligero), con su propio host.
+servers:
+  - url: https://id.ecochain.local
+paths:
+  /dpp/{itemId}:
+    get:
+      summary: Resolver el identificador de un envase
+      description: |
+        - Sin `linkType`: redirección (`302`) al enlace por defecto, la página/credencial del DPP.
+        - `linkType=linkset` o `all`: devuelve el linkset completo (RFC 9264).
+        - `linkType=dpp` / `dte` (o la URI completa): redirección (`302`) a ese enlace.
+        El linkset incluye la versión de cada credencial y el enlace por defecto apunta siempre a la última.
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: linkType
+          in: query
+          required: false
+          schema: { type: string, examples: [linkset, all, dpp, dte, 'https://test.uncefact.org/vocabulary/link-type/dpp'] }
+      responses:
+        '200':
+          description: Linkset (solo con linkType=linkset|all)
+          content:
+            application/linkset+json:
+              schema: { $ref: '#/components/schemas/Linkset' }
+              example:
+                linkset:
+                  - anchor: https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
+                    https://test.uncefact.org/vocabulary/link-type/dpp:
+                      - href: https://api.ecochain.local/v1/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
+                        type: application/vc+jwt
+                        title: Digital Product Passport (versión vigente)
+                        hreflang: [es]
+                        default: true
+                    https://test.uncefact.org/vocabulary/link-type/dte:
+                      - href: https://api.ecochain.local/v1/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12/events
+                        type: application/json
+                        title: Eventos de trazabilidad (EPCIS)
+        '302':
+          description: Redirección al enlace pedido o al enlace por defecto
+          headers:
+            Location: { schema: { type: string, format: uri } }
+            Link:
+              description: Enlace al linkset (rel="linkset")
+              schema: { type: string }
+        '404':
+          description: Identificador desconocido
+components:
+  schemas:
+    LinkTarget:
+      type: object
+      required: [href]
+      properties:
+        href: { type: string, format: uri }
+        type: { type: string, description: Media type IANA }
+        title: { type: string }
+        hreflang: { type: array, items: { type: string } }
+        default: { type: boolean }
+    Linkset:
+      type: object
+      required: [linkset]
+      properties:
+        linkset:
+          type: array
+          items:
+            type: object
+            required: [anchor]
+            properties:
+              anchor: { type: string, format: uri }
+            additionalProperties:
+              type: array
+              items: { $ref: '#/components/schemas/LinkTarget' }

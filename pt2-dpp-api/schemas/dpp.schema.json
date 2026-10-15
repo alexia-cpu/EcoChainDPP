@@ -1,0 +1,313 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://api.ecochain.local/schemas/dpp/0.2.0/dpp.schema.json",
+  "title": "EcoChain DPP — perfil de UNTP Digital Product Passport v0.8.0",
+  "description": "Payload de la Verifiable Credential (W3C VCDM 2.0) de un DPP. Usa las clases y nombres de propiedad de UNTP DPP v0.8.0 (https://untp.unece.org/docs/specification/product-passport) y añade restricciones propias de EcoChain: un DPP por unidad (idGranularity=item), embalaje obligatorio y características de reciclaje en 'characteristics'. Todo DPP válido aquí debería ser válido también contra el esquema oficial de UNTP.",
+  "$ref": "#/$defs/DigitalProductPassport",
+  "$defs": {
+    "DigitalProductPassport": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["@context", "type", "id", "issuer", "validFrom", "name", "credentialSubject"],
+      "properties": {
+        "@context": {
+          "type": "array",
+          "prefixItems": [
+            { "const": "https://www.w3.org/ns/credentials/v2" },
+            { "const": "https://vocabulary.uncefact.org/untp/0.8.0/context/" }
+          ],
+          "items": { "type": "string" },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "type": {
+          "type": "array",
+          "items": { "type": "string" },
+          "allOf": [
+            { "contains": { "const": "DigitalProductPassport" } },
+            { "contains": { "const": "VerifiableCredential" } }
+          ]
+        },
+        "id": { "type": "string", "format": "uri" },
+        "name": { "type": "string", "minLength": 1 },
+        "issuer": { "$ref": "#/$defs/IssuerParty" },
+        "validFrom": { "type": "string", "format": "date-time" },
+        "validUntil": { "type": "string", "format": "date-time" },
+        "credentialStatus": { "$ref": "#/$defs/BitstringStatusListEntry" },
+        "credentialSubject": { "$ref": "#/$defs/Product" }
+      }
+    },
+    "IssuerParty": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "name"],
+      "properties": {
+        "type": { "type": "array", "items": { "type": "string" }, "contains": { "const": "Party" } },
+        "id": {
+          "type": "string",
+          "pattern": "^did:web:",
+          "description": "DID del emisor. EcoChain aloja un did:web por entidad: did:web:api.ecochain.local:v1:entities:{entityId}"
+        },
+        "name": { "type": "string" }
+      }
+    },
+    "IdentifierScheme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "type": { "type": "array", "items": { "type": "string" } },
+        "id": { "type": "string", "format": "uri" },
+        "name": { "type": "string" }
+      }
+    },
+    "Classification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "name", "idScheme"],
+      "properties": {
+        "type": { "type": "array", "items": { "type": "string" } },
+        "id": { "type": "string", "format": "uri" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "definition": { "type": "string" },
+        "idScheme": { "$ref": "#/$defs/IdentifierScheme" }
+      }
+    },
+    "Country": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["countryCode"],
+      "properties": {
+        "countryCode": { "type": "string", "pattern": "^[A-Z]{2}$", "description": "ISO 3166-1 alpha-2" },
+        "countryName": { "type": "string" }
+      }
+    },
+    "Facility": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "name"],
+      "properties": {
+        "type": { "type": "array", "items": { "type": "string" } },
+        "id": { "type": "string", "format": "uri" },
+        "name": { "type": "string" },
+        "registeredId": { "type": "string" }
+      }
+    },
+    "Party": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "name"],
+      "properties": {
+        "type": { "type": "array", "items": { "type": "string" } },
+        "id": { "type": "string", "format": "uri" },
+        "name": { "type": "string" },
+        "registeredId": { "type": "string" },
+        "idScheme": { "$ref": "#/$defs/IdentifierScheme" },
+        "registrationCountry": { "$ref": "#/$defs/Country" }
+      }
+    },
+    "PartyRole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "party"],
+      "properties": {
+        "role": { "type": "string", "description": "Código de la lista UN/CEFACT party-role (p. ej. manufacturer)" },
+        "party": { "$ref": "#/$defs/Party" }
+      }
+    },
+    "Measure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "unit"],
+      "properties": {
+        "value": { "type": "number" },
+        "upperTolerance": { "type": "number" },
+        "lowerTolerance": { "type": "number" },
+        "unit": { "type": "string", "description": "Código UNECE Rec 20 (GRM gramo, KGM kilogramo, MLT mililitro…)" }
+      }
+    },
+    "Dimension": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "weight": { "$ref": "#/$defs/Measure" },
+        "length": { "$ref": "#/$defs/Measure" },
+        "width": { "$ref": "#/$defs/Measure" },
+        "height": { "$ref": "#/$defs/Measure" },
+        "volume": { "$ref": "#/$defs/Measure" }
+      }
+    },
+    "Material": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["name", "originCountry", "materialType", "massFraction"],
+      "properties": {
+        "name": { "type": "string" },
+        "originCountry": { "$ref": "#/$defs/Country" },
+        "materialType": { "$ref": "#/$defs/Classification" },
+        "massFraction": { "type": "number", "minimum": 0, "maximum": 1, "description": "La suma de todas las fracciones debe ser 1 (se valida en código)." },
+        "mass": { "$ref": "#/$defs/Measure" },
+        "recycledMassFraction": { "type": "number", "minimum": 0, "maximum": 1 },
+        "hazardous": { "type": "boolean" }
+      }
+    },
+    "Package": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["description", "dimensions", "materialUsed"],
+      "properties": {
+        "description": { "type": "string" },
+        "dimensions": { "$ref": "#/$defs/Dimension" },
+        "materialUsed": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Material" } },
+        "performanceClaim": { "type": "array", "items": { "$ref": "#/$defs/Claim" } }
+      }
+    },
+    "ConformityTopic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "type": { "type": "array", "items": { "type": "string" } },
+        "id": { "type": "string", "format": "uri", "description": "De https://test.uncefact.org/vocabulary/conformity-topics/" },
+        "name": { "type": "string" },
+        "definition": { "type": "string" }
+      }
+    },
+    "Criterion": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "name", "criteriaType", "conformityTopic"],
+      "properties": {
+        "type": { "type": "array", "items": { "type": "string" } },
+        "criteriaType": { "enum": ["scheme-criterion", "scheme-profile", "published-standard", "regulation", "other-published-document"] },
+        "id": { "type": "string", "format": "uri" },
+        "name": { "type": "string" },
+        "conformityTopic": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ConformityTopic" } }
+      }
+    },
+    "Performance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "metric": {
+          "type": "object",
+          "required": ["id", "name"],
+          "properties": {
+            "type": { "type": "array", "items": { "type": "string" } },
+            "id": { "type": "string", "format": "uri" },
+            "name": { "type": "string" }
+          }
+        },
+        "measure": { "$ref": "#/$defs/Measure" },
+        "score": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code"],
+          "properties": { "code": { "type": "string" }, "rank": { "type": "integer" }, "definition": { "type": "string" } }
+        },
+        "determination": { "enum": ["pass", "fail", "conditional", "indeterminate"] },
+        "qualitativeFinding": { "type": "string" }
+      },
+      "dependentRequired": { "measure": ["metric"] }
+    },
+    "Link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["linkURL", "linkName"],
+      "properties": {
+        "linkURL": { "type": "string", "format": "uri" },
+        "linkName": { "type": "string" },
+        "digestMultibase": { "type": "string" },
+        "mediaType": { "type": "string" },
+        "linkType": { "type": "string", "pattern": "^https?://", "description": "UNTP: MUST ser URI http(s) absoluta" }
+      }
+    },
+    "Claim": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "name", "referenceCriteria", "claimDate", "claimedPerformance"],
+      "properties": {
+        "type": { "type": "array", "items": { "type": "string" } },
+        "id": { "type": "string", "format": "uri" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "referenceCriteria": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Criterion" } },
+        "claimDate": { "type": "string", "format": "date" },
+        "claimedPerformance": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Performance" } },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/Link" } }
+      }
+    },
+    "PackagingType": {
+      "type": "string",
+      "description": "Clases del modelo de ML (PT1). PROVISIONAL: acordar la lista final con PT1.",
+      "enum": ["PET_BOTTLE_CLEAR", "PET_BOTTLE_COLORED", "HDPE_BOTTLE", "ALUMINIUM_CAN", "STEEL_CAN", "GLASS_BOTTLE", "LIQUID_CARTON", "OTHER"]
+    },
+    "WasteStream": {
+      "type": "string",
+      "description": "Contenedor de destino según el sistema de recogida en España.",
+      "enum": ["YELLOW", "GREEN", "BLUE", "BROWN", "GREY", "CLEAN_POINT"]
+    },
+    "EcoChainCharacteristics": {
+      "type": "object",
+      "description": "Extensión EcoChain dentro de Product.characteristics (objeto abierto en UNTP).",
+      "additionalProperties": true,
+      "required": ["packagingType", "wasteStream", "recyclable"],
+      "properties": {
+        "packagingType": { "$ref": "#/$defs/PackagingType" },
+        "wasteStream": { "$ref": "#/$defs/WasteStream" },
+        "recyclable": { "type": "boolean" },
+        "recyclingInstructions": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "Product": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "id", "name", "idScheme", "idGranularity", "itemNumber", "batchNumber", "productCategory", "producedAtFacility", "countryOfProduction", "relatedParty", "packaging", "characteristics"],
+      "properties": {
+        "type": { "type": "array", "items": { "type": "string" }, "contains": { "const": "Product" } },
+        "id": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://id\\.ecochain\\.local/dpp/[0-9a-f-]{36}$",
+          "description": "Identificador del envase = URL que va en el QR y que resuelve el Identity Resolver."
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string" },
+        "idScheme": { "$ref": "#/$defs/IdentifierScheme" },
+        "idGranularity": { "const": "item", "description": "EcoChain exige DPP por unidad para impedir el doble reciclaje." },
+        "itemNumber": { "type": "string", "format": "uuid" },
+        "batchNumber": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "modelNumber": { "type": "string" },
+        "productCategory": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Classification" } },
+        "producedAtFacility": { "$ref": "#/$defs/Facility" },
+        "countryOfProduction": { "$ref": "#/$defs/Country" },
+        "productionDate": { "type": "string", "format": "date" },
+        "relatedParty": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PartyRole" },
+          "contains": { "type": "object", "properties": { "role": { "const": "manufacturer" } } },
+          "description": "Debe incluir el fabricante; su party.id debe coincidir con el issuer de la credencial."
+        },
+        "dimensions": { "$ref": "#/$defs/Dimension" },
+        "materialProvenance": { "type": "array", "items": { "$ref": "#/$defs/Material" } },
+        "packaging": { "$ref": "#/$defs/Package" },
+        "characteristics": { "$ref": "#/$defs/EcoChainCharacteristics" },
+        "performanceClaim": { "type": "array", "items": { "$ref": "#/$defs/Claim" } },
+        "relatedDocument": { "type": "array", "items": { "$ref": "#/$defs/Link" } }
+      }
+    },
+    "BitstringStatusListEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "statusPurpose", "statusListIndex", "statusListCredential"],
+      "properties": {
+        "type": { "const": "BitstringStatusListEntry" },
+        "id": { "type": "string", "format": "uri" },
+        "statusPurpose": { "type": "string" },
+        "statusListIndex": { "type": "string", "pattern": "^[0-9]+$" },
+        "statusListCredential": { "type": "string", "format": "uri" }
+      }
+    }
+  }
+}
