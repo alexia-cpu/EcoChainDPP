@@ -58,7 +58,20 @@ jobs:
             echo "Encara no hi ha tests creats, saltant..."
           fi
 
-      # Deploy local directe (ja que estem al self-hosted runner de la VM)
+     # 1. Construeix la imatge de Docker localment
+      - name: Build Docker image
+        run: |
+          cd ~/EcoChainDPP
+          docker build -t ecochain-identity-resolver:latest .
+
+      # 2. (Opcional si fas servir K3s local amb containerd) Exportar i importar la imatge a K3s
+      - name: Import image to K3s
+        run: |
+          docker save ecochain-identity-resolver:latest -o /tmp/resolver.tar
+          sudo k3s ctr images import /tmp/resolver.tar
+          rm /tmp/resolver.tar
+
+      # 3. Actualitza codi i aplica manifestos a K3s
       - name: Update code and apply Kubernetes manifests
         run: |
           cd ~/EcoChainDPP
