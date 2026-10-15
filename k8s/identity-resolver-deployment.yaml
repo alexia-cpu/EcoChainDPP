@@ -1,1 +1,40 @@
-
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-resolver
+  namespace: default
+  labels:
+    app: identity-resolver
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identity-resolver
+  template:
+    metadata:
+      labels:
+        app: identity-resolver
+    spec:
+      containers:
+      - name: identity-resolver
+        image: ghcr.io/alexia-cpu/ecochain-identity-resolver:latest # (Canviar per la imatge real quan la tinguin)
+        ports:
+        - containerPort: 8080
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: ecochain-secrets
+              key: database-url
+        - name: BLOCKCHAIN_NODE_URL
+          valueFrom:
+            secretKeyRef:
+              name: ecochain-secrets
+              key: blockchain-node-url
+        resources:
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
