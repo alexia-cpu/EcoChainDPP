@@ -58,20 +58,28 @@ jobs:
             echo "Encara no hi ha tests creats, saltant..."
           fi
 
-     # 1. Construeix la imatge de Docker localment
+     # Construeix la imatge de Docker localment
       - name: Build Docker image
         run: |
           cd ~/EcoChainDPP
-          docker build -t ecochain-identity-resolver:latest .
+          if [ -f Dockerfile ]; then
+            docker build -t ecochain-identity-resolver:latest .
+          else
+            echo "Encara no hi ha Dockerfile, saltant construcció..."
+          fi
 
-      # 2. (Opcional si fas servir K3s local amb containerd) Exportar i importar la imatge a K3s
+      # (Opcional si fas servir K3s local amb containerd) Exportar i importar la imatge a K3s
       - name: Import image to K3s
         run: |
-          docker save ecochain-identity-resolver:latest -o /tmp/resolver.tar
-          sudo k3s ctr images import /tmp/resolver.tar
-          rm /tmp/resolver.tar
+          if docker image inspect ecochain-identity-resolver:latest >/dev/null 2>&1; then
+            docker save ecochain-identity-resolver:latest -o /tmp/resolver.tar
+            sudo k3s ctr images import /tmp/resolver.tar
+            rm /tmp/resolver.tar
+          else
+            echo "No hi ha imatge per importar a K3s, saltant..."
+          fi
 
-      # 3. Actualitza codi i aplica manifestos a K3s
+      # Actualitza codi i aplica manifestos a K3s
       - name: Update code and apply Kubernetes manifests
         run: |
           cd ~/EcoChainDPP
