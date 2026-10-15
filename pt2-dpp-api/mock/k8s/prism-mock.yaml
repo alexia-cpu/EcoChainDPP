@@ -1,0 +1,66 @@
+# Mock de la API de EcoChain (Prism) en Kubernetes — para que PT3 lo despliegue en las máquinas de la FIB.
+#
+# 1) Crear/actualizar el ConfigMap con las especificaciones (desde la raíz del repo):
+#      kubectl create namespace ecochain --dry-run=client -o yaml | kubectl apply -f -
+#      kubectl -n ecochain create configmap ecochain-api-spec \
+#        --from-file=dist/openapi.bundled.yaml --from-file=dist/resolver.openapi.yaml \
+#        --dry-run=client -o yaml | kubectl apply -f -
+# 2) Desplegar:
+#      kubectl apply -f mock/k8s/prism-mock.yaml
+# 3) Tras cambiar la especificación: repetir el paso 1 y
+#      kubectl -n ecochain rollout restart deployment/ecochain-api-mock
+#
+# Acceso: NodePort 30410 (API) y 30411 (resolver) en la IP de cualquier nodo.
+# Si el clúster tiene Ingress, PT3 puede cambiar el Service a ClusterIP y publicarlo por Ingress.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecochain-api-mock
+  namespace: ecochain
+  labels: { app: ecochain-api-mock }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: ecochain-api-mock }
+  template:
+    metadata:
+      labels: { app: ecochain-api-mock }
+    spec:
+      containers:
+        - name: api
+          image: stoplight/prism:5
+          args: ["mock", "-h", "0.0.0.0", "-p", "4010", "/spec/openapi.bundled.yaml"]
+          ports: [{ containerPort: 4010, name: api }]
+          volumeMounts: [{ name: spec, mountPath: /spec, readOnly: true }]
+          readinessProbe:
+            tcpSocket: { port: 4010 }
+            initialDelaySeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+        - name: resolver
+          image: stoplight/prism:5
+          args: ["mock", "-h", "0.0.0.0", "-p", "4011", "/spec/resolver.openapi.yaml"]
+          ports: [{ containerPort: 4011, name: resolver }]
+          volumeMounts: [{ name: spec, mountPath: /spec, readOnly: true }]
+          readinessProbe:
+            tcpSocket: { port: 4011 }
+            initialDelaySeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+      volumes:
+        - name: spec
+          configMap: { name: ecochain-api-spec }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ecochain-api-mock
+  namespace: ecochain
+spec:
+  type: NodePort
+  selector: { app: ecochain-api-mock }
+  ports:
+    - { name: api, port: 4010, targetPort: 4010, nodePort: 30410 }
+    - { name: resolver, port: 4011, targetPort: 4011, nodePort: 30411 }

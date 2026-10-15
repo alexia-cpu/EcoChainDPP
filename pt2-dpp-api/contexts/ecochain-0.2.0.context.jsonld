@@ -1,0 +1,11 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "@protected": true,
+    "ecochain": "https://api.ecochain.local/voc/",
+    "packagingType": { "@id": "ecochain:packagingType" },
+    "wasteStream": { "@id": "ecochain:wasteStream" },
+    "recyclable": { "@id": "ecochain:recyclable", "@type": "http://www.w3.org/2001/XMLSchema#boolean" },
+    "recyclingInstructions": { "@id": "ecochain:recyclingInstructions" }
+  }
+}

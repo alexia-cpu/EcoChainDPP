@@ -1,0 +1,20 @@
+# Mock de la API de EcoChain con Prism, en contenedores.
+# Uso (desde la raíz del repo):  docker compose -f mock/docker-compose.yml up
+services:
+  api-mock:
+    image: stoplight/prism:5
+    command: mock -h 0.0.0.0 -p 4010 /spec/openapi.bundled.yaml
+    ports:
+      - "4010:4010"
+    volumes:
+      - ../dist:/spec:ro
+    restart: unless-stopped
+
+  resolver-mock:
+    image: stoplight/prism:5
+    command: mock -h 0.0.0.0 -p 4011 /spec/resolver.openapi.yaml
+    ports:
+      - "4011:4011"
+    volumes:
+      - ../dist:/spec:ro
+    restart: unless-stopped

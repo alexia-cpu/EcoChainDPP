@@ -1,0 +1,505 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" contentStyleType="text/css" height="1771px" preserveAspectRatio="none" style="width:3049px;height:1771px;background:#FFFFFF;" version="1.1" viewBox="0 0 3049 1771" width="3049px" zoomAndPan="magnify"><defs/><g><rect fill="none" height="26.9395" id="_title" style="stroke:none;stroke-width:1.0;" width="350" x="1342.5" y="5"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="340" x="1347.5" y="23.5625">EcoChain DPP — Modelo de datos de la API v0.3.0</text><!--MD5=[0252127ccc0c235873f63cf35bfb6a64]
+cluster Identidad y acceso--><g id="cluster_Identidad y acceso"><rect fill="none" height="636" rx="2.5" ry="2.5" style="stroke:#000000;stroke-width:1.5;" width="310" x="1625" y="53.4395"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="128" x="1716" y="69.002">Identidad y acceso</text></g><!--MD5=[8d2311b0974cde76a6a97f8ddfaaa3d4]
+cluster Pasaporte (perfil UNTP DPP v0.8.0)--><g id="cluster_Pasaporte (perfil UNTP DPP v0.8.0)"><rect fill="none" height="1239.5" rx="2.5" ry="2.5" style="stroke:#000000;stroke-width:1.5;" width="985" x="616" y="525.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="241" x="988" y="541.502">Pasaporte (perfil UNTP DPP v0.8.0)</text></g><!--MD5=[a751e46644c7ac0130917d0d779a3d29]
+cluster Trazabilidad (EPCIS 2.0)--><g id="cluster_Trazabilidad (EPCIS 2.0)"><rect fill="none" height="432" rx="2.5" ry="2.5" style="stroke:#000000;stroke-width:1.5;" width="268" x="2055" y="44.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="166" x="2106" y="60.502">Trazabilidad (EPCIS 2.0)</text></g><!--MD5=[fcf781acb0911c025d6cf55df7dc0c88]
+cluster Reciclaje--><g id="cluster_Reciclaje"><rect fill="none" height="610.5" rx="2.5" ry="2.5" style="stroke:#000000;stroke-width:1.5;" width="585" x="7" y="70.4395"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="61" x="269" y="86.002">Reciclaje</text></g><!--MD5=[a9177b8d9e675a4ef9a13d65a19c67f4]
+cluster Enumeraciones--><g id="cluster_Enumeraciones"><rect fill="none" height="432" rx="2.5" ry="2.5" style="stroke:#000000;stroke-width:1.5;" width="440" x="2603" y="44.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" font-weight="bold" lengthAdjust="spacing" textLength="108" x="2769" y="60.502">Enumeraciones</text></g><!--MD5=[3fd616f346a44cd59a91eb10b19e157c]
+class User--><g id="elem_User"><rect codeLine="10" fill="#F1F1F1" height="124.6973" id="User" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="230" x="1641" y="88.4395"/><ellipse cx="1736.75" cy="104.4395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M1739.7188,110.0801 Q1739.1406,110.377 1738.5,110.5176 Q1737.8594,110.6738 1737.1563,110.6738 Q1734.6563,110.6738 1733.3281,109.0332 Q1732.0156,107.377 1732.0156,104.252 Q1732.0156,101.127 1733.3281,99.4707 Q1734.6563,97.8145 1737.1563,97.8145 Q1737.8594,97.8145 1738.5,97.9707 Q1739.1563,98.127 1739.7188,98.4238 L1739.7188,101.1426 Q1739.0938,100.5645 1738.5,100.2988 Q1737.9063,100.0176 1737.2813,100.0176 Q1735.9375,100.0176 1735.25,101.0957 Q1734.5625,102.1582 1734.5625,104.252 Q1734.5625,106.3457 1735.25,107.4238 Q1735.9375,108.4863 1737.2813,108.4863 Q1737.9063,108.4863 1738.5,108.2207 Q1739.0938,107.9395 1739.7188,107.3613 L1739.7188,110.0801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="30" x="1757.25" y="109.5322">User</text><line style="stroke:#181818;stroke-width:0.5;" x1="1642" x2="1870" y1="120.4395" y2="120.4395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="87" x="1647" y="138.002">userId : UUID</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="83" x="1647" y="154.9414">email : string</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="135" x="1647" y="171.8809">displayName : string</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="64" x="1647" y="188.8203">role : Role</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="218" x="1647" y="205.7598">walletAddress : EthAddress [0..1]</text></g><!--MD5=[be996cdb8e6bf2fc7cb89c555f2cd144]
+class Entity--><g id="elem_Entity"><rect codeLine="17" fill="#F1F1F1" height="175.5156" id="Entity" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="224" x="1642" y="284.9395"/><ellipse cx="1731.25" cy="300.9395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M1734.2188,306.5801 Q1733.6406,306.877 1733,307.0176 Q1732.3594,307.1738 1731.6563,307.1738 Q1729.1563,307.1738 1727.8281,305.5332 Q1726.5156,303.877 1726.5156,300.752 Q1726.5156,297.627 1727.8281,295.9707 Q1729.1563,294.3145 1731.6563,294.3145 Q1732.3594,294.3145 1733,294.4707 Q1733.6563,294.627 1734.2188,294.9238 L1734.2188,297.6426 Q1733.5938,297.0645 1733,296.7988 Q1732.4063,296.5176 1731.7813,296.5176 Q1730.4375,296.5176 1729.75,297.5957 Q1729.0625,298.6582 1729.0625,300.752 Q1729.0625,302.8457 1729.75,303.9238 Q1730.4375,304.9863 1731.7813,304.9863 Q1732.4063,304.9863 1733,304.7207 Q1733.5938,304.4395 1734.2188,303.8613 L1734.2188,306.5801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="37" x="1751.75" y="306.0322">Entity</text><line style="stroke:#181818;stroke-width:0.5;" x1="1643" x2="1865" y1="316.9395" y2="316.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="96" x="1648" y="334.502">entityId : UUID</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="85" x="1648" y="351.4414">name : string</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="113" x="1648" y="368.3809">type : EntityType</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="166" x="1648" y="385.3203">registeredId : string [0..1]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="55" x="1648" y="402.2598">did : Did</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="212" x="1648" y="419.1992">publicKeyJwk : JWK secp256k1</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="164" x="1648" y="436.1387">ethAddress : EthAddress</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="80" x="1648" y="453.0781">active : bool</text></g><!--MD5=[43c8f1a0fc32bc4cc627a6005b434efa]
+class DidDocument--><g id="elem_DidDocument"><rect codeLine="27" fill="#F1F1F1" height="117.2168" id="DidDocument" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="278" x="1641" y="556.4395"/><ellipse cx="1731.25" cy="577.1689" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M1734.2188,582.8096 Q1733.6406,583.1064 1733,583.2471 Q1732.3594,583.4033 1731.6563,583.4033 Q1729.1563,583.4033 1727.8281,581.7627 Q1726.5156,580.1064 1726.5156,576.9814 Q1726.5156,573.8564 1727.8281,572.2002 Q1729.1563,570.5439 1731.6563,570.5439 Q1732.3594,570.5439 1733,570.7002 Q1733.6563,570.8564 1734.2188,571.1533 L1734.2188,573.8721 Q1733.5938,573.2939 1733,573.0283 Q1732.4063,572.7471 1731.7813,572.7471 Q1730.4375,572.7471 1729.75,573.8252 Q1729.0625,574.8877 1729.0625,576.9814 Q1729.0625,579.0752 1729.75,580.1533 Q1730.4375,581.2158 1731.7813,581.2158 Q1732.4063,581.2158 1733,580.9502 Q1733.5938,580.6689 1734.2188,580.0908 L1734.2188,582.8096 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="58" x="1767.25" y="573.0645">«did:web»</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="89" x="1751.75" y="589.5215">DidDocument</text><line style="stroke:#181818;stroke-width:0.5;" x1="1642" x2="1918" y1="597.8984" y2="597.8984"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="46" x="1647" y="615.4609">id : Did</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="253" x="1647" y="632.4004">verificationMethod : JsonWebKey[1..*]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="169" x="1647" y="649.3398">assertionMethod : string[]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="266" x="1647" y="666.2793">alsoKnownAs : "eip155:chainId:address"</text></g><!--MD5=[0045e1fe05c294ed8c1d91cd631f7a60]
+class DPPRecord--><g id="elem_DPPRecord"><rect codeLine="36" fill="#F1F1F1" height="107.7578" id="DPPRecord" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="245" x="1339.5" y="560.9395"/><ellipse cx="1420.25" cy="576.9395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M1423.2188,582.5801 Q1422.6406,582.877 1422,583.0176 Q1421.3594,583.1738 1420.6563,583.1738 Q1418.1563,583.1738 1416.8281,581.5332 Q1415.5156,579.877 1415.5156,576.752 Q1415.5156,573.627 1416.8281,571.9707 Q1418.1563,570.3145 1420.6563,570.3145 Q1421.3594,570.3145 1422,570.4707 Q1422.6563,570.627 1423.2188,570.9238 L1423.2188,573.6426 Q1422.5938,573.0645 1422,572.7988 Q1421.4063,572.5176 1420.7813,572.5176 Q1419.4375,572.5176 1418.75,573.5957 Q1418.0625,574.6582 1418.0625,576.752 Q1418.0625,578.8457 1418.75,579.9238 Q1419.4375,580.9863 1420.7813,580.9863 Q1421.4063,580.9863 1422,580.7207 Q1422.5938,580.4395 1423.2188,579.8613 L1423.2188,582.5801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="75" x="1440.75" y="582.0322">DPPRecord</text><line style="stroke:#181818;stroke-width:0.5;" x1="1340.5" x2="1583.5" y1="592.9395" y2="592.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="86" x="1345.5" y="610.502">dppId : UUID</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="233" x="1345.5" y="627.4414">productId : URI «contenido del QR»</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="124" x="1345.5" y="644.3809">currentVersion : int</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="153" x="1345.5" y="661.3203">status : LifecycleStatus</text></g><!--MD5=[5f9efa30a9025e7296bc9a40ae120e16]
+class DPPCredentialVersion--><g id="elem_DPPCredentialVersion"><rect codeLine="42" fill="#F1F1F1" height="141.6367" id="DPPCredentialVersion" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="215" x="1354.5" y="745.4395"/><ellipse cx="1387.05" cy="761.4395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M1390.0188,767.0801 Q1389.4406,767.377 1388.8,767.5176 Q1388.1594,767.6738 1387.4563,767.6738 Q1384.9563,767.6738 1383.6281,766.0332 Q1382.3156,764.377 1382.3156,761.252 Q1382.3156,758.127 1383.6281,756.4707 Q1384.9563,754.8145 1387.4563,754.8145 Q1388.1594,754.8145 1388.8,754.9707 Q1389.4563,755.127 1390.0188,755.4238 L1390.0188,758.1426 Q1389.3938,757.5645 1388.8,757.2988 Q1388.2063,757.0176 1387.5813,757.0176 Q1386.2375,757.0176 1385.55,758.0957 Q1384.8625,759.1582 1384.8625,761.252 Q1384.8625,763.3457 1385.55,764.4238 Q1386.2375,765.4863 1387.5813,765.4863 Q1388.2063,765.4863 1388.8,765.2207 Q1389.3938,764.9395 1390.0188,764.3613 L1390.0188,767.0801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="144" x="1404.95" y="766.5322">DPPCredentialVersion</text><line style="stroke:#181818;stroke-width:0.5;" x1="1355.5" x2="1568.5" y1="777.4395" y2="777.4395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="75" x="1360.5" y="795.002">version : int</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="203" x="1360.5" y="811.9414">credential : VcJwt «inmutable»</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="170" x="1360.5" y="828.8809">credentialDigest : Hash32</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="134" x="1360.5" y="845.8203">validFrom : datetime</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="200" x="1360.5" y="862.7598">supersededAt : datetime [0..1]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="195" x="1360.5" y="879.6992">anchorTxHash : Hash32 [0..1]</text></g><!--MD5=[8ff8ba667aca9384c1447680f93f5597]
+class DigitalProductPassport--><g id="elem_DigitalProductPassport"><rect codeLine="50" fill="#F1F1F1" height="151.0957" id="DigitalProductPassport" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="376" x="1098" y="950.4395"/><ellipse cx="1206.25" cy="971.1689" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M1209.2188,976.8096 Q1208.6406,977.1064 1208,977.2471 Q1207.3594,977.4033 1206.6563,977.4033 Q1204.1563,977.4033 1202.8281,975.7627 Q1201.5156,974.1064 1201.5156,970.9814 Q1201.5156,967.8564 1202.8281,966.2002 Q1204.1563,964.5439 1206.6563,964.5439 Q1207.3594,964.5439 1208,964.7002 Q1208.6563,964.8564 1209.2188,965.1533 L1209.2188,967.8721 Q1208.5938,967.2939 1208,967.0283 Q1207.4063,966.7471 1206.7813,966.7471 Q1205.4375,966.7471 1204.75,967.8252 Q1204.0625,968.8877 1204.0625,970.9814 Q1204.0625,973.0752 1204.75,974.1533 Q1205.4375,975.2158 1206.7813,975.2158 Q1207.4063,975.2158 1208,974.9502 Q1208.5938,974.6689 1209.2188,974.0908 L1209.2188,976.8096 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="127" x="1238.75" y="967.0645">«VerifiableCredential»</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="151" x="1226.75" y="983.5215">DigitalProductPassport</text><line style="stroke:#181818;stroke-width:0.5;" x1="1099" x2="1473" y1="991.8984" y2="991.8984"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="109" x="1104" y="1009.4609">@context : URI[]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="364" x="1104" y="1026.4004">type : ["DigitalProductPassport","VerifiableCredential"]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="47" x="1104" y="1043.3398">id : URI</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="85" x="1104" y="1060.2793">name : string</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="134" x="1104" y="1077.2188">validFrom : datetime</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="167" x="1104" y="1094.1582">validUntil : datetime [0..1]</text></g><!--MD5=[72136138052d025cffdce3c22fbd185f]
+class Product--><g id="elem_Product"><rect codeLine="58" fill="#F1F1F1" height="209.3945" id="Product" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="254" x="1052" y="1164.4395"/><ellipse cx="1148.75" cy="1180.4395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M1151.7188,1186.0801 Q1151.1406,1186.377 1150.5,1186.5176 Q1149.8594,1186.6738 1149.1563,1186.6738 Q1146.6563,1186.6738 1145.3281,1185.0332 Q1144.0156,1183.377 1144.0156,1180.252 Q1144.0156,1177.127 1145.3281,1175.4707 Q1146.6563,1173.8145 1149.1563,1173.8145 Q1149.8594,1173.8145 1150.5,1173.9707 Q1151.1563,1174.127 1151.7188,1174.4238 L1151.7188,1177.1426 Q1151.0938,1176.5645 1150.5,1176.2988 Q1149.9063,1176.0176 1149.2813,1176.0176 Q1147.9375,1176.0176 1147.25,1177.0957 Q1146.5625,1178.1582 1146.5625,1180.252 Q1146.5625,1182.3457 1147.25,1183.4238 Q1147.9375,1184.4863 1149.2813,1184.4863 Q1149.9063,1184.4863 1150.5,1184.2207 Q1151.0938,1183.9395 1151.7188,1183.3613 L1151.7188,1186.0801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="52" x="1169.25" y="1185.5322">Product</text><line style="stroke:#181818;stroke-width:0.5;" x1="1053" x2="1305" y1="1196.4395" y2="1196.4395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="47" x="1058" y="1214.002">id : URI</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="188" x="1058" y="1230.9414">idScheme : IdentifierScheme</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="142" x="1058" y="1247.8809">idGranularity = "item"</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="127" x="1058" y="1264.8203">itemNumber : UUID</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="140" x="1058" y="1281.7598">batchNumber : string</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="85" x="1058" y="1298.6992">name : string</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="242" x="1058" y="1315.6387">productCategory : Classification[1..*]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="183" x="1058" y="1332.5781">producedAtFacility : Facility</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="201" x="1058" y="1349.5176">countryOfProduction : Country</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="144" x="1058" y="1366.457">productionDate : date</text></g><!--MD5=[e1dc2ee903c3c3676bbb29f14d1532aa]
+class PartyRole--><g id="elem_PartyRole"><rect codeLine="70" fill="#F1F1F1" height="73.8789" id="PartyRole" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="175" x="632.5" y="1461.9395"/><ellipse cx="684.25" cy="1477.9395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M687.2188,1483.5801 Q686.6406,1483.877 686,1484.0176 Q685.3594,1484.1738 684.6563,1484.1738 Q682.1563,1484.1738 680.8281,1482.5332 Q679.5156,1480.877 679.5156,1477.752 Q679.5156,1474.627 680.8281,1472.9707 Q682.1563,1471.3145 684.6563,1471.3145 Q685.3594,1471.3145 686,1471.4707 Q686.6563,1471.627 687.2188,1471.9238 L687.2188,1474.6426 Q686.5938,1474.0645 686,1473.7988 Q685.4063,1473.5176 684.7813,1473.5176 Q683.4375,1473.5176 682.75,1474.5957 Q682.0625,1475.6582 682.0625,1477.752 Q682.0625,1479.8457 682.75,1480.9238 Q683.4375,1481.9863 684.7813,1481.9863 Q685.4063,1481.9863 686,1481.7207 Q686.5938,1481.4395 687.2188,1480.8613 L687.2188,1483.5801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="63" x="704.75" y="1483.0322">PartyRole</text><line style="stroke:#181818;stroke-width:0.5;" x1="633.5" x2="806.5" y1="1493.9395" y2="1493.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="163" x="638.5" y="1511.502">role : "manufacturer" | ...</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="82" x="638.5" y="1528.4414">party : Party</text></g><!--MD5=[4e2ad48a1abc117fdc6f339da0f64213]
+class Package--><g id="elem_Package"><rect codeLine="74" fill="#F1F1F1" height="73.8789" id="Package" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="164" x="843" y="1461.9395"/><ellipse cx="891.75" cy="1477.9395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M894.7188,1483.5801 Q894.1406,1483.877 893.5,1484.0176 Q892.8594,1484.1738 892.1563,1484.1738 Q889.6563,1484.1738 888.3281,1482.5332 Q887.0156,1480.877 887.0156,1477.752 Q887.0156,1474.627 888.3281,1472.9707 Q889.6563,1471.3145 892.1563,1471.3145 Q892.8594,1471.3145 893.5,1471.4707 Q894.1563,1471.627 894.7188,1471.9238 L894.7188,1474.6426 Q894.0938,1474.0645 893.5,1473.7988 Q892.9063,1473.5176 892.2813,1473.5176 Q890.9375,1473.5176 890.25,1474.5957 Q889.5625,1475.6582 889.5625,1477.752 Q889.5625,1479.8457 890.25,1480.9238 Q890.9375,1481.9863 892.2813,1481.9863 Q892.9063,1481.9863 893.5,1481.7207 Q894.0938,1481.4395 894.7188,1480.8613 L894.7188,1483.5801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="58" x="912.25" y="1483.0322">Package</text><line style="stroke:#181818;stroke-width:0.5;" x1="844" x2="1006" y1="1493.9395" y2="1493.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="122" x="849" y="1511.502">description : string</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="152" x="849" y="1528.4414">dimensions : Dimension</text></g><!--MD5=[90d32ccc189f11441a6ce7cbb63ad387]
+class Material--><g id="elem_Material"><rect codeLine="78" fill="#F1F1F1" height="124.6973" id="Material" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="229" x="810.5" y="1624.4395"/><ellipse cx="894.25" cy="1640.4395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M897.2188,1646.0801 Q896.6406,1646.377 896,1646.5176 Q895.3594,1646.6738 894.6563,1646.6738 Q892.1563,1646.6738 890.8281,1645.0332 Q889.5156,1643.377 889.5156,1640.252 Q889.5156,1637.127 890.8281,1635.4707 Q892.1563,1633.8145 894.6563,1633.8145 Q895.3594,1633.8145 896,1633.9707 Q896.6563,1634.127 897.2188,1634.4238 L897.2188,1637.1426 Q896.5938,1636.5645 896,1636.2988 Q895.4063,1636.0176 894.7813,1636.0176 Q893.4375,1636.0176 892.75,1637.0957 Q892.0625,1638.1582 892.0625,1640.252 Q892.0625,1642.3457 892.75,1643.4238 Q893.4375,1644.4863 894.7813,1644.4863 Q895.4063,1644.4863 896,1644.2207 Q896.5938,1643.9395 897.2188,1643.3613 L897.2188,1646.0801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="53" x="914.75" y="1645.5322">Material</text><line style="stroke:#181818;stroke-width:0.5;" x1="811.5" x2="1038.5" y1="1656.4395" y2="1656.4395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="85" x="816.5" y="1674.002">name : string</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="184" x="816.5" y="1690.9414">materialType : Classification</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="152" x="816.5" y="1707.8809">originCountry : Country</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="122" x="816.5" y="1724.8203">massFraction : 0..1</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="217" x="816.5" y="1741.7598">recycledMassFraction : 0..1 [0..1]</text></g><!--MD5=[7095d094788fc8e7b2ad0a29574f50bc]
+class Claim--><g id="elem_Claim"><rect codeLine="85" fill="#F1F1F1" height="124.6973" id="Claim" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="274" x="1042" y="1436.4395"/><ellipse cx="1156.75" cy="1452.4395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M1159.7188,1458.0801 Q1159.1406,1458.377 1158.5,1458.5176 Q1157.8594,1458.6738 1157.1563,1458.6738 Q1154.6563,1458.6738 1153.3281,1457.0332 Q1152.0156,1455.377 1152.0156,1452.252 Q1152.0156,1449.127 1153.3281,1447.4707 Q1154.6563,1445.8145 1157.1563,1445.8145 Q1157.8594,1445.8145 1158.5,1445.9707 Q1159.1563,1446.127 1159.7188,1446.4238 L1159.7188,1449.1426 Q1159.0938,1448.5645 1158.5,1448.2988 Q1157.9063,1448.0176 1157.2813,1448.0176 Q1155.9375,1448.0176 1155.25,1449.0957 Q1154.5625,1450.1582 1154.5625,1452.252 Q1154.5625,1454.3457 1155.25,1455.4238 Q1155.9375,1456.4863 1157.2813,1456.4863 Q1157.9063,1456.4863 1158.5,1456.2207 Q1159.0938,1455.9395 1159.7188,1455.3613 L1159.7188,1458.0801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="36" x="1177.25" y="1457.5322">Claim</text><line style="stroke:#181818;stroke-width:0.5;" x1="1043" x2="1315" y1="1468.4395" y2="1468.4395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="47" x="1048" y="1486.002">id : URI</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="85" x="1048" y="1502.9414">name : string</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="107" x="1048" y="1519.8809">claimDate : date</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="208" x="1048" y="1536.8203">referenceCriteria : Criterion[1..*]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="262" x="1048" y="1553.7598">claimedPerformance : Performance[1..*]</text></g><!--MD5=[1327f3ce646fed74f6a8de0996a116c7]
+class EcoChainCharacteristics--><g id="elem_EcoChainCharacteristics"><rect codeLine="92" fill="#F1F1F1" height="117.2168" id="EcoChainCharacteristics" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="234" x="1351" y="1440.4395"/><ellipse cx="1385.35" cy="1461.1689" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M1388.3188,1466.8096 Q1387.7406,1467.1064 1387.1,1467.2471 Q1386.4594,1467.4033 1385.7563,1467.4033 Q1383.2563,1467.4033 1381.9281,1465.7627 Q1380.6156,1464.1064 1380.6156,1460.9814 Q1380.6156,1457.8564 1381.9281,1456.2002 Q1383.2563,1454.5439 1385.7563,1454.5439 Q1386.4594,1454.5439 1387.1,1454.7002 Q1387.7563,1454.8564 1388.3188,1455.1533 L1388.3188,1457.8721 Q1387.6938,1457.2939 1387.1,1457.0283 Q1386.5063,1456.7471 1385.8813,1456.7471 Q1384.5375,1456.7471 1383.85,1457.8252 Q1383.1625,1458.8877 1383.1625,1460.9814 Q1383.1625,1463.0752 1383.85,1464.1533 Q1384.5375,1465.2158 1385.8813,1465.2158 Q1386.5063,1465.2158 1387.1,1464.9502 Q1387.6938,1464.6689 1388.3188,1464.0908 L1388.3188,1466.8096 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="69" x="1448.65" y="1457.0645">«extensión»</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="159" x="1403.65" y="1473.5215">EcoChainCharacteristics</text><line style="stroke:#181818;stroke-width:0.5;" x1="1352" x2="1584" y1="1481.8984" y2="1481.8984"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="220" x="1357" y="1499.4609">packagingType : PackagingType</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="187" x="1357" y="1516.4004">wasteStream : WasteStream</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="108" x="1357" y="1533.3398">recyclable : bool</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="222" x="1357" y="1550.2793">recyclingInstructions : string [0..1]</text></g><!--MD5=[702e4d027bd1e19c7391e0c2b2872655]
+class LifecycleEvent--><g id="elem_LifecycleEvent"><rect codeLine="101" fill="#F1F1F1" height="141.6367" id="LifecycleEvent" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="223" x="2070.5" y="79.9395"/><ellipse cx="2129.75" cy="95.9395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M2132.7188,101.5801 Q2132.1406,101.877 2131.5,102.0176 Q2130.8594,102.1738 2130.1563,102.1738 Q2127.6563,102.1738 2126.3281,100.5332 Q2125.0156,98.877 2125.0156,95.752 Q2125.0156,92.627 2126.3281,90.9707 Q2127.6563,89.3145 2130.1563,89.3145 Q2130.8594,89.3145 2131.5,89.4707 Q2132.1563,89.627 2132.7188,89.9238 L2132.7188,92.6426 Q2132.0938,92.0645 2131.5,91.7988 Q2130.9063,91.5176 2130.2813,91.5176 Q2128.9375,91.5176 2128.25,92.5957 Q2127.5625,93.6582 2127.5625,95.752 Q2127.5625,97.8457 2128.25,98.9238 Q2128.9375,99.9863 2130.2813,99.9863 Q2130.9063,99.9863 2131.5,99.7207 Q2132.0938,99.4395 2132.7188,98.8613 L2132.7188,101.5801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="96" x="2150.25" y="101.0322">LifecycleEvent</text><line style="stroke:#181818;stroke-width:0.5;" x1="2071.5" x2="2292.5" y1="111.9395" y2="111.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="96" x="2076.5" y="129.502">eventId : UUID</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="172" x="2076.5" y="146.4414">type : LifecycleEventType</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="211" x="2076.5" y="163.3809">previousStatus : LifecycleStatus</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="182" x="2076.5" y="180.3203">newStatus : LifecycleStatus</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="145" x="2076.5" y="197.2598">recordedAt : datetime</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="146" x="2076.5" y="214.1992">txHash : Hash32 [0..1]</text></g><!--MD5=[0460164c582f7352534174ab7f1596e0]
+class EpcisObjectEvent--><g id="elem_EpcisObjectEvent"><rect codeLine="109" fill="#F1F1F1" height="175.5156" id="EpcisObjectEvent" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="235" x="2071.5" y="284.9395"/><ellipse cx="2126.75" cy="300.9395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M2129.7188,306.5801 Q2129.1406,306.877 2128.5,307.0176 Q2127.8594,307.1738 2127.1563,307.1738 Q2124.6563,307.1738 2123.3281,305.5332 Q2122.0156,303.877 2122.0156,300.752 Q2122.0156,297.627 2123.3281,295.9707 Q2124.6563,294.3145 2127.1563,294.3145 Q2127.8594,294.3145 2128.5,294.4707 Q2129.1563,294.627 2129.7188,294.9238 L2129.7188,297.6426 Q2129.0938,297.0645 2128.5,296.7988 Q2127.9063,296.5176 2127.2813,296.5176 Q2125.9375,296.5176 2125.25,297.5957 Q2124.5625,298.6582 2124.5625,300.752 Q2124.5625,302.8457 2125.25,303.9238 Q2125.9375,304.9863 2127.2813,304.9863 Q2127.9063,304.9863 2128.5,304.7207 Q2129.0938,304.4395 2129.7188,303.8613 L2129.7188,306.5801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="116" x="2147.25" y="306.0322">EpcisObjectEvent</text><line style="stroke:#181818;stroke-width:0.5;" x1="2072.5" x2="2305.5" y1="316.9395" y2="316.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="142" x="2077.5" y="334.502">type = "ObjectEvent"</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="139" x="2077.5" y="351.4414">eventTime : datetime</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="192" x="2077.5" y="368.3809">eventTimeZoneOffset : string</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="93" x="2077.5" y="385.3203">epcList : URI[]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="223" x="2077.5" y="402.2598">action : ADD | OBSERVE | DELETE</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="100" x="2077.5" y="419.1992">bizStep : string</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="119" x="2077.5" y="436.1387">disposition : string</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="98" x="2077.5" y="453.0781">readPoint : URI</text></g><!--MD5=[1029a1b475c35fb3fa10f2bd03b2c907]
+class RecyclingSession--><g id="elem_RecyclingSession"><rect codeLine="122" fill="#F1F1F1" height="90.8184" id="RecyclingSession" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="177" x="399.5" y="105.4395"/><ellipse cx="428.45" cy="121.4395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M431.4188,127.0801 Q430.8406,127.377 430.2,127.5176 Q429.5594,127.6738 428.8563,127.6738 Q426.3563,127.6738 425.0281,126.0332 Q423.7156,124.377 423.7156,121.252 Q423.7156,118.127 425.0281,116.4707 Q426.3563,114.8145 428.8563,114.8145 Q429.5594,114.8145 430.2,114.9707 Q430.8563,115.127 431.4188,115.4238 L431.4188,118.1426 Q430.7938,117.5645 430.2,117.2988 Q429.6063,117.0176 428.9813,117.0176 Q427.6375,117.0176 426.95,118.0957 Q426.2625,119.1582 426.2625,121.252 Q426.2625,123.3457 426.95,124.4238 Q427.6375,125.4863 428.9813,125.4863 Q429.6063,125.4863 430.2,125.2207 Q430.7938,124.9395 431.4188,124.3613 L431.4188,127.0801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="114" x="445.55" y="126.5322">RecyclingSession</text><line style="stroke:#181818;stroke-width:0.5;" x1="400.5" x2="575.5" y1="137.4395" y2="137.4395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="107" x="405.5" y="155.002">sessionId : UUID</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="133" x="405.5" y="171.9414">expiresAt : datetime</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="165" x="405.5" y="188.8809">closedAt : datetime [0..1]</text></g><!--MD5=[bdbb3a25494e26b5fda0b4f946ebf712]
+class Deposit--><g id="elem_Deposit"><rect codeLine="127" fill="#F1F1F1" height="141.6367" id="Deposit" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="217" x="358.5" y="301.9395"/><ellipse cx="437.75" cy="317.9395" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M440.7188,323.5801 Q440.1406,323.877 439.5,324.0176 Q438.8594,324.1738 438.1563,324.1738 Q435.6563,324.1738 434.3281,322.5332 Q433.0156,320.877 433.0156,317.752 Q433.0156,314.627 434.3281,312.9707 Q435.6563,311.3145 438.1563,311.3145 Q438.8594,311.3145 439.5,311.4707 Q440.1563,311.627 440.7188,311.9238 L440.7188,314.6426 Q440.0938,314.0645 439.5,313.7988 Q438.9063,313.5176 438.2813,313.5176 Q436.9375,313.5176 436.25,314.5957 Q435.5625,315.6582 435.5625,317.752 Q435.5625,319.8457 436.25,320.9238 Q436.9375,321.9863 438.2813,321.9863 Q438.9063,321.9863 439.5,321.7207 Q440.0938,321.4395 440.7188,320.8613 L440.7188,323.5801 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="50" x="458.25" y="323.0322">Deposit</text><line style="stroke:#181818;stroke-width:0.5;" x1="359.5" x2="574.5" y1="333.9395" y2="333.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="108" x="364.5" y="351.502">depositId : UUID</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="157" x="364.5" y="368.4414">idempotencyKey : UUID</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="100" x="364.5" y="385.3809">productId : URI</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="205" x="364.5" y="402.3203">result : ACCEPTED | REJECTED</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="181" x="364.5" y="419.2598">reasons : RejectionReason[]</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="136" x="364.5" y="436.1992">createdAt : datetime</text></g><!--MD5=[9c239722e256878d27dcbb07783cc14f]
+class Classification--><g id="elem_Classification"><rect codeLine="135" fill="#F1F1F1" height="100.2773" id="Classification" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="232" x="23" y="564.9395"/><ellipse cx="91.75" cy="585.6689" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M94.7188,591.3096 Q94.1406,591.6064 93.5,591.7471 Q92.8594,591.9033 92.1563,591.9033 Q89.6563,591.9033 88.3281,590.2627 Q87.0156,588.6064 87.0156,585.4814 Q87.0156,582.3564 88.3281,580.7002 Q89.6563,579.0439 92.1563,579.0439 Q92.8594,579.0439 93.5,579.2002 Q94.1563,579.3564 94.7188,579.6533 L94.7188,582.3721 Q94.0938,581.7939 93.5,581.5283 Q92.9063,581.2471 92.2813,581.2471 Q90.9375,581.2471 90.25,582.3252 Q89.5625,583.3877 89.5625,585.4814 Q89.5625,587.5752 90.25,588.6533 Q90.9375,589.7158 92.2813,589.7158 Q92.9063,589.7158 93.5,589.4502 Q94.0938,589.1689 94.7188,588.5908 L94.7188,591.3096 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="35" x="137.75" y="581.5645">«PT1»</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="86" x="112.25" y="598.0215">Classification</text><line style="stroke:#181818;stroke-width:0.5;" x1="24" x2="254" y1="606.3984" y2="606.3984"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="220" x="29" y="623.9609">packagingType : PackagingType</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="108" x="29" y="640.9004">confidence : 0..1</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="138" x="29" y="657.8398">modelVersion : string</text></g><!--MD5=[4c122067c55db3bfdcadf29dc88875c9]
+class Reward--><g id="elem_Reward"><rect codeLine="140" fill="#F1F1F1" height="100.2773" id="Reward" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="285" x="290.5" y="564.9395"/><ellipse cx="403.75" cy="585.6689" fill="#ADD1B2" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M406.7188,591.3096 Q406.1406,591.6064 405.5,591.7471 Q404.8594,591.9033 404.1563,591.9033 Q401.6563,591.9033 400.3281,590.2627 Q399.0156,588.6064 399.0156,585.4814 Q399.0156,582.3564 400.3281,580.7002 Q401.6563,579.0439 404.1563,579.0439 Q404.8594,579.0439 405.5,579.2002 Q406.1563,579.3564 406.7188,579.6533 L406.7188,582.3721 Q406.0938,581.7939 405.5,581.5283 Q404.9063,581.2471 404.2813,581.2471 Q402.9375,581.2471 402.25,582.3252 Q401.5625,583.3877 401.5625,585.4814 Q401.5625,587.5752 402.25,588.6533 Q402.9375,589.7158 404.2813,589.7158 Q404.9063,589.7158 405.5,589.4502 Q406.0938,589.1689 406.7188,588.5908 L406.7188,591.3096 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="12" font-style="italic" lengthAdjust="spacing" textLength="37" x="430.75" y="581.5645">«PT5»</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="50" x="424.25" y="598.0215">Reward</text><line style="stroke:#181818;stroke-width:0.5;" x1="291.5" x2="574.5" y1="606.3984" y2="606.3984"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="273" x="296.5" y="623.9609">status : PENDING | CONFIRMED | FAILED</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="112" x="296.5" y="640.9004">amount : uint256</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="146" x="296.5" y="657.8398">txHash : Hash32 [0..1]</text></g><!--MD5=[a3638c1e5b65d287ecad7f06f5c0f212]
+class Role--><g id="elem_Role"><rect codeLine="148" fill="#F1F1F1" height="141.6367" id="Role" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="142" x="2634" y="79.9395"/><ellipse cx="2686.75" cy="95.9395" fill="#EB937F" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M2690.8594,101.9395 L2683.1406,101.9395 L2683.1406,89.5488 L2690.8594,89.5488 L2690.8594,91.7051 L2685.5938,91.7051 L2685.5938,94.377 L2690.3594,94.377 L2690.3594,96.5332 L2685.5938,96.5332 L2685.5938,99.7832 L2690.8594,99.7832 L2690.8594,101.9395 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="28" x="2707.25" y="101.0322">Role</text><line style="stroke:#181818;stroke-width:0.5;" x1="2635" x2="2775" y1="111.9395" y2="111.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="55" x="2640" y="129.502">CITIZEN</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="117" x="2640" y="146.4414">MANUFACTURER</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="74" x="2640" y="163.3809">LOGISTICS</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="65" x="2640" y="180.3203">RETAILER</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="130" x="2640" y="197.2598">RECYCLING_POINT</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="48" x="2640" y="214.1992">ADMIN</text></g><!--MD5=[7ae5052b8c0d582d2c12f68b85751faa]
+class LifecycleStatus--><g id="elem_LifecycleStatus"><rect codeLine="156" fill="#F1F1F1" height="141.6367" id="LifecycleStatus" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="133" x="2811.5" y="79.9395"/><ellipse cx="2826.5" cy="95.9395" fill="#EB937F" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M2830.6094,101.9395 L2822.8906,101.9395 L2822.8906,89.5488 L2830.6094,89.5488 L2830.6094,91.7051 L2825.3438,91.7051 L2825.3438,94.377 L2830.1094,94.377 L2830.1094,96.5332 L2825.3438,96.5332 L2825.3438,99.7832 L2830.6094,99.7832 L2830.6094,101.9395 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="101" x="2840.5" y="101.0322">LifecycleStatus</text><line style="stroke:#181818;stroke-width:0.5;" x1="2812.5" x2="2943.5" y1="111.9395" y2="111.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="118" x="2817.5" y="129.502">MANUFACTURED</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="82" x="2817.5" y="146.4414">IN_TRANSIT</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="67" x="2817.5" y="163.3809">IN_STORE</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="38" x="2817.5" y="180.3203">SOLD</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="54" x="2817.5" y="197.2598">REUSED</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="73" x="2817.5" y="214.1992">RECYCLED</text></g><!--MD5=[29bb2224ff9c7305ed566fb2709894ec]
+class PackagingType--><g id="elem_PackagingType"><rect codeLine="164" fill="#F1F1F1" height="175.5156" id="PackagingType" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="171" x="2619.5" y="284.9395"/><ellipse cx="2650.25" cy="300.9395" fill="#EB937F" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M2654.3594,306.9395 L2646.6406,306.9395 L2646.6406,294.5488 L2654.3594,294.5488 L2654.3594,296.7051 L2649.0938,296.7051 L2649.0938,299.377 L2653.8594,299.377 L2653.8594,301.5332 L2649.0938,301.5332 L2649.0938,304.7832 L2654.3594,304.7832 L2654.3594,306.9395 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="104" x="2667.75" y="306.0322">PackagingType</text><line style="stroke:#181818;stroke-width:0.5;" x1="2620.5" x2="2789.5" y1="316.9395" y2="316.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="137" x="2625.5" y="334.502">PET_BOTTLE_CLEAR</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="159" x="2625.5" y="351.4414">PET_BOTTLE_COLORED</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="97" x="2625.5" y="368.3809">HDPE_BOTTLE</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="120" x="2625.5" y="385.3203">ALUMINIUM_CAN</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="79" x="2625.5" y="402.2598">STEEL_CAN</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="106" x="2625.5" y="419.1992">GLASS_BOTTLE</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="113" x="2625.5" y="436.1387">LIQUID_CARTON</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="47" x="2625.5" y="453.0781">OTHER</text></g><!--MD5=[0ae94e704568c6b92ab1a5a55337832a]
+class RejectionReason--><g id="elem_RejectionReason"><rect codeLine="174" fill="#F1F1F1" height="175.5156" id="RejectionReason" rx="2.5" ry="2.5" style="stroke:#181818;stroke-width:0.5;" width="201" x="2825.5" y="284.9395"/><ellipse cx="2867.95" cy="300.9395" fill="#EB937F" rx="11" ry="11" style="stroke:#181818;stroke-width:1.0;"/><path d="M2872.0594,306.9395 L2864.3406,306.9395 L2864.3406,294.5488 L2872.0594,294.5488 L2872.0594,296.7051 L2866.7938,296.7051 L2866.7938,299.377 L2871.5594,299.377 L2871.5594,301.5332 L2866.7938,301.5332 L2866.7938,304.7832 L2872.0594,304.7832 L2872.0594,306.9395 Z " fill="#000000"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="108" x="2888.05" y="306.0322">RejectionReason</text><line style="stroke:#181818;stroke-width:0.5;" x1="2826.5" x2="3025.5" y1="316.9395" y2="316.9395"/><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="124" x="2831.5" y="334.502">SESSION_INVALID</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="121" x="2831.5" y="351.4414">DPP_NOT_FOUND</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="150" x="2831.5" y="368.3809">CREDENTIAL_INVALID</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="189" x="2831.5" y="385.3203">MANUFACTURER_INACTIVE</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="144" x="2831.5" y="402.2598">ALREADY_RECYCLED</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="120" x="2831.5" y="419.1992">TYPE_MISMATCH</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="130" x="2831.5" y="436.1387">LOW_CONFIDENCE</text><text fill="#000000" font-family="sans-serif" font-size="14" lengthAdjust="spacing" textLength="127" x="2831.5" y="453.0781">NOT_RECYCLABLE</text></g><g id="elem_GMN50"><path d="M2342,344.4395 L2342,401.6279 L2584,401.6279 L2584,354.4395 L2574,344.4395 L2342,344.4395 " fill="#FEFFDD" style="stroke:#181818;stroke-width:0.5;"/><path d="M2574,344.4395 L2574,354.4395 L2584,354.4395 L2574,344.4395 " fill="#FEFFDD" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="221" x="2348" y="362.0332">Restricción: como máximo 1 Deposit</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="168" x="2348" y="377.7627">ACCEPTED por DPPRecord</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="128" x="2348" y="393.4922">(anti-doble reciclaje)</text></g><g id="elem_GMN53"><path d="M1617.5,787.9395 L1617.5,812.4395 L1569.66,816.4395 L1617.5,820.4395 L1617.5,845.1279 A0,0 0 0 0 1617.5,845.1279 L1860.5,845.1279 A0,0 0 0 0 1860.5,845.1279 L1860.5,797.9395 L1850.5,787.9395 L1617.5,787.9395 A0,0 0 0 0 1617.5,787.9395 " fill="#FEFFDD" style="stroke:#181818;stroke-width:0.5;"/><path d="M1850.5,787.9395 L1850.5,797.9395 L1860.5,797.9395 L1850.5,787.9395 " fill="#FEFFDD" style="stroke:#181818;stroke-width:0.5;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="222" x="1623.5" y="805.5332">cada versión se guarda byte a byte;</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="217" x="1623.5" y="821.2627">actualizar = nueva versión firmada,</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="197" x="1623.5" y="836.9922">la anterior queda supersededAt</text></g><!--MD5=[ba907facac9316b5d35545f6132a33de]
+link User to Entity--><g id="link_User_Entity"><path codeLine="187" d="M1755.44,213.5095 C1755.25,234.0795 1755.04,257.4595 1754.84,279.8295 " fill="none" id="User-to-Entity" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1754.79,284.8895,1758.867,275.9241,1754.8329,279.8896,1750.8673,275.8555,1754.79,284.8895" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="75" x="1756" y="258.5332">pertenece a</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="23" x="1731.1209" y="233.8236">0..*</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="21" x="1732.8949" y="273.7306">0..1</text></g><!--MD5=[abe0b45eda32bf6d6dcef3789a6019ac]
+reverse link Entity to DidDocument--><g id="link_Entity_DidDocument"><path codeLine="188" d="M1764.88,474.3995 C1767.91,502.3195 1771.09,531.6895 1773.75,556.2495 " fill="none" id="Entity-backto-DidDocument" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1763.46,461.2595,1760.13,467.6556,1764.7533,473.1896,1768.0834,466.7934,1763.46,461.2595" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="44" x="1769" y="506.5332">publica</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1758.9711" y="480.9346">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1767.6289" y="545.3955">1</text></g><!--MD5=[f656b5144fb26782783d269e7236a619]
+link Entity to DPPRecord--><g id="link_Entity_DPPRecord"><path codeLine="189" d="M1647.76,461.2595 C1608.74,493.3295 1565.62,528.7695 1530.76,557.4295 " fill="none" id="Entity-to-DPPRecord" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1526.55,560.8895,1536.047,558.2804,1530.4179,557.7209,1530.9774,552.0918,1526.55,560.8895" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#000000" points="1609.1374,504.9791,1617.9911,501.506,1614.2587,496.9652,1609.1374,504.9791" style="stroke:#000000;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="42" x="1622" y="506.5332">fabrica</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1634.7744" y="480.9346">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="23" x="1511.0102" y="549.8961">0..*</text></g><!--MD5=[d2a643c408b3c1d28bffe0d93098a3eb]
+reverse link DPPRecord to DPPCredentialVersion--><g id="link_DPPRecord_DPPCredentialVersion"><path codeLine="191" d="M1462,682.3795 C1462,702.5295 1462,724.7295 1462,745.1295 " fill="none" id="DPPRecord-backto-DPPCredentialVersion" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1462,669.1395,1458,675.1395,1462,681.1395,1466,675.1395,1462,669.1395" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="61" x="1463" y="719.0332">versiones</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1456.6953" y="689.3121">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="20" x="1440.9063" y="734.1631">1..*</text></g><!--MD5=[e5f03f2d0ee04d817f0caa88a92af610]
+reverse link DPPCredentialVersion to DigitalProductPassport--><g id="link_DPPCredentialVersion_DigitalProductPassport"><path codeLine="192" d="M1393.91,897.7195 C1379.28,914.9695 1363.88,933.1195 1349.44,950.1495 " fill="none" id="DPPCredentialVersion-backto-DigitalProductPassport" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1402.41,887.6895,1395.4778,889.6757,1394.6451,896.8386,1401.5773,894.8523,1402.41,887.6895" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="55" x="1380" y="924.0332">decoded</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1391.6861" y="907.5933">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1350.7244" y="939.1866">1</text></g><!--MD5=[bcd7c16f5bdd6087ca42ba5cbd0b86a9]
+link DigitalProductPassport to Entity--><g id="link_DigitalProductPassport_Entity"><path codeLine="193" d="M1267.8,950.1495 C1246.32,842.5395 1224.75,643.2495 1322,517.9395 C1396.24,422.2795 1536.28,389.5395 1636.81,378.6695 " fill="none" id="DigitalProductPassport-to-Entity" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1641.87,378.1395,1632.5062,375.0868,1636.8965,378.6539,1633.3294,383.0443,1641.87,378.1395" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="71" x="1254" y="719.0332">issuer (did)</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1629.1683" y="375.6195">1</text></g><!--MD5=[acd2f8bd3209c16f96af036f0cfc411f]
+reverse link DigitalProductPassport to Product--><g id="link_DigitalProductPassport_Product"><path codeLine="194" d="M1247.43,1113.8095 C1240.2,1130.0995 1232.57,1147.2895 1225.13,1164.0395 " fill="none" id="DigitalProductPassport-backto-Product" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1252.88,1101.5395,1246.7909,1105.4025,1248.0149,1112.509,1254.104,1108.6459,1252.88,1101.5395" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="107" x="1243" y="1138.0332">credentialSubject</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1244.485" y="1122.0839">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1223.3341" y="1153.3911">1</text></g><!--MD5=[ace903517e8dbb3f608e92b58eb8e9d7]
+reverse link Product to PartyRole--><g id="link_Product_PartyRole"><path codeLine="195" d="M1039.85,1332.2595 C974.32,1362.4395 895.48,1399.9795 826,1436.4395 C810.93,1444.3495 794.92,1453.3195 780.04,1461.9195 " fill="none" id="Product-backto-PartyRole" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1051.92,1326.7095,1044.7979,1325.5799,1041.016,1331.7197,1048.1381,1332.8493,1051.92,1326.7095" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="74" x="903" y="1410.0332">relatedParty</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1039.0237" y="1327.3767">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="20" x="769.8916" y="1450.8321">1..*</text></g><!--MD5=[0cf3ef8a4ac22c71db117439fdc12f24]
+reverse link Product to Package--><g id="link_Product_Package"><path codeLine="196" d="M1053.58,1382.5195 C1021.52,1411.2995 989.32,1440.1995 965.17,1461.8795 " fill="none" id="Product-backto-Package" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1063.52,1373.5995,1056.3833,1374.6325,1054.592,1381.6176,1061.7287,1380.5845,1063.52,1373.5995" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="63" x="1037" y="1410.0332">packaging</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1049.8558" y="1394.4423">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="967.5863" y="1450.7842">1</text></g><!--MD5=[e2b5719c9fc5a69fc0949e213b80dc8b]
+reverse link Package to Material--><g id="link_Package_Material"><path codeLine="197" d="M925,1549.4995 C925,1572.3995 925,1599.8395 925,1624.0895 " fill="none" id="Package-backto-Material" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="925,1536.2395,921,1542.2395,925,1548.2395,929,1542.2395,925,1536.2395" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="81" x="926" y="1598.0332">materialUsed</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="919.5859" y="1556.3236">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="20" x="903.7813" y="1613.1722">1..*</text></g><!--MD5=[36a384336c161f3483e20ec5eba4ee89]
+reverse link Product to Claim--><g id="link_Product_Claim"><path codeLine="198" d="M1179,1386.6795 C1179,1403.7995 1179,1420.8395 1179,1436.2495 " fill="none" id="Product-backto-Claim" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1179,1373.5995,1175,1379.5995,1179,1385.5995,1183,1379.5995,1179,1373.5995" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="114" x="1180" y="1410.0332">performanceClaim</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1173.8164" y="1394.4423">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="23" x="1154.5984" y="1425.3517">0..*</text></g><!--MD5=[33b845165391f3555b19cd1d28072835]
+reverse link Product to EcoChainCharacteristics--><g id="link_Product_EcoChainCharacteristics"><path codeLine="199" d="M1316.56,1378.4595 C1343.69,1399.8695 1371.16,1421.5395 1395.11,1440.4295 " fill="none" id="Product-backto-EcoChainCharacteristics" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1306.18,1370.2795,1308.4148,1377.1355,1315.603,1377.7096,1313.3682,1370.8535,1306.18,1370.2795" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="89" x="1358" y="1410.0332">characteristics</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1314.0824" y="1373.6018">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1379.9795" y="1429.1876">1</text></g><!--MD5=[92daa04cabc3ebce218166fe24772fab]
+reverse link DPPRecord to LifecycleEvent--><g id="link_DPPRecord_LifecycleEvent"><path codeLine="201" d="M1545.61,553.8295 C1570.06,539.3395 1597.61,525.7895 1625,517.9395 C1641.56,513.1995 1921.28,520.3595 1935,509.9395 C2018.3,446.6795 1943.79,370.4695 2004,284.9395 C2021.76,259.6995 2045.81,237.2495 2070.47,218.3095 " fill="none" id="DPPRecord-backto-LifecycleEvent" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1534.24,560.7695,1541.4453,561.0595,1544.4843,554.5201,1537.279,554.23,1534.24,560.7695" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="48" x="2005" y="378.0332">historial</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1539.0472" y="549.7592">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="23" x="2039.5884" y="219.7736">0..*</text></g><!--MD5=[bf0e5f4044958e3594c50f9a6fad2a03]
+reverse link LifecycleEvent to EpcisObjectEvent--><g id="link_LifecycleEvent_EpcisObjectEvent"><path codeLine="202" d="M2184.66,235.4495 C2185.17,251.5395 2185.71,268.4295 2186.22,284.6395 " fill="none" id="LifecycleEvent-backto-EpcisObjectEvent" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="2184.23,222.1495,2180.4231,228.2738,2184.6122,234.1434,2188.4191,228.019,2184.23,222.1495" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="2179.2051" y="242.0497">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="2180.7498" y="273.7551">1</text></g><!--MD5=[2ce9bdeb4225c722471ea626f0d7cf1d]
+link LifecycleEvent to Entity--><g id="link_LifecycleEvent_Entity"><path codeLine="203" d="M2070.48,184.9495 C2024.75,200.4295 1972.08,220.8095 1927,244.9395 C1907,255.6495 1886.72,268.4495 1867.43,281.7395 " fill="none" id="LifecycleEvent-to-Entity" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1863.08,284.7595,1872.7582,282.9341,1867.1935,281.9171,1868.2105,276.3524,1863.08,284.7595" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="31" x="1928" y="258.5332">actor</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="23" x="2039.599" y="184.2765">0..*</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1867.5723" y="273.8858">1</text></g><!--MD5=[0ac1cda887a44943794dbc544cd3c9c0]
+link User to RecyclingSession--><g id="link_User_RecyclingSession"><path codeLine="205" d="M1640.89,150.9395 C1392.45,150.9395 810.08,150.9395 581.98,150.9395 " fill="none" id="User-to-RecyclingSession" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="576.66,150.9395,585.66,154.9395,581.66,150.9395,585.66,146.9395,576.66,150.9395" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="92" x="1062.75" y="144.5332">abre (CITIZEN)</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1627.9881" y="148.064">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="23" x="584.6415" y="147.9718">0..*</text></g><!--MD5=[7a1ce7c9b0f7bded535b61197d1eb024]
+link RecyclingSession to Entity--><g id="link_RecyclingSession_Entity"><path codeLine="206" d="M576.52,167.3195 C799.7,206.1095 1385.43,307.8895 1636.74,351.5595 " fill="none" id="RecyclingSession-to-Entity" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1641.88,352.4595,1633.7012,346.9725,1636.9544,351.6003,1632.3266,354.8535,1641.88,352.4595" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="76" x="1122" y="258.5332">punto limpio</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="23" x="584.4903" y="165.6571">0..*</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="1629.179" y="348.2141">1</text></g><!--MD5=[0b1139986f4ba5ac8021fd156d6129b3]
+reverse link RecyclingSession to Deposit--><g id="link_RecyclingSession_Deposit"><path codeLine="207" d="M482.51,209.4095 C479.81,237.7195 476.53,272.0995 473.68,301.9295 " fill="none" id="RecyclingSession-backto-Deposit" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="483.75,196.4595,479.2003,202.0541,482.6148,208.4056,487.1645,202.811,483.75,196.4595" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="477.7586" y="216.9074">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="23" x="450.1528" y="290.9959">0..*</text></g><!--MD5=[4920c88e44c1b98b18a95dab3724f913]
+link Deposit to DPPRecord--><g id="link_Deposit_DPPRecord"><path codeLine="208" d="M575.85,400.1995 C761.13,444.8895 1136.84,535.5095 1334.25,583.1295 " fill="none" id="Deposit-to-DPPRecord" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="1339.17,584.3095,1331.3587,578.3109,1334.3094,583.1372,1329.483,586.0879,1339.17,584.3095" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="45" x="1025" y="506.5332">envase</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="23" x="583.5599" y="399.0941">0..*</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="21" x="1310.4619" y="579.7269">0..1</text></g><!--MD5=[4335ea29547e8c460cfc0c9c8b9a3379]
+reverse link Deposit to Classification--><g id="link_Deposit_Classification"><path codeLine="209" d="M360.54,451.8395 C309.7,489.0395 250.42,532.4195 205.97,564.9295 " fill="none" id="Deposit-backto-Classification" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="371.25,443.9995,364.0458,444.3139,361.5652,451.0849,368.7694,450.7705,371.25,443.9995" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="356.8855" y="464.133">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="210.842" y="553.7516">1</text></g><!--MD5=[94d736673883899eb417684d8db97390]
+reverse link Deposit to Reward--><g id="link_Deposit_Reward"><path codeLine="210" d="M455.23,456.9895 C450.14,492.9195 444.36,533.7395 439.97,564.7495 " fill="none" id="Deposit-backto-Reward" style="stroke:#181818;stroke-width:1.0;"/><polygon fill="#181818" points="457.07,443.9995,452.2717,449.3824,455.3951,455.882,460.1934,450.499,457.07,443.9995" style="stroke:#181818;stroke-width:1.0;"/><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="84" x="451" y="506.5332">si ACCEPTED</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="5" x="450.8853" y="464.133">1</text><text fill="#000000" font-family="sans-serif" font-size="13" lengthAdjust="spacing" textLength="21" x="418.4515" y="553.9032">0..1</text></g><!--MD5=[a56f9d7cad0a1c7765285bfe58b348a9]
+link Deposit to GMN50--><g id="link_Deposit_GMN50"><path d="M575.71,358.1695 C782.79,330.8495 1248.38,273.4195 1642.5,253.4395 C1789.64,245.9795 2165.86,206.4595 2305.5,253.4395 C2358.69,271.3295 2408.18,315.1195 2437,344.4195 " fill="none" id="Deposit-GMN50" style="stroke:#181818;stroke-width:1.0;stroke-dasharray:7.0,7.0;"/></g><!--MD5=[575eee2eb3583b5b73a84742d87c51ea]
+@startuml modelo-datos
+title EcoChain DPP — Modelo de datos de la API v0.3.0
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+
+package "Identidad y acceso" {
+  class User {
+    userId : UUID
+    email : string
+    displayName : string
+    role : Role
+    walletAddress : EthAddress [0..1]
+  }
+  class Entity {
+    entityId : UUID
+    name : string
+    type : EntityType
+    registeredId : string [0..1]
+    did : Did
+    publicKeyJwk : JWK secp256k1
+    ethAddress : EthAddress
+    active : bool
+  }
+  class DidDocument <<did:web>> {
+    id : Did
+    verificationMethod : JsonWebKey[1..*]
+    assertionMethod : string[]
+    alsoKnownAs : "eip155:chainId:address"
+  }
+}
+
+package "Pasaporte (perfil UNTP DPP v0.8.0)" {
+  class DPPRecord {
+    dppId : UUID
+    productId : URI «contenido del QR»
+    currentVersion : int
+    status : LifecycleStatus
+  }
+  class DPPCredentialVersion {
+    version : int
+    credential : VcJwt «inmutable»
+    credentialDigest : Hash32
+    validFrom : datetime
+    supersededAt : datetime [0..1]
+    anchorTxHash : Hash32 [0..1]
+  }
+  class DigitalProductPassport <<VerifiableCredential>> {
+    @context : URI[]
+    type : ["DigitalProductPassport","VerifiableCredential"]
+    id : URI
+    name : string
+    validFrom : datetime
+    validUntil : datetime [0..1]
+  }
+  class Product {
+    id : URI
+    idScheme : IdentifierScheme
+    idGranularity = "item"
+    itemNumber : UUID
+    batchNumber : string
+    name : string
+    productCategory : Classification[1..*]
+    producedAtFacility : Facility
+    countryOfProduction : Country
+    productionDate : date
+  }
+  class PartyRole {
+    role : "manufacturer" | ...
+    party : Party
+  }
+  class Package {
+    description : string
+    dimensions : Dimension
+  }
+  class Material {
+    name : string
+    materialType : Classification
+    originCountry : Country
+    massFraction : 0..1
+    recycledMassFraction : 0..1 [0..1]
+  }
+  class Claim {
+    id : URI
+    name : string
+    claimDate : date
+    referenceCriteria : Criterion[1..*]
+    claimedPerformance : Performance[1..*]
+  }
+  class EcoChainCharacteristics <<extensión>> {
+    packagingType : PackagingType
+    wasteStream : WasteStream
+    recyclable : bool
+    recyclingInstructions : string [0..1]
+  }
+}
+
+package "Trazabilidad (EPCIS 2.0)" {
+  class LifecycleEvent {
+    eventId : UUID
+    type : LifecycleEventType
+    previousStatus : LifecycleStatus
+    newStatus : LifecycleStatus
+    recordedAt : datetime
+    txHash : Hash32 [0..1]
+  }
+  class EpcisObjectEvent {
+    type = "ObjectEvent"
+    eventTime : datetime
+    eventTimeZoneOffset : string
+    epcList : URI[]
+    action : ADD | OBSERVE | DELETE
+    bizStep : string
+    disposition : string
+    readPoint : URI
+  }
+}
+
+package "Reciclaje" {
+  class RecyclingSession {
+    sessionId : UUID
+    expiresAt : datetime
+    closedAt : datetime [0..1]
+  }
+  class Deposit {
+    depositId : UUID
+    idempotencyKey : UUID
+    productId : URI
+    result : ACCEPTED | REJECTED
+    reasons : RejectionReason[]
+    createdAt : datetime
+  }
+  class Classification <<PT1>> {
+    packagingType : PackagingType
+    confidence : 0..1
+    modelVersion : string
+  }
+  class Reward <<PT5>> {
+    status : PENDING | CONFIRMED | FAILED
+    amount : uint256
+    txHash : Hash32 [0..1]
+  }
+}
+
+package "Enumeraciones" {
+  enum Role {
+    CITIZEN
+    MANUFACTURER
+    LOGISTICS
+    RETAILER
+    RECYCLING_POINT
+    ADMIN
+  }
+  enum LifecycleStatus {
+    MANUFACTURED
+    IN_TRANSIT
+    IN_STORE
+    SOLD
+    REUSED
+    RECYCLED
+  }
+  enum PackagingType {
+    PET_BOTTLE_CLEAR
+    PET_BOTTLE_COLORED
+    HDPE_BOTTLE
+    ALUMINIUM_CAN
+    STEEL_CAN
+    GLASS_BOTTLE
+    LIQUID_CARTON
+    OTHER
+  }
+  enum RejectionReason {
+    SESSION_INVALID
+    DPP_NOT_FOUND
+    CREDENTIAL_INVALID
+    MANUFACTURER_INACTIVE
+    ALREADY_RECYCLED
+    TYPE_MISMATCH
+    LOW_CONFIDENCE
+    NOT_RECYCLABLE
+  }
+}
+
+' - - - Relaciones - - -
+User "0..*" - -> "0..1" Entity : pertenece a
+Entity "1" *- - "1" DidDocument : publica
+Entity "1" - -> "0..*" DPPRecord : fabrica >
+
+DPPRecord "1" *- - "1..*" DPPCredentialVersion : versiones
+DPPCredentialVersion "1" *- - "1" DigitalProductPassport : decoded
+DigitalProductPassport - -> "1" Entity : issuer (did)
+DigitalProductPassport "1" *- - "1" Product : credentialSubject
+Product "1" *- - "1..*" PartyRole : relatedParty
+Product "1" *- - "1" Package : packaging
+Package "1" *- - "1..*" Material : materialUsed
+Product "1" *- - "0..*" Claim : performanceClaim
+Product "1" *- - "1" EcoChainCharacteristics : characteristics
+
+DPPRecord "1" *- - "0..*" LifecycleEvent : historial
+LifecycleEvent "1" *- - "1" EpcisObjectEvent
+LifecycleEvent "0..*" - -> "1" Entity : actor
+
+User "1" - -> "0..*" RecyclingSession : abre (CITIZEN)
+RecyclingSession "0..*" - -> "1" Entity : punto limpio
+RecyclingSession "1" *- - "0..*" Deposit
+Deposit "0..*" - -> "0..1" DPPRecord : envase
+Deposit "1" *- - "1" Classification
+Deposit "1" *- - "0..1" Reward : si ACCEPTED
+
+note right of Deposit
+  Restricción: como máximo 1 Deposit
+  ACCEPTED por DPPRecord
+  (anti-doble reciclaje)
+end note
+note right of DPPCredentialVersion
+  cada versión se guarda byte a byte;
+  actualizar = nueva versión firmada,
+  la anterior queda supersededAt
+end note
+@enduml
+
+@startuml modelo-datos
+title EcoChain DPP — Modelo de datos de la API v0.3.0
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam nodesep 35
+skinparam ranksep 45
+hide empty members
+
+package "Identidad y acceso" {
+  class User {
+    userId : UUID
+    email : string
+    displayName : string
+    role : Role
+    walletAddress : EthAddress [0..1]
+  }
+  class Entity {
+    entityId : UUID
+    name : string
+    type : EntityType
+    registeredId : string [0..1]
+    did : Did
+    publicKeyJwk : JWK secp256k1
+    ethAddress : EthAddress
+    active : bool
+  }
+  class DidDocument <<did:web>> {
+    id : Did
+    verificationMethod : JsonWebKey[1..*]
+    assertionMethod : string[]
+    alsoKnownAs : "eip155:chainId:address"
+  }
+}
+
+package "Pasaporte (perfil UNTP DPP v0.8.0)" {
+  class DPPRecord {
+    dppId : UUID
+    productId : URI «contenido del QR»
+    currentVersion : int
+    status : LifecycleStatus
+  }
+  class DPPCredentialVersion {
+    version : int
+    credential : VcJwt «inmutable»
+    credentialDigest : Hash32
+    validFrom : datetime
+    supersededAt : datetime [0..1]
+    anchorTxHash : Hash32 [0..1]
+  }
+  class DigitalProductPassport <<VerifiableCredential>> {
+    @context : URI[]
+    type : ["DigitalProductPassport","VerifiableCredential"]
+    id : URI
+    name : string
+    validFrom : datetime
+    validUntil : datetime [0..1]
+  }
+  class Product {
+    id : URI
+    idScheme : IdentifierScheme
+    idGranularity = "item"
+    itemNumber : UUID
+    batchNumber : string
+    name : string
+    productCategory : Classification[1..*]
+    producedAtFacility : Facility
+    countryOfProduction : Country
+    productionDate : date
+  }
+  class PartyRole {
+    role : "manufacturer" | ...
+    party : Party
+  }
+  class Package {
+    description : string
+    dimensions : Dimension
+  }
+  class Material {
+    name : string
+    materialType : Classification
+    originCountry : Country
+    massFraction : 0..1
+    recycledMassFraction : 0..1 [0..1]
+  }
+  class Claim {
+    id : URI
+    name : string
+    claimDate : date
+    referenceCriteria : Criterion[1..*]
+    claimedPerformance : Performance[1..*]
+  }
+  class EcoChainCharacteristics <<extensión>> {
+    packagingType : PackagingType
+    wasteStream : WasteStream
+    recyclable : bool
+    recyclingInstructions : string [0..1]
+  }
+}
+
+package "Trazabilidad (EPCIS 2.0)" {
+  class LifecycleEvent {
+    eventId : UUID
+    type : LifecycleEventType
+    previousStatus : LifecycleStatus
+    newStatus : LifecycleStatus
+    recordedAt : datetime
+    txHash : Hash32 [0..1]
+  }
+  class EpcisObjectEvent {
+    type = "ObjectEvent"
+    eventTime : datetime
+    eventTimeZoneOffset : string
+    epcList : URI[]
+    action : ADD | OBSERVE | DELETE
+    bizStep : string
+    disposition : string
+    readPoint : URI
+  }
+}
+
+package "Reciclaje" {
+  class RecyclingSession {
+    sessionId : UUID
+    expiresAt : datetime
+    closedAt : datetime [0..1]
+  }
+  class Deposit {
+    depositId : UUID
+    idempotencyKey : UUID
+    productId : URI
+    result : ACCEPTED | REJECTED
+    reasons : RejectionReason[]
+    createdAt : datetime
+  }
+  class Classification <<PT1>> {
+    packagingType : PackagingType
+    confidence : 0..1
+    modelVersion : string
+  }
+  class Reward <<PT5>> {
+    status : PENDING | CONFIRMED | FAILED
+    amount : uint256
+    txHash : Hash32 [0..1]
+  }
+}
+
+package "Enumeraciones" {
+  enum Role {
+    CITIZEN
+    MANUFACTURER
+    LOGISTICS
+    RETAILER
+    RECYCLING_POINT
+    ADMIN
+  }
+  enum LifecycleStatus {
+    MANUFACTURED
+    IN_TRANSIT
+    IN_STORE
+    SOLD
+    REUSED
+    RECYCLED
+  }
+  enum PackagingType {
+    PET_BOTTLE_CLEAR
+    PET_BOTTLE_COLORED
+    HDPE_BOTTLE
+    ALUMINIUM_CAN
+    STEEL_CAN
+    GLASS_BOTTLE
+    LIQUID_CARTON
+    OTHER
+  }
+  enum RejectionReason {
+    SESSION_INVALID
+    DPP_NOT_FOUND
+    CREDENTIAL_INVALID
+    MANUFACTURER_INACTIVE
+    ALREADY_RECYCLED
+    TYPE_MISMATCH
+    LOW_CONFIDENCE
+    NOT_RECYCLABLE
+  }
+}
+
+User "0..*" - -> "0..1" Entity : pertenece a
+Entity "1" *- - "1" DidDocument : publica
+Entity "1" - -> "0..*" DPPRecord : fabrica >
+
+DPPRecord "1" *- - "1..*" DPPCredentialVersion : versiones
+DPPCredentialVersion "1" *- - "1" DigitalProductPassport : decoded
+DigitalProductPassport - -> "1" Entity : issuer (did)
+DigitalProductPassport "1" *- - "1" Product : credentialSubject
+Product "1" *- - "1..*" PartyRole : relatedParty
+Product "1" *- - "1" Package : packaging
+Package "1" *- - "1..*" Material : materialUsed
+Product "1" *- - "0..*" Claim : performanceClaim
+Product "1" *- - "1" EcoChainCharacteristics : characteristics
+
+DPPRecord "1" *- - "0..*" LifecycleEvent : historial
+LifecycleEvent "1" *- - "1" EpcisObjectEvent
+LifecycleEvent "0..*" - -> "1" Entity : actor
+
+User "1" - -> "0..*" RecyclingSession : abre (CITIZEN)
+RecyclingSession "0..*" - -> "1" Entity : punto limpio
+RecyclingSession "1" *- - "0..*" Deposit
+Deposit "0..*" - -> "0..1" DPPRecord : envase
+Deposit "1" *- - "1" Classification
+Deposit "1" *- - "0..1" Reward : si ACCEPTED
+
+note right of Deposit
+  Restricción: como máximo 1 Deposit
+  ACCEPTED por DPPRecord
+  (anti-doble reciclaje)
+end note
+note right of DPPCredentialVersion
+  cada versión se guarda byte a byte;
+  actualizar = nueva versión firmada,
+  la anterior queda supersededAt
+end note
+@enduml
+
+PlantUML version 1.2022.12(Sun Oct 23 20:12:26 CEST 2022)
+(GPL source distribution)
+Java Runtime: OpenJDK Runtime Environment
+JVM: OpenJDK 64-Bit Server VM
+Default Encoding: UTF-8
+Language: en
+Country: US
+--></g></svg>

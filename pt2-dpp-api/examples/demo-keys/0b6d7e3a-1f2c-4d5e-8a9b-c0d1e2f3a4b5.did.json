@@ -1,0 +1,26 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/did/v1",
+    "https://w3id.org/security/jwk/v1"
+  ],
+  "id": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5",
+  "verificationMethod": [
+    {
+      "id": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5#key-1",
+      "type": "JsonWebKey",
+      "controller": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5",
+      "publicKeyJwk": {
+        "kty": "EC",
+        "crv": "secp256k1",
+        "x": "6ok-d5hjiJcmoDdwlWbUI-iuKoqBZimUxN016sVrCwA",
+        "y": "75wYqiV2MzL5ATF5tG55vAIDNmRWfixH5DpSB8NLMbw"
+      }
+    }
+  ],
+  "assertionMethod": [
+    "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5#key-1"
+  ],
+  "alsoKnownAs": [
+    "eip155:11155111:0xA17E753211146559fd95A0243107563C6b3a66E1"
+  ]
+}
