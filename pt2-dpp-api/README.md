@@ -21,6 +21,7 @@ openapi-generator-cli generate -i dist/openapi.bundled.yaml -g kotlin -o ecochai
   --additional-properties=serializationLibrary=gson,packageName=cat.fib.ecochain.api,useCoroutines=true
 ```
 ### Correcció !!!!!!!:
+generar un client JavaScript/TypeScript per a la Web App executant:
 npx @openapitools/openapi-generator-cli generate -i dist/openapi.bundled.yaml -g typescript-axios -o webapp/src/api-client
 
 ## Grupos de endpoints
