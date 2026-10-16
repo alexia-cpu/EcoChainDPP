@@ -1,0 +1,38 @@
+<annotation>
+	<folder>cardboard</folder>
+	<filename>dc_cardboard_202402_TrsnyI3J.jpg</filename>
+	<path>D:\data_cluster\kaggle datasets\cardboard\dc_cardboard_202402_TrsnyI3J.jpg</path>
+	<source>
+		<database>Unknown</database>
+	</source>
+	<size>
+		<width>8000</width>
+		<height>6000</height>
+		<depth>3</depth>
+	</size>
+	<segmented>0</segmented>
+	<object>
+		<name>cardboard</name>
+		<pose>Unspecified</pose>
+		<truncated>1</truncated>
+		<difficult>0</difficult>
+		<bndbox>
+			<xmin>4063</xmin>
+			<ymin>1</ymin>
+			<xmax>5831</xmax>
+			<ymax>797</ymax>
+		</bndbox>
+	</object>
+	<object>
+		<name>cardboard</name>
+		<pose>Unspecified</pose>
+		<truncated>0</truncated>
+		<difficult>0</difficult>
+		<bndbox>
+			<xmin>419</xmin>
+			<ymin>1309</ymin>
+			<xmax>5038</xmax>
+			<ymax>5984</ymax>
+		</bndbox>
+	</object>
+</annotation>
