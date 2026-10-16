@@ -20,7 +20,10 @@ openapi-generator-cli generate -i dist/openapi.bundled.yaml -g kotlin -o ecochai
   --library jvm-retrofit2 \
   --additional-properties=serializationLibrary=gson,packageName=cat.fib.ecochain.api,useCoroutines=true
 ```
-
+### Correcció !!!!!!!:
+``bash
+npx @openapitools/openapi-generator-cli generate -i dist/openapi.bundled.yaml -g typescript-axios -o webapp/src/api-client
+```
 ## Grupos de endpoints
 
 - **auth**: registro, login, refresh del token
