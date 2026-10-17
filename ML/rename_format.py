@@ -13,7 +13,7 @@ def reanomenar_yolo_dataset(directori_arrel: str):
         print(f"[X] Error: El directori '{directori_arrel}' no existeix.", file=sys.stderr)
         return
 
-    splits = ["train", "val"]
+    splits = ["train", "val", "test"]
     total_reanomenats = 0
 
     print(f"[*] Processant el dataset YOLO a: {os.path.abspath(directori_arrel)}\n")

@@ -51,3 +51,16 @@ Els noms segueixen el patró `<numero>_<classe>.<extensio>`, per exemple
 `100_cardboard.jpg` o `13_glass.jpeg`. El prefix numèric és part del nom del
 fitxer; la classe s'indica amb la subcarpeta. Les imatges actuals tenen extensió
 `.jpg` o `.jpeg`.
+
+## Com s'han obtingut les imatges?
+
+Les imatges procedeixen principalment de dosprincipals fonts: Altres datasets que hem trobat i imatges descarregades d'internet mitjançant eines de web scrapping (continguda a l'arxiu `google_download.py`).
+
+Els datasets es poden trobar en els següents links:
+| Dataset | Link |
+| --- | --- |
+| `Garbage Classification` by Karan Solanki| https://www.kaggle.com/datasets/karansolanki01/garbage-classification |
+| `Garbage classification` by Yash_Kangale20 | https://www.kaggle.com/datasets/yashkangale20/garbage-classification/data |    
+| `Waste Classification Data` by Sashaank Sekar | https://www.kaggle.com/datasets/yashkangale20/garbage-classification/data |
+| `Plastic Waste Image Dataset (Bottles, Bags, Cups)` by Yadav_Mohit | https://www.kaggle.com/datasets/yadavmohit04/plastic-multiclass-dataset |
+| `Unified Waste Classification Dataset` by Siddhant Maji (i 4 persones més) | https://www.kaggle.com/datasets/siddhantmaji/unified-waste-classification-dataset/data |

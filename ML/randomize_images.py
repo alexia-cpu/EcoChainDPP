@@ -2,7 +2,7 @@ from pathlib import Path
 import random
 
 # Reemplaça 'ruta/de/la/teva/carpeta' per la carpeta real
-DIRECTORI_IMATGES = Path("./Dataset_final/Glass")
+DIRECTORI_IMATGES = Path("./dataset_final/plastic")  # Exemple de ruta relativa
 
 # Extensions d'imatge suportades
 EXTENSIIONS_VALIDES = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tiff"}
