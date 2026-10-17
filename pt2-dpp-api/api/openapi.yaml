@@ -137,7 +137,7 @@ paths:
   /users/me/deposits:
     get:
       operationId: listMyDeposits
-      tags: [users, recycling]
+      tags: [users]
       summary: Historial de reciclaje del ciudadano autenticado
       description: Solo devuelve depósitos del propio usuario (el id sale del JWT, nunca de un parámetro).
       parameters:

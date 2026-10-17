@@ -5,7 +5,7 @@ Genera dist/openapi.bundled.yaml: la especificación de la API en UN SOLO FICHER
 Es el fichero que usa el resto del equipo:
   - Swagger Editor (https://editor.swagger.io) → abrir y listo, sin ficheros externos.
   - Prism (mock)                              → devuelve estos ejemplos.
-  - openapi-generator (cliente Android, PT4)  → no tiene que resolver $ref externos.
+  - openapi-generator (cliente web, PT4)     → no tiene que resolver $ref externos.
 
 Pasos:
   1. Empaqueta api/openapi.yaml + schemas/dpp.schema.json con Redocly (npx @redocly/cli).

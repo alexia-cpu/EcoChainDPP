@@ -23,8 +23,9 @@ servicio de visión (PT1) y la blockchain (PT5) empiecen a integrarse antes de q
 
 ⚠️ En el mock las rutas van **sin `/v1`**: `http://localhost:4010/dpp/{id}`. En el backend real será `https://api.ecochain.local/v1/dpp/{id}`. Haced la URL base configurable.
 
-📱 **Emulador Android:** `localhost` es el propio emulador. Usad `http://10.0.2.2:4010` para llegar al PC.
-En un móvil físico, la IP del PC en la misma red (arrancando con `HOST=0.0.0.0`). Como es HTTP, hay que permitir *cleartext* en la configuración de red de la app de desarrollo.
+🌐 **Web app:** el mock tiene **CORS activado**, así que la web app lo puede llamar directamente desde el navegador en `http://localhost:4010`.
+Si la web y el mock están en ordenadores distintos, arrancad el mock con `HOST=0.0.0.0` y usad la IP del PC.
+Si la web se sirve por HTTPS, el navegador bloqueará las llamadas a un mock por HTTP (*mixed content*): en desarrollo, servid la web también por HTTP.
 
 ## 2. Cómo usarlo
 
@@ -80,20 +81,39 @@ curl -X POST http://localhost:4010/dpp -H 'Authorization: Bearer test' \
      -H 'Content-Type: application/vc+jwt' --data-binary @examples/dpp-example.vc.jwt
 ```
 
-## 4. Para PT4 — generar el cliente Android
+## 4. Para PT4 — generar el cliente de la web app
 
 ```bash
 # OpenAPI Generator (CLI: npm i -g @openapitools/openapi-generator-cli, o pip install openapi-generator-cli)
-openapi-generator-cli generate -i dist/openapi.bundled.yaml -g kotlin -o ecochain-client \
-  --library jvm-retrofit2 \
-  --additional-properties=serializationLibrary=gson,packageName=cat.fib.ecochain.api,useCoroutines=true
+openapi-generator-cli generate -i dist/openapi.bundled.yaml -g typescript-fetch -o ecochain-client \
+  --additional-properties=supportsES6=true,npmName=ecochain-api-client
 ```
 
-Probado con OpenAPI Generator 7.26: genera `AuthApi`, `DppApi`, `LifecycleApi`, `RecyclingApi`, `UsersApi` y `EntitiesApi`, con métodos `login()`, `getDpp()`, `openRecyclingSession()`, `createDeposit()`, `listMyDeposits()`… y todos los modelos. **No se ha podido compilar en nuestro entorno** (sin acceso a Maven Central). Hay que compilarlo en Android Studio.
+Genera un cliente en **TypeScript** sin dependencias (usa el `fetch` del navegador), válido para React, Vue, Angular o JavaScript sin framework. Contiene `AuthApi`, `DppApi`, `LifecycleApi`, `RecyclingApi`, `UsersApi` y `EntitiesApi`, con métodos `login()`, `getDpp()`, `openRecyclingSession()`, `createDeposit()`, `listMyDeposits()`… y todos los modelos tipados.
+
+Probado con OpenAPI Generator 7.26: el cliente **compila sin errores** (`tsc`) y se ha probado contra el mock (login, `getDpp`, `getMe`, `createDeposit`).
+
+Ejemplo de uso:
+
+```ts
+import { Configuration, AuthApi, DppApi, UsersApi } from './ecochain-client';
+
+const BASE = 'http://localhost:4010';             // mock. Backend real: https://api.ecochain.local/v1
+
+// 1. Login → guardar el token
+const { accessToken } = await new AuthApi(new Configuration({ basePath: BASE }))
+  .login({ loginRequest: { email, password } });
+
+// 2. El resto de llamadas llevan el token automáticamente
+const conf = new Configuration({ basePath: BASE, accessToken: async () => accessToken });
+const perfil = await new UsersApi(conf).getMe();
+const dpp    = await new DppApi(conf).getDpp({ dppId });   // dpp.decoded = datos legibles del pasaporte
+```
 
 Notas:
 - El generador avisa de que el soporte de OpenAPI 3.1 está en *beta*. No ha dado errores con este contrato.
-- `registerDpp` / `addDppVersion` envían el JWT como `String`. Retrofit lo mandará como `text/plain`. Si la app tuviera que subir DPP, añadid `@Headers("Content-Type: application/vc+jwt")` o enviad un `RequestBody` con ese tipo. En principio, los DPP los sube el fabricante con `tools/dpp_vc.py`, no la app.
+- Haced la **URL base configurable** (variable de entorno), porque cambia entre el mock y el backend real.
+- `registerDpp` / `addDppVersion` ya envían el JWT con `Content-Type: application/vc+jwt`. En principio, los DPP los sube el fabricante con `tools/dpp_vc.py`, no la web.
 - Si cambia el contrato, regenerad el cliente a partir del nuevo `dist/openapi.bundled.yaml`.
 
 ## 5. Mantenimiento (PT2)
