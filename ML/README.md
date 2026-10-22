@@ -100,6 +100,9 @@ Tot seguit, cal instal·lar la llibreria d'Ultralytics, que ens proporciona func
 
 A partir d'aquest punt, totes les comandes es troben dins de l'arxiu train.py, dins de la carpeta `models` conjuntament amb els models a entrenar.
 
+Documentació del web oficial de Ultralytics:
+    `https://docs.ultralytics.com/es/guides`
+
 # Micelània:
 
 Creació de l'arxiu requeriments.txt: python -m pip freeze > requirements.txt
