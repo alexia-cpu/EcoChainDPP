@@ -3,11 +3,11 @@ from ultralytics import YOLO
 def main():
     # Indiquem on es troba el fitxer de configuració del model (model inicial d'on farem transferèncai de pesos)
     #model = YOLO("./YOLOmodels/yolo26n-cls.pt") #Per entrenar el model de 0
-    model = YOLO("./YOLOmodels/yolo26n-cls_v1.1.pt")
-    save_dir = "./trains/yolo26/26_V1.2"
+    model = YOLO("./YOLOmodels/yolo26n-cls.pt")
+    save_dir = "./trains/yolo26/26_V1.3"
     data = "./dataset_EcoChainDPP"
-    name = "26_V1.2"
-    epochs = 300
+    name = "26_V1.3"
+    epochs = 400
     batch = 256
     imgsz = 224
     save = True
