@@ -8,8 +8,8 @@ Es el fichero que usa el resto del equipo:
   - openapi-generator (cliente web, PT4)     → no tiene que resolver $ref externos.
 
 Pasos:
-  1. Empaqueta api/openapi.yaml + schemas/dpp.schema.json con Redocly (npx @redocly/cli).
-  2. Añade ejemplos coherentes entre sí, construidos a partir de examples/ (DPP firmados reales).
+  1. Empaqueta api/openapi.yaml + schemas/ (DPP y DTE) con Redocly (npx @redocly/cli).
+  2. Añade ejemplos coherentes entre sí, construidos a partir de examples/ (DPP y DTE firmados reales).
   3. Valida la especificación resultante y cada ejemplo contra su esquema.
 
 Uso:  python3 tools/build_api.py          (requiere Node.js/npx y: pip install pyyaml jsonschema openapi-spec-validator)
@@ -41,6 +41,7 @@ S = "33333333-3333-4333-8333-333333333333"      # sesión de reciclaje
 D_OK = "44444444-4444-4444-8444-444444444444"   # depósito aceptado
 D_KO = "55555555-5555-4555-8555-555555555555"   # depósito rechazado
 EV = "9a7b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d"     # evento SHIPPED
+RV = "66666666-6666-4666-8666-666666666666"     # evento RECYCLED
 ITEM = "6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12"
 PRODUCT_ID = f"https://id.ecochain.local/dpp/{ITEM}"
 WALLET = "0x8ba1f109551bd432803012645ac136ddd64dba72"
@@ -53,7 +54,7 @@ def b64u(b: bytes) -> str:
 def demo_access_token() -> str:
     """JWT HS256 de ejemplo (secreto de demo), solo para que el ejemplo sea realista."""
     h = b64u(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
-    p = b64u(json.dumps({"sub": C, "role": "CITIZEN", "iat": 1760425200, "exp": 1760426100,
+    p = b64u(json.dumps({"sub": C, "roles": ["CITIZEN"], "iat": 1760425200, "exp": 1760426100,
                          "jti": "7d1f0c9e-0b8a-4e57-9a3f-5c2b1e0d4a66"}, separators=(",", ":")).encode())
     sig = hmac.new(b"demo-secret-no-usar", f"{h}.{p}".encode(), hashlib.sha256).digest()
     return f"{h}.{p}.{b64u(sig)}"
@@ -65,13 +66,17 @@ def build_examples() -> dict:
     vc1 = json.loads((EX / "dpp-example.vc.json").read_text())
     vc2 = json.loads((EX / "dpp-example.v2.vc.json").read_text())
     did = json.loads((EX / "demo-keys" / f"{E}.did.json").read_text())
-    epcis = json.loads((EX / "epcis-shipped-event.json").read_text())
+    platform_did = json.loads((EX / "demo-keys" / "platform.did.json").read_text())
+    dte_ship = (EX / "dte-shipped-example.vc.jwt").read_text().strip()
+    dte_rec = (EX / "dte-recycled-example.vc.jwt").read_text().strip()
+    ship_vc = json.loads((EX / "dte-shipped-example.vc.json").read_text())
+    rec_vc = json.loads((EX / "dte-recycled-example.vc.json").read_text())
     d1 = "0x" + hashlib.sha256(jwt1.encode()).hexdigest()
     d2 = "0x" + hashlib.sha256(jwt2.encode()).hexdigest()
     eth = did["alsoKnownAs"][0].split(":")[-1]
     anchor1, anchor2 = "0x" + "1a" * 32, "0x" + "2b" * 32
 
-    entity = {"entityId": E, "name": "Fabricante Demo S.L.", "type": "MANUFACTURER",
+    entity = {"entityId": E, "name": "Fabricante Demo S.L.", "roles": ["MANUFACTURER", "LOGISTICS"],
               "registeredId": "B00000000", "did": did["id"], "ethAddress": eth,
               "location": "Barcelona", "active": True, "createdAt": "2026-10-12T09:00:00Z"}
     rec_v1 = {"dppId": ITEM, "productId": PRODUCT_ID, "version": 1, "credential": jwt1,
@@ -79,8 +84,8 @@ def build_examples() -> dict:
               "anchorTxHash": None, "createdAt": "2026-10-13T10:00:05Z", "updatedAt": "2026-10-13T10:00:05Z"}
     rec_v2 = {**rec_v1, "version": 2, "credential": jwt2, "credentialDigest": d2, "decoded": vc2,
               "status": "IN_TRANSIT", "anchorTxHash": anchor2, "updatedAt": "2026-10-14T07:00:05Z"}
-    classification_ok = {"packagingType": "PET_BOTTLE_CLEAR", "confidence": 0.93, "modelVersion": "yolo-ecochain-0.1"}
-    classification_ko = {"packagingType": "ALUMINIUM_CAN", "confidence": 0.88, "modelVersion": "yolo-ecochain-0.1"}
+    classification_ok = {"materialCategory": "plastic", "confidence": 0.93, "modelVersion": "yolo-ecochain-0.1"}
+    classification_ko = {"materialCategory": "metal", "confidence": 0.88, "modelVersion": "yolo-ecochain-0.1"}
     deposit_ok = {"depositId": D_OK, "productId": PRODUCT_ID, "dppId": ITEM, "citizenId": C, "pointId": P,
                   "result": "ACCEPTED", "reasons": [], "classification": classification_ok,
                   "reward": {"status": "PENDING", "amount": "10", "txHash": None},
@@ -88,11 +93,16 @@ def build_examples() -> dict:
     deposit_ko = {"depositId": D_KO, "productId": PRODUCT_ID, "dppId": ITEM, "citizenId": C, "pointId": P,
                   "result": "REJECTED", "reasons": ["TYPE_MISMATCH"], "classification": classification_ko,
                   "reward": None, "createdAt": "2026-10-14T18:29:40Z"}
-    event = {"eventId": EV, "dppId": ITEM, "type": "SHIPPED", "actorEntityId": E,
-             "previousStatus": "MANUFACTURED", "newStatus": "IN_TRANSIT", "epcisEvent": epcis,
-             "recordedAt": "2026-10-14T08:30:02Z", "txHash": None}
+    event = {"eventId": EV, "dppId": ITEM, "type": "SHIPPED", "actorEntityId": E, "issuerDid": did["id"],
+             "previousStatus": "MANUFACTURED", "newStatus": "IN_TRANSIT", "credential": dte_ship,
+             "credentialDigest": "0x" + hashlib.sha256(dte_ship.encode()).hexdigest(),
+             "epcisEvent": ship_vc["credentialSubject"][0], "recordedAt": "2026-10-14T06:30:02Z", "txHash": None}
+    event_rec = {"eventId": RV, "dppId": ITEM, "type": "RECYCLED", "actorEntityId": P, "issuerDid": platform_did["id"],
+                 "previousStatus": "IN_TRANSIT", "newStatus": "RECYCLED", "credential": dte_rec,
+                 "credentialDigest": "0x" + hashlib.sha256(dte_rec.encode()).hexdigest(),
+                 "epcisEvent": rec_vc["credentialSubject"][0], "recordedAt": "2026-10-14T18:30:12Z", "txHash": None}
     citizen = {"userId": C, "email": "ana.garcia@example.com", "displayName": "Ana García",
-               "role": "CITIZEN", "entityId": None, "walletAddress": WALLET, "tokenBalance": "30"}
+               "accountType": "CITIZEN", "roles": ["CITIZEN"], "entityId": None, "walletAddress": WALLET, "tokenBalance": "30"}
     tokens = {"accessToken": demo_access_token(), "refreshToken": "rt_5mY8pQ2vK9xW3nB7cL1dF6hJ4tR0sA",
               "expiresIn": 900, "tokenType": "Bearer"}
     checks_ok = {"headerValid": True, "didResolved": True, "signatureValid": True, "schemaValid": True,
@@ -108,12 +118,12 @@ def build_examples() -> dict:
         "LoginRequest": {"email": "ana.garcia@example.com", "password": "correct-horse-battery"},
         "RefreshRequest": {"refreshToken": tokens["refreshToken"]},
         "PatchMeRequest": {"walletAddress": WALLET},
-        "EntityCreateRequest": {"name": entity["name"], "type": "MANUFACTURER", "registeredId": "B00000000",
+        "EntityUpdateRequest": {"roles": ["MANUFACTURER", "LOGISTICS"]},
+        "EntityCreateRequest": {"name": entity["name"], "roles": ["MANUFACTURER", "LOGISTICS"], "registeredId": "B00000000",
                                 "publicKeyJwk": did["verificationMethod"][0]["publicKeyJwk"], "location": "Barcelona"},
         "DppV1Jwt": jwt1,
         "DppV2Jwt": jwt2,
-        "EventCreateRequest": {"type": "SHIPPED", "occurredAt": "2026-10-14T08:30:00+02:00",
-                               "locationId": "https://id.ecochain.local/facility/fabricante-demo-barcelona"},
+        "DteShippedJwt": dte_ship,
         "SessionCreateRequest": {"pointId": P},
         "DepositCreateRequest": {"sessionId": S, "productId": PRODUCT_ID, "classification": classification_ok},
         "DepositCreateMismatch": {"sessionId": S, "productId": PRODUCT_ID, "classification": classification_ko},
@@ -124,6 +134,7 @@ def build_examples() -> dict:
                          "nextCursor": None},
         "Entity": entity,
         "DidDocument": did,
+        "PlatformDidDocument": platform_did,
         "DppRecordV1": rec_v1,
         "DppRecordV2": rec_v2,
         "DppPage": {"items": [rec_v2], "nextCursor": None},
@@ -136,7 +147,7 @@ def build_examples() -> dict:
         "VerificationTampered": {"dppId": ITEM, "valid": False,
                                  "checks": {**checks_ok, "signatureValid": False, "onChainAnchorMatches": False},
                                  "errors": ["firma inválida (la credencial ha sido modificada o no la firmó esta clave)"]},
-        "Events": [event],
+        "Events": [event, event_rec],
         "Event": event,
         "Session": {"sessionId": S, "pointId": P, "expiresAt": "2026-10-14T18:35:00Z"},
         "DepositAccepted": deposit_ok,
@@ -149,6 +160,7 @@ def build_examples() -> dict:
         "Problem422": problem(422, "Unprocessable Content", "El cuerpo no cumple el esquema"),
         "Problem429": problem(429, "Too Many Requests", "Demasiados intentos, espera un minuto"),
         "Problem400Credential": problem(400, "Credencial inválida", "signatureValid=false: la credencial ha sido modificada"),
+        "Problem400Event": problem(400, "Evento inválido", "issuerIsActor=false: el emisor del evento no es tu entidad"),
     }
 
 
@@ -168,6 +180,9 @@ WIRING = {
     ("/entities", "post", "request", "application/json"): {"default": "EntityCreateRequest"},
     ("/entities", "post", "201", "application/json"): {"default": "Entity"},
     ("/entities/{entityId}", "get", "200", "application/json"): {"default": "Entity"},
+    ("/entities/{entityId}", "patch", "request", "application/json"): {"default": "EntityUpdateRequest"},
+    ("/entities/{entityId}", "patch", "200", "application/json"): {"default": "Entity"},
+    ("/platform/did.json", "get", "200", "application/did+json"): {"default": "PlatformDidDocument"},
     ("/entities/{entityId}/did.json", "get", "200", "application/did+json"): {"default": "DidDocument"},
     ("/dpp", "post", "request", "application/vc+jwt"): {"v1": "DppV1Jwt"},
     ("/dpp", "post", "201", "application/json"): {"default": "DppRecordV1"},
@@ -182,7 +197,8 @@ WIRING = {
     ("/dpp/{dppId}/versions/{version}", "get", "200", "application/vc+jwt"): {"v1": "DppV1Jwt", "v2": "DppV2Jwt"},
     ("/dpp/{dppId}/verify", "post", "200", "application/json"): {"valid": "VerificationValid", "tampered": "VerificationTampered"},
     ("/dpp/{dppId}/events", "get", "200", "application/json"): {"default": "Events"},
-    ("/dpp/{dppId}/events", "post", "request", "application/json"): {"default": "EventCreateRequest"},
+    ("/dpp/{dppId}/events", "post", "request", "application/vc+jwt"): {"shipped": "DteShippedJwt"},
+    ("/dpp/{dppId}/events", "post", "400", "application/problem+json"): {"default": "Problem400Event"},
     ("/dpp/{dppId}/events", "post", "201", "application/json"): {"default": "Event"},
     ("/recycling/sessions", "post", "request", "application/json"): {"default": "SessionCreateRequest"},
     ("/recycling/sessions", "post", "201", "application/json"): {"default": "Session"},

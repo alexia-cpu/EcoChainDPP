@@ -19,7 +19,7 @@ Para copiar al Project de GitHub. Etiquetas sugeridas entre corchetes.
 7. **Esqueleto FastAPI + base de datos** [PT2] — proyecto, migraciones desde `db/schema.sql`, Dockerfile
 8. **Autenticación** [PT6] — registro, login, refresh, roles y permisos
 9. **Endpoints de DPP** [PT2] — registrar, consultar, versiones, verificar (con `verify_vc_jwt()`)
-10. **Eventos del ciclo de vida** [PT2] — máquina de estados + EPCIS
+10. **Eventos del ciclo de vida** [PT2] — máquina de estados + DTE firmados (EPCIS dentro de una credencial)
 11. **Flujo de reciclaje** [PT2] — sesiones, depósitos y validación cruzada con el ML
 12. **Integración con la blockchain** [PT2][PT5] — según `docs/interfaces.md`
 13. **Identity Resolver** [PT2] — servicio aparte

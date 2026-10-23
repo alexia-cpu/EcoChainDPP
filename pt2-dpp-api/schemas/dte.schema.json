@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://api.ecochain.local/schemas/dte/0.1.0/dte.schema.json",
+  "title": "EcoChain DTE — perfil de UNTP Digital Traceability Event v0.8.0",
+  "description": "Payload de la Verifiable Credential (W3C VCDM 2.0) de un evento de trazabilidad. Sigue UNTP DTE v0.8.0 (https://untp.unece.org/docs/specification/traceability-event): la credencial envuelve uno o más eventos GS1 EPCIS 2.0 en credentialSubject. Restricciones de EcoChain: solo ObjectEvent, siempre con hora y lugar (readPoint), y cada evento referencia envases por su credentialSubject.id del DPP (el contenido del QR).",
+  "$ref": "#/$defs/DigitalTraceabilityEvent",
+  "$defs": {
+    "DigitalTraceabilityEvent": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["@context", "type", "id", "issuer", "validFrom", "name", "credentialSubject"],
+      "properties": {
+        "@context": {
+          "type": "array",
+          "prefixItems": [
+            { "const": "https://www.w3.org/ns/credentials/v2" },
+            { "const": "https://vocabulary.uncefact.org/untp/0.8.0/context/" },
+            { "const": "https://ref.gs1.org/standards/epcis/2.0.0/epcis-context.jsonld" }
+          ],
+          "items": { "type": "string" },
+          "minItems": 3,
+          "uniqueItems": true
+        },
+        "type": {
+          "type": "array",
+          "items": { "type": "string" },
+          "allOf": [
+            { "contains": { "const": "DigitalTraceabilityEvent" } },
+            { "contains": { "const": "VerifiableCredential" } }
+          ]
+        },
+        "id": { "type": "string", "format": "uri" },
+        "name": { "type": "string", "minLength": 1 },
+        "issuer": { "$ref": "#/$defs/EventIssuer" },
+        "validFrom": { "type": "string", "format": "date-time" },
+        "validUntil": { "type": "string", "format": "date-time" },
+        "credentialSubject": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/EpcisObjectEvent" },
+          "description": "Eventos EPCIS 2.0. UNTP permite agrupar varios eventos de un mismo hecho; la API de EcoChain acepta uno por credencial en el prototipo."
+        }
+      }
+    },
+    "EventIssuer": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "name"],
+      "properties": {
+        "type": { "type": "array", "items": { "type": "string" }, "contains": { "const": "Party" } },
+        "id": {
+          "type": "string",
+          "pattern": "^did:web:",
+          "description": "DID de quien afirma el evento: la entidad que actúa (did:web:api.ecochain.local:v1:entities:{id}) o la plataforma para el reciclaje (did:web:api.ecochain.local:v1:platform)"
+        },
+        "name": { "type": "string" }
+      }
+    },
+    "EpcisObjectEvent": {
+      "type": "object",
+      "description": "Subconjunto de GS1 EPCIS 2.0 ObjectEvent (los nombres de campo son los de EPCIS)",
+      "additionalProperties": true,
+      "required": ["type", "eventID", "eventTime", "eventTimeZoneOffset", "epcList", "action", "bizStep", "disposition", "readPoint"],
+      "properties": {
+        "type": { "const": "ObjectEvent" },
+        "eventID": { "type": "string", "format": "uri" },
+        "eventTime": { "type": "string", "format": "date-time" },
+        "eventTimeZoneOffset": { "type": "string", "pattern": "^[+-][0-9]{2}:[0-9]{2}$" },
+        "epcList": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "format": "uri" },
+          "description": "Envases afectados: credentialSubject.id de su DPP (contenido del QR)"
+        },
+        "action": { "enum": ["ADD", "OBSERVE", "DELETE"] },
+        "bizStep": { "type": "string", "description": "GS1 CBV (shipping, receiving, retail_selling…) o URI propia" },
+        "disposition": { "type": "string", "description": "GS1 CBV (in_transit, sellable_accessible, retail_sold, recycled…)" },
+        "readPoint": { "$ref": "#/$defs/EventLocation" },
+        "bizLocation": { "$ref": "#/$defs/EventLocation" },
+        "sourceList": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "source"],
+            "properties": { "type": { "type": "string" }, "source": { "type": "string" } }
+          }
+        },
+        "destinationList": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "destination"],
+            "properties": { "type": { "type": "string" }, "destination": { "type": "string" } }
+          }
+        },
+        "bizTransactionList": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["type", "bizTransaction"],
+            "properties": { "type": { "type": "string" }, "bizTransaction": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "EventLocation": {
+      "type": "object",
+      "required": ["id"],
+      "properties": { "id": { "type": "string", "format": "uri" } }
+    }
+  }
+}

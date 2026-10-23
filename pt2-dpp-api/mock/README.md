@@ -71,7 +71,7 @@ curl -X POST http://localhost:4010/recycling/deposits \
      -H 'Content-Type: application/json' \
      -d '{"sessionId":"33333333-3333-4333-8333-333333333333",
           "productId":"https://id.ecochain.local/dpp/'$I'",
-          "classification":{"packagingType":"PET_BOTTLE_CLEAR","confidence":0.93,"modelVersion":"v1"}}'
+          "classification":{"materialCategory":"plastic","confidence":0.93,"modelVersion":"v1"}}'
 
 # Lo mismo pero forzando el rechazo
 curl -X POST http://localhost:4010/recycling/deposits -H 'Prefer: example=rejected' ...   # (mismas cabeceras y cuerpo)

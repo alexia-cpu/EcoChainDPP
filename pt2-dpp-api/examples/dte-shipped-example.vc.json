@@ -1,0 +1,48 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://vocabulary.uncefact.org/untp/0.8.0/context/",
+    "https://ref.gs1.org/standards/epcis/2.0.0/epcis-context.jsonld"
+  ],
+  "type": [
+    "DigitalTraceabilityEvent",
+    "VerifiableCredential"
+  ],
+  "id": "https://api.ecochain.local/v1/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12/events/9a7b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+  "name": "Envío — Agua mineral 500 ml (unidad 6f1c2b8e) sale de fábrica",
+  "issuer": {
+    "type": [
+      "Party"
+    ],
+    "id": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5",
+    "name": "Fabricante Demo S.L."
+  },
+  "validFrom": "2026-10-14T06:30:00Z",
+  "credentialSubject": [
+    {
+      "type": "ObjectEvent",
+      "eventID": "urn:uuid:9a7b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+      "eventTime": "2026-10-14T08:30:00+02:00",
+      "eventTimeZoneOffset": "+02:00",
+      "epcList": [
+        "https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12"
+      ],
+      "action": "OBSERVE",
+      "bizStep": "shipping",
+      "disposition": "in_transit",
+      "readPoint": {
+        "id": "https://id.ecochain.local/facility/fabricante-demo-barcelona"
+      },
+      "sourceList": [
+        {
+          "type": "owning_party",
+          "source": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5"
+        },
+        {
+          "type": "possessing_party",
+          "source": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5"
+        }
+      ]
+    }
+  ]
+}

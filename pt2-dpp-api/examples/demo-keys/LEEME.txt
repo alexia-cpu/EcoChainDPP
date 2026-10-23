@@ -1,5 +1,12 @@
-Claves SOLO DE PRUEBA para el fabricante de ejemplo (entityId 0b6d7e3a-...).
+Claves SOLO DE PRUEBA.
+- 0b6d7e3a-... : fabricante de ejemplo (roles MANUFACTURER + LOGISTICS). Firma los DPP y el evento de envío.
+- platform     : la propia plataforma EcoChain (did:web:api.ecochain.local:v1:platform).
+                 Firma los eventos de reciclaje (DTE) que genera la API al aceptar un depósito.
+
 - *.private.jwk : clave privada. Nunca la uséis fuera de la demo ni la subáis a un repo público.
-  En el sistema real la clave privada la guarda la entidad (o un Secret de Kubernetes), nunca la API.
+  En el sistema real la clave privada de una entidad la guarda la entidad, nunca la API.
+  La de la plataforma va en un Secret de Kubernetes.
 - *.did.json    : DID document público que la API serviría en /v1/entities/{id}/did.json
-Para generar otras: python tools/dpp_vc.py keygen --entity-id <uuid> --out-dir <carpeta>
+                  (o /v1/platform/did.json para la plataforma)
+Para generar otras: python3 tools/dpp_vc.py keygen --entity-id <uuid> --out-dir <carpeta>
+                    python3 tools/dpp_vc.py keygen --platform --out-dir <carpeta>

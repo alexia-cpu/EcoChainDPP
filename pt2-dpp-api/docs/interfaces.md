@@ -20,7 +20,7 @@ Content-Type: application/json
   "sessionId": "33333333-3333-4333-8333-333333333333",
   "productId": "https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12",
   "classification": {
-    "packagingType": "PET_BOTTLE_CLEAR",
+    "materialCategory": "plastic",
     "confidence": 0.93,
     "modelVersion": "v1"
   }
@@ -28,16 +28,33 @@ Content-Type: application/json
 ```
 
 - `productId`: el contenido del QR **tal cual**, sin recortar.
-- `packagingType`: una de las clases acordadas con PT1 (lista provisional en `schemas/dpp.schema.json`).
+- `materialCategory`: la clase que devuelve el modelo de PT1, tal cual: `plastic`, `glass`, `cardboard`, `metal`, `battery` o `clothes`.
 - `confidence`: entre 0 y 1. Por debajo de 0.80 se rechaza.
 
 La respuesta es `201` con `result: ACCEPTED` o `REJECTED` + `reasons`. **El ML informa y la API decide.**
 
-**Comparación:** la API compara `classification.packagingType` con `characteristics.packagingType` del DPP (igualdad exacta).
+**Comparación:** el modelo de PT1 reconoce el **material**, no el tipo concreto de envase. Por eso el DPP mantiene su
+`characteristics.packagingType` (no cambia ningún DPP firmado) y la API lo traduce a una categoría con esta tabla.
+Si la categoría traducida es igual a `classification.materialCategory`, el tipo coincide; si no, `TYPE_MISMATCH`.
 
-**Idea para el futuro (si el modelo solo reconoce el material):** mantener `packagingType` en el DPP y que la API tenga una tabla
-de traducción tipo → material (`PET_BOTTLE_CLEAR → PET`, `ALUMINIUM_CAN → ALUMINIUM`, `GLASS_BOTTLE → GLASS`…).
-Si el ML devuelve un material, se compara con la traducción. Así no cambian los DPP ni el modelo de datos, solo la comparación.
+| `packagingType` (DPP) | Categoría esperada del ML |
+|---|---|
+| `PET_BOTTLE_CLEAR`, `PET_BOTTLE_COLORED`, `HDPE_BOTTLE` | `plastic` |
+| `ALUMINIUM_CAN`, `STEEL_CAN` | `metal` |
+| `GLASS_BOTTLE` | `glass` |
+| `LIQUID_CARTON` (brik) | `cardboard` |
+| `BATTERY` | `battery` |
+| `CLOTHING` | `clothes` |
+| `OTHER` | ninguna: siempre `TYPE_MISMATCH` |
+
+- **Qué comprueba y qué no:** la API no decide a qué contenedor va cada cosa. Solo se asegura de que el objeto
+  físico es del tipo que dice su DPP, es decir, que nadie ha quitado la etiqueta de un producto para ponérsela a otro.
+- **Briks** (`LIQUID_CARTON`): se comparan con `cardboard`, que es lo que más se les parece visualmente.
+- **Pendiente con PT1 — clase "Altres":** sin ella, el modelo siempre elige una de sus clases y la única defensa ante
+  un objeto que no es de ninguna es el umbral de confianza.
+- **Limitación aceptada:** al comparar solo el material, la comprobación es menos estricta (p. ej., una bandeja de PET
+  con el QR de una botella de PET pasaría). Siguen funcionando la firma, el antidoble reciclaje y que no se pueda
+  pasar una lata por plástico.
 
 ---
 

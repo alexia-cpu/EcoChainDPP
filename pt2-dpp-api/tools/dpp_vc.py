@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Emisión y verificación de DPP como Verifiable Credentials (PT2/PT6 de EcoChain).
+Emisión y verificación de DPP y DTE como Verifiable Credentials (PT2/PT6 de EcoChain).
 
 Alineado con UNTP (https://untp.unece.org/docs/specification/VerifiableCredentials):
   - VCDM 2.0 asegurada con prueba envolvente JOSE  → media type application/vc+jwt
@@ -8,15 +8,19 @@ Alineado con UNTP (https://untp.unece.org/docs/specification/VerifiableCredentia
     así PT5 puede comprobar la firma on-chain con ecrecover.
   - Emisor identificado con did:web (UNTP: MUST implementar did:web). EcoChain aloja
     un DID por entidad: did:web:api.ecochain.local:v1:entities:{entityId}
+    y uno de la plataforma (firma los eventos de reciclaje): did:web:api.ecochain.local:v1:platform
   - El JWT se guarda y se distribuye TAL CUAL (UNTP: re-serializar invalida la prueba).
+  - Sirve para los dos tipos de credencial: DigitalProductPassport (DPP) y
+    DigitalTraceabilityEvent (DTE, eventos del ciclo de vida). `verify` detecta el tipo.
 
 Uso:
   python3 dpp_vc.py keygen --entity-id <uuid> --out-dir ./keys     # clave + did.json
+  python3 dpp_vc.py keygen --platform --out-dir ./keys             # clave de la plataforma
   python3 dpp_vc.py issue  --key keys/<id>.private.jwk --vc dpp.vc.json --out dpp.vc.jwt
   python3 dpp_vc.py verify --jwt dpp.vc.jwt --did-doc keys/<id>.did.json
 
 Dependencias: pip install cryptography jsonschema eth-utils "eth-hash[pycryptodome]"
-verify_vc_jwt() está pensada para reutilizarse tal cual en la API.
+verify_vc_jwt() (DPP) y verify_dte_jwt() (DTE) están pensadas para reutilizarse tal cual en la API.
 """
 from __future__ import annotations
 
@@ -40,7 +44,10 @@ ALG, TYP, CTY = "ES256K", "vc+jwt", "vc"
 DID_HOST, DID_PATH = "api.ecochain.local", ("v1", "entities")
 CHAIN_ID = 11155111  # Sepolia (acordar con PT5)
 SECP256K1_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
-DEFAULT_SCHEMA = Path(__file__).resolve().parent.parent / "schemas" / "dpp.schema.json"
+PLATFORM_DID = f"did:web:{DID_HOST}:v1:platform"
+SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
+DEFAULT_SCHEMA = SCHEMAS / "dpp.schema.json"
+DTE_SCHEMA = SCHEMAS / "dte.schema.json"
 
 
 # ---------- utilidades ----------
@@ -124,6 +131,7 @@ def credential_digest(jwt: str) -> str:
 # ---------- verificar ----------
 @dataclass
 class Checks:
+    """Comprobaciones de un DPP (coinciden con VerificationResult.checks de la API)."""
     headerValid: bool = False
     didResolved: bool = False
     signatureValid: bool = False
@@ -137,27 +145,40 @@ class Checks:
         return all(asdict(self).values())
 
 
+@dataclass
+class DteChecks:
+    """Comprobaciones de un evento de trazabilidad (DTE)."""
+    headerValid: bool = False
+    didResolved: bool = False
+    signatureValid: bool = False
+    schemaValid: bool = False
+    issuerIsActor: bool = False
+    withinValidity: bool = False
+
+    @property
+    def valid(self) -> bool:
+        return all(asdict(self).values())
+
+
 def _parse_dt(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
-def verify_vc_jwt(jwt: str, resolve_did: Callable[[str], dict], schema: dict | None = None,
-                  expected_issuer: str | None = None, now: datetime | None = None):
-    """
-    Devuelve (checks, vc_decodificada | None, errores).
-    resolve_did(did) -> DID document (en la API: lectura de la tabla entities).
-    expected_issuer: DID de la entidad del usuario que sube el DPP (si aplica).
-    """
-    c, errors, vc = Checks(), [], None
+def _issuer_id(vc: dict):
+    return (vc.get("issuer") or {}).get("id") if isinstance(vc.get("issuer"), dict) else vc.get("issuer")
+
+
+def _verify_common(jwt: str, resolve_did, schema, c, now):
+    """Comprobaciones comunes a cualquier credencial: cabecera, DID, firma, esquema y validez."""
+    errors, vc = [], None
     try:
         h64, p64, s64 = jwt.strip().split(".")
         header, vc = json.loads(b64u_dec(h64)), json.loads(b64u_dec(p64))
         sig = b64u_dec(s64)
     except Exception as exc:
-        return c, None, [f"JWT malformado: {exc}"]
+        return None, [f"JWT malformado: {exc}"]
 
-    kid = header.get("kid", "")
-    issuer = (vc.get("issuer") or {}).get("id") if isinstance(vc.get("issuer"), dict) else vc.get("issuer")
+    kid, issuer = header.get("kid", ""), _issuer_id(vc)
     c.headerValid = (header.get("alg") == ALG and header.get("typ") == TYP
                      and kid.split("#")[0] == issuer and "#" in kid)
     if not c.headerValid:
@@ -192,7 +213,30 @@ def verify_vc_jwt(jwt: str, resolve_did: Callable[[str], dict], schema: dict | N
     else:
         c.schemaValid = True
 
-    subj = vc.get("credentialSubject", {})
+    now = now or datetime.now(timezone.utc)
+    try:
+        c.withinValidity = _parse_dt(vc["validFrom"]) <= now and (
+            "validUntil" not in vc or now < _parse_dt(vc["validUntil"]))
+    except Exception:
+        pass
+    if not c.withinValidity:
+        errors.append("credencial fuera de su periodo de validez")
+    return vc, errors
+
+
+def verify_vc_jwt(jwt: str, resolve_did: Callable[[str], dict], schema: dict | None = None,
+                  expected_issuer: str | None = None, now: datetime | None = None):
+    """
+    Verifica un DPP. Devuelve (checks, vc_decodificada | None, errores).
+    resolve_did(did) -> DID document (en la API: lectura de la tabla entities).
+    expected_issuer: DID de la entidad del usuario que sube el DPP (si aplica).
+    """
+    c = Checks()
+    vc, errors = _verify_common(jwt, resolve_did, schema, c, now)
+    if vc is None:
+        return c, None, errors
+
+    issuer, subj = _issuer_id(vc), vc.get("credentialSubject", {})
     makers = {p.get("party", {}).get("id") for p in subj.get("relatedParty", []) if p.get("role") == "manufacturer"}
     c.issuerIsManufacturer = issuer in makers and (expected_issuer is None or expected_issuer == issuer)
     if not c.issuerIsManufacturer:
@@ -202,17 +246,30 @@ def verify_vc_jwt(jwt: str, resolve_did: Callable[[str], dict], schema: dict | N
     c.massFractionsSumToOne = bool(fractions) and abs(sum(fractions) - 1) < 1e-6
     if not c.massFractionsSumToOne:
         errors.append(f"packaging.materialUsed: massFraction suma {sum(fractions)}, no 1")
-
-    now = now or datetime.now(timezone.utc)
-    try:
-        c.withinValidity = _parse_dt(vc["validFrom"]) <= now and (
-            "validUntil" not in vc or now < _parse_dt(vc["validUntil"]))
-    except Exception:
-        pass
-    if not c.withinValidity:
-        errors.append("credencial fuera de su periodo de validez")
-
     return c, vc, errors
+
+
+def verify_dte_jwt(jwt: str, resolve_did: Callable[[str], dict], schema: dict | None = None,
+                   expected_issuer: str | None = None, now: datetime | None = None):
+    """
+    Verifica un evento de trazabilidad (DTE). Devuelve (checks, vc_decodificada | None, errores).
+    expected_issuer: DID de la entidad del usuario que registra el evento (si aplica).
+    Las reglas de negocio (el envase existe, el rol permite el evento, transición válida) las hace la API.
+    """
+    c = DteChecks()
+    vc, errors = _verify_common(jwt, resolve_did, schema, c, now)
+    if vc is None:
+        return c, None, errors
+    c.issuerIsActor = expected_issuer is None or _issuer_id(vc) == expected_issuer
+    if not c.issuerIsActor:
+        errors.append("el emisor del evento no es la entidad que lo registra")
+    return c, vc, errors
+
+
+def credential_kind(jwt: str) -> str:
+    """'DTE' o 'DPP' según el type de la credencial."""
+    types = json.loads(b64u_dec(jwt.strip().split(".")[1])).get("type", [])
+    return "DTE" if "DigitalTraceabilityEvent" in types else "DPP"
 
 
 # ---------- CLI ----------
@@ -227,18 +284,22 @@ def _dump(p: Path, obj) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    k = sub.add_parser("keygen"); k.add_argument("--entity-id", required=True); k.add_argument("--out-dir", default=".")
+    k = sub.add_parser("keygen"); g = k.add_mutually_exclusive_group(required=True)
+    g.add_argument("--entity-id"); g.add_argument("--platform", action="store_true", help="clave de la plataforma (firma los DTE de reciclaje)")
+    k.add_argument("--out-dir", default=".")
     i = sub.add_parser("issue"); i.add_argument("--key", required=True); i.add_argument("--vc", required=True); i.add_argument("--out", required=True)
     v = sub.add_parser("verify"); v.add_argument("--jwt", required=True)
     v.add_argument("--did-doc", action="append", required=True, help="DID document(s) locales para resolver offline")
-    v.add_argument("--schema", default=str(DEFAULT_SCHEMA))
+    v.add_argument("--schema", help="por defecto, el del tipo de credencial (dpp o dte)")
     a = ap.parse_args()
 
     if a.cmd == "keygen":
-        priv, did = ec.generate_private_key(ec.SECP256K1()), did_for_entity(a.entity_id)
+        name = "platform" if a.platform else a.entity_id
+        priv = ec.generate_private_key(ec.SECP256K1())
+        did = PLATFORM_DID if a.platform else did_for_entity(a.entity_id)
         out = Path(a.out_dir); out.mkdir(parents=True, exist_ok=True)
-        _dump(out / f"{a.entity_id}.private.jwk", {**private_jwk(priv), "kid": f"{did}#key-1"})
-        _dump(out / f"{a.entity_id}.did.json", did_document(did, priv.public_key()))
+        _dump(out / f"{name}.private.jwk", {**private_jwk(priv), "kid": f"{did}#key-1"})
+        _dump(out / f"{name}.did.json", did_document(did, priv.public_key()))
         print(f"DID: {did}\nPublicado en: {did_web_url(did)}\nDirección Ethereum: {eth_address(priv.public_key())}")
         return 0
 
@@ -251,8 +312,11 @@ def main() -> int:
 
     docs = {d["id"]: d for d in map(_load, a.did_doc)}
     jwt = Path(a.jwt).read_text(encoding="utf-8")
-    checks, _, errors = verify_vc_jwt(jwt, lambda did: docs[did], _load(a.schema))
-    print(json.dumps({"valid": checks.valid, "checks": asdict(checks),
+    kind = credential_kind(jwt)
+    schema = _load(a.schema or (DTE_SCHEMA if kind == "DTE" else DEFAULT_SCHEMA))
+    verify = verify_dte_jwt if kind == "DTE" else verify_vc_jwt
+    checks, _, errors = verify(jwt, lambda did: docs[did], schema)
+    print(json.dumps({"type": kind, "valid": checks.valid, "checks": asdict(checks),
                       "credentialDigest": credential_digest(jwt), "errors": errors}, indent=2, ensure_ascii=False))
     return 0 if checks.valid else 1
 

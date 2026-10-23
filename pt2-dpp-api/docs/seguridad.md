@@ -8,14 +8,14 @@ Hay dos problemas distintos que no hay que confundir:
 | | Pregunta que responde | Mecanismo |
 |---|---|---|
 | **Autenticación de usuarios** | ¿Quién está llamando a la API y qué puede hacer? | Login + JWT de sesión + roles |
-| **Validación de DPP** | ¿Este pasaporte es auténtico y no se ha modificado? | Firma digital de la credencial (ES256K + did:web) |
+| **Validación de credenciales** (DPP y eventos DTE) | ¿Este pasaporte o evento es auténtico y no se ha modificado? | Firma digital de la credencial (ES256K + did:web) |
 
 ---
 
 ## 1. Módulo de validación de firmas digitales
 
-**Estado:** el núcleo ya está implementado y probado en `tools/dpp_vc.py` (`verify_vc_jwt()`).
-Falta integrarlo en la API.
+**Estado:** el núcleo ya está implementado y probado en `tools/dpp_vc.py`: `verify_vc_jwt()` para DPP
+y `verify_dte_jwt()` para eventos (DTE). Falta integrarlo en la API.
 
 ### 1.1 Esquema criptográfico
 
@@ -23,11 +23,16 @@ Falta integrarlo en la API.
 - **Algoritmo:** `ES256K` = ECDSA sobre secp256k1 con SHA-256 (RFC 8812), firmas *low-S*.
   - Es la curva de Ethereum: PT5 puede verificar la misma firma on-chain con `ecrecover`. Lo hemos probado.
 - **Identidad del firmante:** `did:web:api.ecochain.local:v1:entities:{entityId}`. El DID document (`GET /entities/{id}/did.json`) publica la clave pública y la dirección Ethereum asociada.
+- **Quién firma qué:**
+  - DPP → el fabricante.
+  - Eventos de la cadena (envío, recepción, venta, reutilización) → la entidad que actúa.
+  - Evento de reciclaje → la **plataforma** (`did:web:api.ecochain.local:v1:platform`, `GET /platform/did.json`), porque lo genera la API al validar el depósito. Su clave privada va en un Secret de Kubernetes.
 - **Integridad a largo plazo:** `credentialDigest = sha256(JWT)` se ancla en la blockchain (PT5).
 
 ### 1.2 Pipeline de verificación
 
-Se ejecuta en `POST /dpp`, `POST /dpp/{id}/versions`, `POST /dpp/{id}/verify` y en cada depósito de reciclaje.
+Se ejecuta en `POST /dpp`, `POST /dpp/{id}/versions`, `POST /dpp/{id}/verify`, `POST /dpp/{id}/events` y en cada depósito de reciclaje.
+Los pasos 1-3 y 7 son iguales para DPP y eventos; los pasos 4-6 cambian según el tipo:
 
 1. **Cabecera:** `alg = ES256K`, `typ = vc+jwt`, `kid` pertenece al DID del `issuer`.
 2. **Resolución del DID:** clave pública de la entidad (en la API se lee de la tabla `entities`, sin petición HTTP). La clave debe estar en `assertionMethod`.
@@ -38,6 +43,9 @@ Se ejecuta en `POST /dpp`, `POST /dpp/{id}/versions`, `POST /dpp/{id}/verify` y 
 7. **Validez temporal:** `validFrom ≤ ahora < validUntil`.
 8. **Fabricante activo** (lo hace la API con la BD).
 9. *(Más adelante)* No revocada (Bitstring Status List de UNTP) y hash igual al anclado on-chain.
+
+Para un **evento (DTE)**: esquema `schemas/dte.schema.json`, el emisor es la entidad del usuario autenticado,
+el `epcList` contiene el envase, y alguno de los roles de la entidad permite ese evento.
 
 Cualquier paso que falla → `400` con la lista de comprobaciones fallidas (`VerificationResult`).
 
@@ -58,13 +66,27 @@ Cualquier paso que falla → `400` con la lista de comprobaciones fallidas (`Ver
 
 ## 2. Autenticación y autorización de la API
 
+### 2.0 Quién usa la aplicación
+
+Hay dos tipos de usuario principales, y la web app muestra pantallas distintas según el rol que viene en el token:
+
+| Tipo de usuario | Cómo se crea | Qué hace |
+|---|---|---|
+| **Ciudadano** (persona que recicla) | Se registra él mismo (`POST /auth/register`) | Abre una sesión en el punto limpio, recicla, ve su historial y sus tokens |
+| **Usuario de una entidad** (fabricante, logística, comercio, punto limpio) | Lo da de alta un ADMIN | Según los roles de su empresa: el fabricante crea y firma DPP, la logística y el comercio registran eventos, el punto limpio registra depósitos |
+| **Administrador** | Interno | Da de alta empresas y les asigna roles |
+
+**Una empresa puede tener varias funciones** (por ejemplo, un fabricante que también distribuye sus envases tiene
+`roles: [MANUFACTURER, LOGISTICS]`). Sus usuarios tienen los permisos de **todos** esos roles. El ADMIN puede añadir
+o quitar roles con `PATCH /entities/{id}`.
+
 ### 2.1 Mecanismo
 
 | Elemento | Decisión |
 |---|---|
 | Credenciales de usuario | Email + contraseña. Hash **argon2id** (librería `argon2-cffi`) |
 | Token de acceso | **JWT** firmado por el servidor (HS256 con secreto en un Secret de K8s), validez **15 min** |
-| Claims del token | `sub` (userId), `role`, `entityId` (si aplica), `iat`, `exp`, `jti` |
+| Claims del token | `sub` (userId), `roles` (lista: `[CITIZEN]`, los de la entidad, o `[ADMIN]`), `entityId` (si aplica), `iat`, `exp`, `jti` |
 | Renovación | *Refresh token* opaco y aleatorio, validez 7 días, **rotación** en cada uso. En la BD solo se guarda su sha256 (`refresh_tokens`); si se reutiliza uno ya rotado, se revocan todos los del usuario |
 | Transporte | Solo **HTTPS** (TLS termina en el Ingress de Kubernetes, con PT3) |
 | Fuerza bruta | Límite de intentos en `/auth/login` (p. ej. 5/min por IP y por email) → `429` |
@@ -74,7 +96,7 @@ Cualquier paso que falla → `400` con la lista de comprobaciones fallidas (`Ver
 
 Dos comprobaciones en cada petición:
 
-1. **Rol:** el rol del token permite la operación (tabla siguiente).
+1. **Rol:** **alguno** de los roles del token permite la operación (tabla siguiente).
 2. **Propiedad:** el recurso pertenece al usuario o a su entidad. Si no, la API responde **`404`** (no `403`), para no revelar que el recurso existe. Así se evita IDOR, que es el requisito de la propuesta de que "un usuario no pueda acceder a los datos de otro".
 
 Los endpoints `/users/me/*` nunca reciben un id de usuario por parámetro: siempre se usa el del token.
@@ -83,19 +105,22 @@ Los endpoints `/users/me/*` nunca reciben un id de usuario por parámetro: siemp
 
 ✅ permitido · 🔒 solo si es el propietario · — no permitido · 🌐 público (sin token)
 
+Una entidad con varios roles suma las columnas de cada uno.
+
 | Endpoint | CITIZEN | MANUFACTURER | LOGISTICS / RETAILER | RECYCLING_POINT | ADMIN |
 |---|---|---|---|---|---|
 | `POST /auth/register`, `/auth/login`, `/auth/refresh` | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 |
 | `GET/PATCH /users/me` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `GET /users/me/deposits` | ✅ | — | — | — | — |
 | `POST /entities` | — | — | — | — | ✅ |
-| `GET /entities/{id}`, `GET /entities/{id}/did.json` | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 |
+| `PATCH /entities/{id}` (roles, activar/desactivar) | — | — | — | — | ✅ |
+| `GET /entities/{id}`, `GET /entities/{id}/did.json`, `GET /platform/did.json` | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 |
 | `POST /dpp` | — | ✅ (emisor = su entidad) | — | — | — |
 | `GET /dpp` (listar) | — | 🔒 (sus DPP) | ✅ | ✅ | ✅ |
 | `GET /dpp/{id}`, `/versions`, `/versions/{v}`, `/events` | 🌐 | 🌐 | 🌐 | 🌐 | 🌐 |
 | `POST /dpp/{id}/versions` | — | 🔒 | — | — | — |
 | `POST /dpp/{id}/verify` | — | — | — | ✅ | ✅ |
-| `POST /dpp/{id}/events` | — | 🔒 | ✅ | — | — |
+| `POST /dpp/{id}/events` (DTE firmado por su entidad) | — | 🔒 | ✅ | — | — |
 | `POST /recycling/sessions` | ✅ | — | — | — | — |
 | `DELETE /recycling/sessions/{id}` | 🔒 | — | — | — | — |
 | `POST /recycling/deposits` | — | — | — | 🔒 (su sesión) | — |
@@ -109,6 +134,7 @@ Los datos del DPP son **públicos a propósito**: el objetivo del pasaporte es l
 
 - **Antifraude en el reciclaje:** un DPP por envase, validación cruzada DPP + ML, índice único en la BD (`one_accepted_deposit_per_dpp`) e `Idempotency-Key`.
 - **Inmutabilidad en la BD:** las credenciales, sus versiones y los eventos no se pueden modificar ni borrar (triggers).
+- **Roles también en la BD:** solo una entidad con rol `MANUFACTURER` puede ser fabricante de un DPP y solo una con `RECYCLING_POINT` puede tener sesiones de reciclaje (triggers). El emisor de un evento tiene que ser la entidad que actúa (o la plataforma, en el reciclaje).
 - **Validación de entradas:** todos los cuerpos se validan contra el esquema OpenAPI (`additionalProperties: false`) y se limita el tamaño del cuerpo.
 - **Errores:** formato RFC 9457 sin trazas internas ni SQL.
 - **Secretos:** nunca en el repo (`.gitignore`, revisión en CI con PT3).
@@ -117,5 +143,6 @@ Los datos del DPP son **públicos a propósito**: el objetivo del pasaporte es l
 ## 4. Pendiente de decidir con el equipo
 
 - **Cómo se autentica el nodo del punto limpio** y cómo obtiene la sesión del ciudadano (paso 5 del diagrama de secuencia). Propuesta: el nodo usa una cuenta `RECYCLING_POINT`, no envía `sessionId` y la API usa la sesión abierta en ese punto.
-- **Quién firma los DPP en la demo:** un script con la clave de demo del fabricante (`tools/dpp_vc.py issue`) o una pantalla en la app de entidad (PT4).
+- **Quién firma los DPP y los eventos en la demo:** un script con la clave de demo de la entidad (`tools/dpp_vc.py issue`) o una pantalla en la web app de entidad (PT4) que firme en el navegador.
+- **did:web y la blockchain:** si el DID document solo está en nuestro servidor y desaparece, ya no se podrían verificar las credenciales. Propuesta: guardar también en la blockchain la dirección asociada a cada DID (a hablar con PT5).
 - **Revocación** (Bitstring Status List): después del prototipo.

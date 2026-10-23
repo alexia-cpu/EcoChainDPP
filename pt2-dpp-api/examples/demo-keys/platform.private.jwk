@@ -1,0 +1,8 @@
+{
+  "kty": "EC",
+  "crv": "secp256k1",
+  "x": "oJ4cO0ccYSzemtDZKL1FvA3J8mMz2gaapMlM-TINM_4",
+  "y": "UZth9_Oh2T5uhB4PaK57uNNvcZS9H8y0PJJsU_KUT-8",
+  "d": "Y9aWFVy0qoWTVPMVMlodo6YszqnUsrditH659ED0sgo",
+  "kid": "did:web:api.ecochain.local:v1:platform#key-1"
+}

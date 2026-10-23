@@ -1,6 +1,6 @@
 # PT2 — DPP y API REST (EcoChain DPP)
 
-Diseño **v0.3.0** del Digital Product Passport y de la API REST, alineado con
+Diseño **v0.4.0** del Digital Product Passport y de la API REST, alineado con
 **UN Transparency Protocol (UNTP) v0.8.0** — https://untp.unece.org/docs/specification/ —
 y con los requisitos del reglamento europeo **ESPR** (ver `docs/espr-mapping.md`).
 Responsable: Gabriel Calvo. Estado: **diseño + mock** (fase 13/10–27/10).
@@ -21,18 +21,18 @@ Responsable: Gabriel Calvo. Estado: **diseño + mock** (fase 13/10–27/10).
 ```
 pt2-dpp-api/
 ├── schemas/dpp.schema.json           Perfil EcoChain de UNTP Digital Product Passport (JSON Schema 2020-12)
+├── schemas/dte.schema.json           Perfil EcoChain de UNTP Digital Traceability Event (eventos del ciclo de vida)
 ├── contexts/ecochain-0.2.0.context.jsonld   Contexto JSON-LD de nuestras extensiones
-├── api/openapi.yaml                  API REST — FUENTE (OpenAPI 3.1, 22 operaciones)
+├── api/openapi.yaml                  API REST — FUENTE (OpenAPI 3.1, 24 operaciones)
 ├── api/resolver.openapi.yaml         Identity Resolver (lo que abre el QR)
 ├── dist/                             GENERADO: openapi.bundled.yaml (un fichero + ejemplos) y resolver
 ├── mock/                             Mock con Prism: script, docker-compose, Kubernetes y guía
 ├── db/schema.sql                     Esquema PostgreSQL
-├── tools/dpp_vc.py                   Emitir y verificar DPP como Verifiable Credentials (base del módulo de PT6)
+├── tools/dpp_vc.py                   Emitir y verificar DPP y DTE como Verifiable Credentials (base del módulo de PT6)
 ├── tools/build_api.py                Genera dist/ (empaqueta, añade ejemplos, valida)
 ├── docs/espr-mapping.md              Requisitos del ESPR (UE) → campos del modelo
 ├── docs/seguridad.md                 Plan de seguridad: firmas, autenticación, matriz de permisos
-├── docs/uml/                         Diagramas UML (endpoints, modelo de datos, secuencia del reciclaje)
-└── examples/                         DPP de ejemplo v1 y v2 (JSON y firmados), evento EPCIS, claves de demo
+└── examples/                         DPP v1 y v2 y eventos DTE (envío y reciclaje), en JSON y firmados; claves de demo
 ```
 
 ## 1. Qué hemos tomado de UNTP
@@ -41,7 +41,7 @@ pt2-dpp-api/
 |---|---|---|
 | **Digital Product Passport** | El DPP es una *Verifiable Credential* (W3C VCDM 2.0) con `type: [DigitalProductPassport, VerifiableCredential]` y `credentialSubject` de tipo `Product`, con los nombres de campo de UNTP (`materialProvenance`, `packaging.materialUsed`, `massFraction`, `performanceClaim`…). | [product-passport](https://untp.unece.org/docs/specification/product-passport) |
 | **Verifiable Credentials profile** | Firma envolvente **JOSE** (`application/vc+jwt`), emisores con **did:web**. El JWT se guarda y se sirve byte a byte. | [VerifiableCredentials](https://untp.unece.org/docs/specification/VerifiableCredentials) |
-| **Digital Traceability Events** | Los eventos del ciclo de vida se guardan como **GS1 EPCIS 2.0 `ObjectEvent`**, siempre con hora y lugar. | [traceability-event](https://untp.unece.org/docs/specification/traceability-event) |
+| **Digital Traceability Events** | Cada evento del ciclo de vida es una **credencial firmada** `DigitalTraceabilityEvent` que envuelve un **GS1 EPCIS 2.0 `ObjectEvent`**, siempre con hora y lugar. La firma la entidad que actúa; el reciclaje, la plataforma. | [traceability-event](https://untp.unece.org/docs/specification/traceability-event) |
 | **Identity Resolver** | El QR lleva `https://id.ecochain.local/dpp/{uuid}`; el resolver devuelve un linkset RFC 9264 o redirige a la credencial. | [IdentityResolver](https://untp.unece.org/docs/specification/IdentityResolver) |
 | **Vocabularios** | Temas de conformidad UN/CEFACT (p. ej. `greenhouse-gas-emissions`), unidades UNECE Rec 20 (`GRM`, `MLT`, `KGM`), clasificación UN CPC, roles UN/CEFACT (`manufacturer`). | [vocabulary](https://untp.unece.org/docs/vocabulary/) |
 
@@ -51,6 +51,7 @@ pt2-dpp-api/
 |---|---|---|
 | Granularidad | `idGranularity: "item"` (1 DPP por envase), con `batchNumber` | UNTP permite model/batch/item; necesitamos item para impedir el doble reciclaje y dar una única recompensa. |
 | Firma | JOSE compact JWS, **alg `ES256K`** (secp256k1 + SHA-256, RFC 8812) | UNTP exige JOSE pero no fija algoritmo. Con secp256k1, la misma clave sirve en Ethereum: la firma se puede comprobar on-chain con `ecrecover` (probado, ver sección 6). |
+| Roles de las entidades | Una entidad tiene una **lista** de roles (`MANUFACTURER`, `LOGISTICS`, `RETAILER`, `RECYCLING_POINT`) | Una misma empresa puede tener varias funciones (p. ej. fabrica y distribuye). Tiene un solo DID y una sola clave, y los permisos de todos sus roles. |
 | Identidad del emisor | `did:web:api.ecochain.local:v1:entities:{entityId}`, alojado por la plataforma | UNTP: MUST `did:web`; permite DID alojado por el proveedor si la entidad no tiene dominio propio. El DID document incluye la cuenta blockchain (CAIP-10) para PT5. |
 | Datos propios | `characteristics` (objeto abierto de UNTP) con `packagingType`, `wasteStream`, `recyclable` + contexto JSON-LD propio | UNTP recomienda extender con un `@context` aparte y no usar `@vocab`. |
 | Huella de carbono | `performanceClaim` con criterio ISO 14067 y tema `greenhouse-gas-emissions` | Es como UNTP modela las afirmaciones de rendimiento (autodeclaradas por el fabricante). |
@@ -73,11 +74,15 @@ Un DPP se "actualiza" de dos maneras, porque son dos cosas distintas:
 | Qué cambia | Cómo | Quién |
 |---|---|---|
 | **Contenido** (corregir datos, nueva huella de carbono…) | `POST /dpp/{id}/versions` con una **nueva credencial firmada**. La anterior queda marcada como sustituida y se conserva (`GET /dpp/{id}/versions`) | El fabricante |
-| **Estado** del ciclo de vida (enviado, vendido…) | `POST /dpp/{id}/events` → evento EPCIS | Cadena de suministro |
+| **Estado** del ciclo de vida (enviado, vendido…) | `POST /dpp/{id}/events` con un **DTE firmado** (evento EPCIS dentro de una credencial) | Cadena de suministro |
 
 Una credencial firmada no se puede editar, porque la firma dejaría de ser válida. Por eso no hay `PUT`/`PATCH` sobre el DPP. Es el enfoque de UNTP: cada versión es una credencial nueva y el resolver apunta siempre a la vigente. En la BD, `dpp_credentials` guarda todas las versiones y no permite modificarlas ni borrarlas. Ejemplo: `examples/dpp-example.v2.vc.json` (huella de carbono recalculada).
 
-## 5. Ciclo de vida → eventos EPCIS
+## 5. Ciclo de vida → eventos (DTE)
+
+La entidad firma un DTE con un `ObjectEvent` y lo sube a `POST /dpp/{id}/events`. La API deduce el tipo
+de evento a partir de `bizStep` + `disposition` (tabla), comprueba que alguno de los roles de la entidad lo permite
+y que la transición de estado es válida.
 
 | Evento API | Desde | Hacia | `bizStep` | `disposition` | Quién |
 |---|---|---|---|---|---|
@@ -88,15 +93,16 @@ Una credencial firmada no se puede editar, porque la firma dejaría de ser váli
 | `REUSED` | `SOLD` | `REUSED` | `https://api.ecochain.local/voc/bizstep/refilling` | `active` | MANUFACTURER |
 | `RECYCLED` | cualquiera excepto `RECYCLED` | `RECYCLED` (final) | `collecting` | `recycled` | Solo vía `/recycling/deposits` |
 
-`bizStep`/`disposition` vienen del GS1 CBV; `recycled` es una extensión que UNTP menciona para resultados de recuperación. **Mapeo provisional:** revisarlo contra el CBV antes de implementar. Ejemplo completo en `examples/epcis-shipped-event.json`.
+`bizStep`/`disposition` vienen del GS1 CBV; `recycled` es una extensión que UNTP menciona para resultados de recuperación. **Mapeo provisional:** revisarlo contra el CBV antes de implementar.
+Ejemplos firmados: `examples/dte-shipped-example.vc.jwt` (lo firma el fabricante, que también tiene rol LOGISTICS) y `examples/dte-recycled-example.vc.jwt` (lo firma la plataforma).
 
 ## 6. Flujo de reciclaje (validación cruzada)
 
 1. Ciudadano: `POST /recycling/sessions` con el `pointId` (escanea el QR del punto limpio).
 2. Punto limpio (PT1): lee el QR del envase y clasifica la imagen.
 3. Punto limpio: `POST /recycling/deposits` con `sessionId`, `productId` (QR tal cual), `classification` e `Idempotency-Key`.
-4. La API acepta solo si se cumple **todo**: sesión válida · DPP existe · credencial verifica · fabricante activo · no reciclado antes · tipo ML = `characteristics.packagingType` · confianza ≥ 0.80 · `recyclable`.
-5. Si se acepta: estado `RECYCLED`, evento EPCIS y llamada a PT5 (registro + tokens). La recompensa queda `PENDING` hasta confirmar la transacción.
+4. La API acepta solo si se cumple **todo**: sesión válida · DPP existe · credencial verifica · fabricante activo · no reciclado antes · categoría del ML = categoría de `characteristics.packagingType` · confianza ≥ 0.80 · `recyclable`.
+5. Si se acepta: estado `RECYCLED`, la plataforma emite y firma el DTE de reciclaje, y llamada a PT5 (registro + tokens). La recompensa queda `PENDING` hasta confirmar la transacción.
 
 Un rechazo devuelve `201` con `result: REJECTED` y `reasons`: el depósito se registra igualmente para auditoría.
 
@@ -107,6 +113,10 @@ pip install cryptography jsonschema eth-utils "eth-hash[pycryptodome]"
 python3 tools/dpp_vc.py verify --jwt examples/dpp-example.vc.jwt \
     --did-doc examples/demo-keys/0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5.did.json      # valid: true
 
+# Un evento (DTE): detecta el tipo solo
+python3 tools/dpp_vc.py verify --jwt examples/dte-recycled-example.vc.jwt \
+    --did-doc examples/demo-keys/platform.did.json                                  # valid: true
+
 # Emitir uno nuevo
 python3 tools/dpp_vc.py keygen --entity-id <uuid> --out-dir mis-claves
 python3 tools/dpp_vc.py issue --key mis-claves/<uuid>.private.jwk --vc mi-dpp.vc.json --out mi-dpp.vc.jwt
@@ -114,10 +124,11 @@ python3 tools/dpp_vc.py issue --key mis-claves/<uuid>.private.jwk --vc mi-dpp.vc
 
 Comprobado:
 - El DPP de ejemplo verifica (cabecera, DID, firma, esquema, emisor = fabricante, fracciones de masa, validez).
+- Los dos DTE de ejemplo verifican; si se cambia el `bizStep` falla la firma, y si el emisor no es la entidad que lo sube falla `issuerIsActor`.
 - Cambiar un solo campo del payload, o verificar con otra clave, hace fallar la firma.
 - La firma ES256K es recuperable con `ecrecover` sobre `sha256(cabecera.payload)` probando `v = 27/28`: devuelve la dirección del DID document. **PT5 puede verificar DPP on-chain con esto.**
-- `schema.sql` carga en PostgreSQL 16; los triggers impiden modificar o borrar versiones de una credencial, tener dos versiones vigentes, borrar eventos y aceptar dos veces el mismo envase.
-- `dist/openapi.bundled.yaml` es válido y sus 34 ejemplos cumplen su esquema. El mock responde con ellos.
+- `schema.sql` carga en PostgreSQL 16; los triggers impiden modificar o borrar versiones de una credencial, tener dos versiones vigentes, borrar eventos y aceptar dos veces el mismo envase. También rechaza entidades sin roles o con roles repetidos, un DPP de una entidad que no es fabricante, una sesión en una entidad que no es punto limpio y un evento cuyo emisor no es quien actúa.
+- `dist/openapi.bundled.yaml` es válido y sus 37 ejemplos cumplen su esquema. El mock responde con ellos.
 
 **Para ver la API:** abrir `dist/openapi.bundled.yaml` en https://editor.swagger.io (un solo fichero, con ejemplos).
 **Para probarla:** `./mock/run-mock.sh` y seguir `mock/README.md`.
@@ -127,7 +138,8 @@ Comprobado:
 
 Plan detallado, con la matriz de permisos por rol, en **`docs/seguridad.md`**.
 
-- Verificación completa de la credencial al registrarla y al reciclar (`verify_vc_jwt()` en `tools/dpp_vc.py`, reutilizable en la API).
+- Verificación completa de la credencial al registrarla y al reciclar (`verify_vc_jwt()` en `tools/dpp_vc.py`, reutilizable en la API). Los eventos también se verifican (`verify_dte_jwt()`).
+- Dos tipos de usuario (ciudadano y usuario de entidad) y entidades con varios roles: ver `docs/seguridad.md` §2.0.
 - La entidad nunca entrega su clave privada: solo registra la pública (la BD rechaza JWK con `d`).
 - El emisor de la VC debe ser el fabricante declarado **y** la entidad del usuario autenticado.
 - JWT de sesión corto (15 min) + refresh rotatorio guardado como hash; argon2id; rate limit en login.
@@ -140,16 +152,17 @@ Plan detallado, con la matriz de permisos por rol, en **`docs/seguridad.md`**.
 
 - **Perfil más estricto:** exigimos campos que en UNTP son opcionales (`itemNumber`, `batchNumber`, `packaging`, `relatedParty` con fabricante, `characteristics`). Un DPP nuestro sigue siendo válido para UNTP.
 - **DID alojado por la plataforma** en lugar de en el dominio de cada fabricante (UNTP lo permite, pero recomienda dominio propio).
-- **Eventos sin firmar por ahora:** se guardan como EPCIS pero no se emiten aún como credenciales `DigitalTraceabilityEvent` firmadas. Es la siguiente mejora natural (mismo `dpp_vc.py`).
+- **Un evento por DTE:** UNTP permite agrupar varios eventos en una credencial; la API acepta uno para simplificar.
+- **DTE de reciclaje firmado por la plataforma** y no por el punto limpio, porque es la API quien valida el depósito.
 - **Códigos de material propios** (`api.ecochain.local/voc/material`); UNTP sugiere clasificaciones reconocidas.
 - **Hosts `.local`**: provisionales hasta tener los dominios del despliegue en la FIB.
 
 ## 10. Temas a cerrar con el equipo
 
-- **PT1 (Jordi):** lista final de `PackagingType` y umbral de confianza. Su servicio debe devolver el contenido del QR sin transformar + objeto `MLClassification`. Puede probar `POST /recycling/deposits` contra el mock.
+- **PT1 (Jordi):** clases cerradas (`plastic, glass, cardboard, metal, battery, clothes`) y umbral 0.80. Pendiente: si hay clase "Altres" (ver `docs/interfaces.md` §1). Su servicio debe devolver el contenido del QR sin transformar + objeto `MLClassification`. Puede probar `POST /recycling/deposits` contra el mock.
 - **PT5 (Lucas):** anclar `credentialDigest`; verificar la firma ES256K con `ecrecover(sha256(signingInput), v, r, s)`; red (Sepolia, chainId 11155111, en el DID document); quién paga el gas; tokens por depósito.
 - **PT3 (Alèxia):** confirmar stack; desplegar el mock en el clúster (`mock/k8s/prism-mock.yaml`) para que el equipo no tenga que levantarlo en local; el Identity Resolver es un servicio aparte (otro Deployment); dominios definitivos; Secrets para claves.
-- **PT4 (Cristian):** generar el cliente de la web app (TypeScript) desde `dist/openapi.bundled.yaml` (comando en `mock/README.md` §4) y desarrollar contra el mock (`http://localhost:4010`); mostrar el DPP a partir de `decoded`.
+- **PT4 (Cristian):** generar el cliente de la web app (TypeScript) desde `dist/openapi.bundled.yaml` (comando en `mock/README.md` §4) y desarrollar contra el mock (`http://localhost:4010`); mostrar el DPP a partir de `decoded`. Pantallas según `roles` del usuario (ciudadano / entidad). Decidir si la web app firma los DPP y DTE en el navegador o se hace con el script.
 - **Todos (PT1 + PT4):** cómo obtiene el punto limpio la sesión del ciudadano (`sessionId`). Propuesta en `docs/seguridad.md` §4.
 
 ## 11. Próximos pasos (implementación, a partir del 27/10)
@@ -158,6 +171,6 @@ Plan detallado, con la matriz de permisos por rol, en **`docs/seguridad.md`**.
 2. Auth (register/login/refresh) y dependencias de rol.
 3. Entidades + `did.json` + `POST/GET /dpp` usando `verify_vc_jwt()`.
 4. Identity Resolver (servicio mínimo).
-5. Eventos de ciclo de vida → EPCIS con la máquina de estados.
+5. Eventos de ciclo de vida (DTE firmados) con la máquina de estados.
 6. Flujo de reciclaje con un cliente de PT5 *mockeado* hasta que los contratos estén desplegados.
 7. Tests (pytest) de cada regla de rechazo y de verificación.

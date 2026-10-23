@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: EcoChain DPP API
-  version: 0.3.0
+  version: 0.4.0
   summary: API REST del PT2 — gestión y validación de Digital Product Passports (alineada con UNTP v0.8.0)
   description: |
     Contrato de la API (diseño contract-first). PT4 (app) y PT1 (servicio de visión)
@@ -11,13 +11,18 @@ info:
     - Los DPP son *Verifiable Credentials* (W3C VCDM 2.0) de tipo `DigitalProductPassport`,
       firmadas con prueba envolvente JOSE (`application/vc+jwt`, alg `ES256K`).
     - Cada entidad tiene un `did:web` alojado por la plataforma (`/entities/{id}/did.json`).
-    - Los eventos del ciclo de vida se guardan como eventos GS1 EPCIS 2.0 (`ObjectEvent`),
-      que es la base de los *Digital Traceability Events* de UNTP.
+    - Los eventos del ciclo de vida son *Digital Traceability Events* (DTE) de UNTP:
+      credenciales firmadas (`DigitalTraceabilityEvent`) que envuelven un evento GS1 EPCIS 2.0
+      (`ObjectEvent`). Los firma la entidad que actúa; el de reciclaje lo firma la plataforma
+      (`did:web:api.ecochain.local:v1:platform`).
     - El QR del envase lleva `credentialSubject.id`, que resuelve el Identity Resolver
       (ver `resolver.openapi.yaml`).
 
-    **Roles** (claim `role` del JWT de sesión):
-    `CITIZEN`, `MANUFACTURER`, `LOGISTICS`, `RETAILER`, `RECYCLING_POINT`, `ADMIN`.
+    **Usuarios y roles** (claim `roles` del JWT de sesión, siempre una lista):
+    - Ciudadano (`accountType: CITIZEN`) → `[CITIZEN]`. Recicla y recibe tokens.
+    - Usuario de una entidad (`accountType: ENTITY`) → los roles de su entidad. Una misma empresa
+      puede tener varias funciones (p. ej. `[MANUFACTURER, LOGISTICS]`) y tiene los permisos de todas.
+    - Administrador (`accountType: ADMIN`) → `[ADMIN]`.
 
     Errores en formato RFC 9457 (`application/problem+json`).
 servers:
@@ -32,6 +37,7 @@ tags:
   - name: dpp
   - name: lifecycle
   - name: recycling
+  - name: platform
 security:
   - bearerAuth: []
 
@@ -164,7 +170,9 @@ paths:
       tags: [entities]
       summary: Alta de entidad (fabricante, logística, comercio, punto limpio)
       description: |
-        Rol requerido: ADMIN. La entidad aporta su clave pública (JWK secp256k1); la clave privada
+        Rol requerido: ADMIN. Una entidad puede tener **varios roles** (`roles`), p. ej. un fabricante
+        que también distribuye sus envases: `[MANUFACTURER, LOGISTICS]`.
+        La entidad aporta su clave pública (JWK secp256k1); la clave privada
         nunca sale de la entidad. El servidor asigna el DID
         `did:web:api.ecochain.local:v1:entities:{entityId}` y deriva la dirección Ethereum.
       requestBody:
@@ -198,6 +206,32 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Entity' }
         '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateEntity
+      tags: [entities]
+      summary: Modificar una entidad (roles, datos, activar/desactivar)
+      description: |
+        Rol requerido: ADMIN. Sirve, por ejemplo, para añadir una función a una empresa
+        (un comercio que empieza a reciclar → añadir `RECYCLING_POINT`).
+        No se puede cambiar el DID ni la clave aquí. Quitar un rol no invalida las credenciales
+        ya firmadas, pero la entidad deja de poder hacer las operaciones de ese rol.
+      parameters:
+        - $ref: '#/components/parameters/EntityId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntityUpdate' }
+      responses:
+        '200':
+          description: Entidad actualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Entity' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /entities/{entityId}/did.json:
     get:
@@ -218,13 +252,29 @@ paths:
               schema: { $ref: '#/components/schemas/DidDocument' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /platform/did.json:
+    get:
+      operationId: getPlatformDidDocument
+      tags: [platform]
+      summary: DID document de la plataforma EcoChain
+      description: |
+        Resolución de `did:web:api.ecochain.local:v1:platform`. Es la clave con la que la plataforma
+        firma los eventos de reciclaje (DTE) que genera al aceptar un depósito.
+      security: []
+      responses:
+        '200':
+          description: DID document
+          content:
+            application/did+json:
+              schema: { $ref: '#/components/schemas/DidDocument' }
+
   /dpp:
     post:
       operationId: registerDpp
       tags: [dpp]
       summary: Registrar un DPP (Verifiable Credential firmada)
       description: |
-        Rol requerido: MANUFACTURER. El cuerpo es el JWT de la credencial **tal cual** se firmó.
+        Rol requerido: MANUFACTURER (entre los roles de la entidad). El cuerpo es el JWT de la credencial **tal cual** se firmó.
         El servidor (módulo de verificación de PT6):
         1. Comprueba la cabecera (`alg=ES256K`, `typ=vc+jwt`, `kid` del DID del emisor).
         2. Resuelve el DID del emisor y verifica la firma.
@@ -419,7 +469,9 @@ paths:
       operationId: listDppEvents
       tags: [lifecycle]
       summary: Historial del ciclo de vida (público)
-      description: Cada evento incluye su representación GS1 EPCIS 2.0 (`epcisEvent`).
+      description: |
+        Cada evento incluye la credencial DTE firmada (`credential`, para verificarla uno mismo)
+        y el evento GS1 EPCIS 2.0 ya decodificado (`epcisEvent`).
       security: []
       parameters:
         - $ref: '#/components/parameters/DppId'
@@ -435,29 +487,42 @@ paths:
     post:
       operationId: addDppEvent
       tags: [lifecycle]
-      summary: Registrar un evento de la cadena de suministro
+      summary: Registrar un evento de la cadena de suministro (DTE firmado)
       description: |
-        Roles: MANUFACTURER, LOGISTICS, RETAILER. La app envía un evento simple y el servidor
-        lo convierte en un `ObjectEvent` EPCIS (bizStep/disposition según la tabla del README).
+        Roles: MANUFACTURER, LOGISTICS, RETAILER. El cuerpo es un **Digital Traceability Event**
+        de UNTP: una credencial firmada por la entidad que actúa (`schemas/dte.schema.json`).
+        El servidor:
+        1. Verifica la credencial (cabecera, DID, firma, esquema, validez), igual que un DPP.
+        2. Comprueba que el emisor es la entidad del usuario autenticado.
+        3. Comprueba que hay **un** `ObjectEvent` y que su `epcList` contiene el `productId` de este DPP.
+        4. Deduce el tipo de evento de `bizStep` + `disposition` (tabla del README) y comprueba que
+           alguno de los roles de la entidad lo permite.
+        5. Comprueba la transición de estado (inválida → 409) y guarda el JWT tal cual.
         El evento `RECYCLED` NO se puede registrar aquí: solo lo genera /recycling/deposits.
-        Transición inválida → 409.
       parameters:
         - $ref: '#/components/parameters/DppId'
       requestBody:
         required: true
         content:
-          application/json:
-            schema: { $ref: '#/components/schemas/LifecycleEventCreate' }
+          application/vc+jwt:
+            schema: { $ref: '#/components/schemas/VcJwt' }
       responses:
         '201':
           description: Evento registrado
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LifecycleEvent' }
+        '400':
+          description: Credencial inválida o no corresponde a este DPP. `detail` lista las comprobaciones fallidas.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '415':
+          description: Content-Type distinto de application/vc+jwt
 
   /recycling/sessions:
     post:
@@ -465,7 +530,7 @@ paths:
       tags: [recycling]
       summary: Abrir sesión de reciclaje en un punto limpio
       description: |
-        Rol: CITIZEN. La app escanea el QR del punto limpio y abre una sesión corta
+        Rol: CITIZEN. `pointId` debe ser una entidad con rol RECYCLING_POINT. La app escanea el QR del punto limpio y abre una sesión corta
         (p. ej. 5 min). Los depósitos que haga el punto durante la sesión se asocian al ciudadano.
       requestBody:
         required: true
@@ -515,11 +580,15 @@ paths:
         - Existe un DPP con ese `credentialSubject.id` y su credencial verifica.
         - Fabricante activo.
         - DPP no está ya en estado `RECYCLED` (anti-doble reciclaje).
-        - `classification.packagingType == characteristics.packagingType`.
+        - `classification.materialCategory` coincide con la categoría que corresponde a
+          `characteristics.packagingType` del DPP (tabla de traducción en `docs/interfaces.md` §1).
+          `OTHER` no tiene categoría y nunca coincide → `TYPE_MISMATCH`.
+          La API no decide a qué contenedor va el objeto: solo comprueba que el objeto físico
+          es del tipo que declara su DPP (que no se ha puesto la etiqueta de un producto en otro).
         - `classification.confidence >= umbral` (configurable, por defecto 0.80).
         - `characteristics.recyclable == true`.
 
-        Si se acepta: estado → `RECYCLED`, evento EPCIS de reciclaje, y se pide a PT5
+        Si se acepta: estado → `RECYCLED`, la plataforma emite y firma el DTE de reciclaje, y se pide a PT5
         registrar el reciclaje y emitir la recompensa (asíncrono, `reward.status = PENDING`).
         Un rechazo NO es un error HTTP: devuelve 201 con `result = REJECTED` y los motivos.
       parameters:
@@ -626,7 +695,16 @@ components:
   schemas:
     # --- Reutilizados del perfil UNTP ---
     DigitalProductPassport: { $ref: '../schemas/dpp.schema.json' }
+    DigitalTraceabilityEvent: { $ref: '../schemas/dte.schema.json' }
+    EpcisObjectEvent: { $ref: '../schemas/dte.schema.json#/$defs/EpcisObjectEvent' }
     PackagingType: { $ref: '../schemas/dpp.schema.json#/$defs/PackagingType' }
+
+    MaterialCategory:
+      type: string
+      description: |
+        Clases del modelo de clasificación de PT1 (material, no tipo de envase). Son los nombres
+        de las carpetas del dataset de PT1, tal cual los devuelve el modelo.
+      enum: [plastic, glass, cardboard, metal, battery, clothes]
 
     VcJwt:
       type: string
@@ -657,6 +735,11 @@ components:
       type: string
       enum: [CITIZEN, MANUFACTURER, LOGISTICS, RETAILER, RECYCLING_POINT, ADMIN]
 
+    AccountType:
+      type: string
+      description: 'Tipo de cuenta: ciudadano, usuario de una entidad o administrador'
+      enum: [CITIZEN, ENTITY, ADMIN]
+
     RegisterRequest:
       type: object
       additionalProperties: false
@@ -686,12 +769,18 @@ components:
 
     User:
       type: object
-      required: [userId, email, displayName, role]
+      required: [userId, email, displayName, accountType, roles]
       properties:
         userId: { type: string, format: uuid }
         email: { type: string, format: email }
         displayName: { type: string }
-        role: { $ref: '#/components/schemas/Role' }
+        accountType: { $ref: '#/components/schemas/AccountType' }
+        roles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Role' }
+          description: Roles efectivos (los de su entidad si accountType = ENTITY). La web app decide qué pantallas mostrar con esto.
         entityId:
           type: [string, 'null']
           format: uuid
@@ -704,9 +793,16 @@ components:
           type: [string, 'null']
           description: Saldo leído de la blockchain (PT5), en unidades mínimas como string
 
-    EntityType:
+    EntityRole:
       type: string
       enum: [MANUFACTURER, LOGISTICS, RETAILER, RECYCLING_POINT]
+
+    EntityRoles:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items: { $ref: '#/components/schemas/EntityRole' }
+      description: Funciones de la entidad en la cadena; puede tener varias
 
     PublicJwkSecp256k1:
       type: object
@@ -721,21 +817,31 @@ components:
     EntityCreate:
       type: object
       additionalProperties: false
-      required: [name, type, publicKeyJwk]
+      required: [name, roles, publicKeyJwk]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
-        type: { $ref: '#/components/schemas/EntityType' }
+        roles: { $ref: '#/components/schemas/EntityRoles' }
         registeredId: { type: string, maxLength: 32, description: 'NIF/CIF (UNTP: identificador de negocio estable)' }
         publicKeyJwk: { $ref: '#/components/schemas/PublicJwkSecp256k1' }
         location: { type: string, maxLength: 200 }
 
+    EntityUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        roles: { $ref: '#/components/schemas/EntityRoles' }
+        location: { type: string, maxLength: 200 }
+        active: { type: boolean }
+
     Entity:
       type: object
-      required: [entityId, name, type, did, ethAddress, active, createdAt]
+      required: [entityId, name, roles, did, ethAddress, active, createdAt]
       properties:
         entityId: { type: string, format: uuid }
         name: { type: string }
-        type: { $ref: '#/components/schemas/EntityType' }
+        roles: { $ref: '#/components/schemas/EntityRoles' }
         registeredId: { type: string }
         did: { $ref: '#/components/schemas/Did' }
         ethAddress: { $ref: '#/components/schemas/EthAddress' }
@@ -818,59 +924,20 @@ components:
             onChainAnchorMatches: { type: [boolean, 'null'], description: null si aún no está anclado }
         errors: { type: array, items: { type: string } }
 
-    LifecycleEventCreate:
-      type: object
-      additionalProperties: false
-      required: [type, occurredAt, locationId]
-      properties:
-        type:
-          type: string
-          enum: [SHIPPED, RECEIVED, SOLD, REUSED]
-        occurredAt: { type: string, format: date-time }
-        locationId:
-          type: string
-          format: uri
-          description: 'Identificador del lugar (EPCIS readPoint/bizLocation). UNTP: siempre MUST haber lugar y hora.'
-        notes: { type: string, maxLength: 500 }
-
-    EpcisObjectEvent:
-      type: object
-      description: Subconjunto de GS1 EPCIS 2.0 ObjectEvent (base de los Digital Traceability Events de UNTP)
-      required: [type, eventTime, eventTimeZoneOffset, epcList, action, bizStep, disposition, readPoint]
-      properties:
-        type: { const: ObjectEvent }
-        eventID: { type: string, format: uri }
-        eventTime: { type: string, format: date-time }
-        eventTimeZoneOffset: { type: string, pattern: '^[+-][0-9]{2}:[0-9]{2}$' }
-        epcList: { type: array, items: { type: string, format: uri }, description: '[credentialSubject.id]' }
-        action: { enum: [ADD, OBSERVE, DELETE] }
-        bizStep: { type: string }
-        disposition: { type: string }
-        readPoint:
-          type: object
-          required: [id]
-          properties: { id: { type: string, format: uri } }
-        bizLocation:
-          type: object
-          properties: { id: { type: string, format: uri } }
-        sourceList:
-          type: array
-          items: { type: object, properties: { type: { type: string }, source: { type: string } } }
-        destinationList:
-          type: array
-          items: { type: object, properties: { type: { type: string }, destination: { type: string } } }
-
     LifecycleEvent:
       type: object
-      required: [eventId, dppId, type, actorEntityId, previousStatus, newStatus, epcisEvent, recordedAt]
+      required: [eventId, dppId, type, actorEntityId, issuerDid, previousStatus, newStatus, credential, credentialDigest, epcisEvent, recordedAt]
       properties:
         eventId: { type: string, format: uuid }
         dppId: { type: string, format: uuid }
         type: { $ref: '#/components/schemas/LifecycleEventType' }
-        actorEntityId: { type: string, format: uuid }
+        actorEntityId: { type: string, format: uuid, description: Entidad que actúa (en RECYCLED, el punto limpio) }
+        issuerDid: { $ref: '#/components/schemas/Did', description: 'Quién firma el DTE: la entidad, o la plataforma en RECYCLED' }
         previousStatus: { $ref: '#/components/schemas/LifecycleStatus' }
         newStatus: { $ref: '#/components/schemas/LifecycleStatus' }
-        epcisEvent: { $ref: '#/components/schemas/EpcisObjectEvent' }
+        credential: { $ref: '#/components/schemas/VcJwt', description: DTE firmado, byte a byte }
+        credentialDigest: { $ref: '#/components/schemas/Hash32', description: sha256 del JWT }
+        epcisEvent: { $ref: '#/components/schemas/EpcisObjectEvent', description: El evento EPCIS decodificado (para mostrarlo) }
         recordedAt: { type: string, format: date-time }
         txHash:
           type: [string, 'null']
@@ -888,9 +955,9 @@ components:
       type: object
       description: Salida del servicio de inferencia (PT1)
       additionalProperties: false
-      required: [packagingType, confidence, modelVersion]
+      required: [materialCategory, confidence, modelVersion]
       properties:
-        packagingType: { $ref: '#/components/schemas/PackagingType' }
+        materialCategory: { $ref: '#/components/schemas/MaterialCategory' }
         confidence: { type: number, minimum: 0, maximum: 1 }
         modelVersion: { type: string, maxLength: 50 }
 

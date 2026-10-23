@@ -240,8 +240,8 @@
     },
     "PackagingType": {
       "type": "string",
-      "description": "Clases del modelo de ML (PT1). PROVISIONAL: acordar la lista final con PT1.",
-      "enum": ["PET_BOTTLE_CLEAR", "PET_BOTTLE_COLORED", "HDPE_BOTTLE", "ALUMINIUM_CAN", "STEEL_CAN", "GLASS_BOTTLE", "LIQUID_CARTON", "OTHER"]
+      "description": "Tipo concreto de producto o envase. La API lo traduce a la categoría de material del modelo de ML (PT1) para la validación cruzada (docs/interfaces.md §1).",
+      "enum": ["PET_BOTTLE_CLEAR", "PET_BOTTLE_COLORED", "HDPE_BOTTLE", "ALUMINIUM_CAN", "STEEL_CAN", "GLASS_BOTTLE", "LIQUID_CARTON", "BATTERY", "CLOTHING", "OTHER"]
     },
     "WasteStream": {
       "type": "string",

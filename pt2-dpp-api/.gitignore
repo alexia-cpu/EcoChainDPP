@@ -6,3 +6,4 @@ node_modules/
 .env
 *.private.jwk
 !examples/demo-keys/*.private.jwk
+.pytest_cache/

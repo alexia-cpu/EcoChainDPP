@@ -1,0 +1,44 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://vocabulary.uncefact.org/untp/0.8.0/context/",
+    "https://ref.gs1.org/standards/epcis/2.0.0/epcis-context.jsonld"
+  ],
+  "type": [
+    "DigitalTraceabilityEvent",
+    "VerifiableCredential"
+  ],
+  "id": "https://api.ecochain.local/v1/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12/events/66666666-6666-4666-8666-666666666666",
+  "name": "Reciclaje — Agua mineral 500 ml (unidad 6f1c2b8e) depositada en punto limpio",
+  "issuer": {
+    "type": [
+      "Party"
+    ],
+    "id": "did:web:api.ecochain.local:v1:platform",
+    "name": "EcoChain DPP (plataforma)"
+  },
+  "validFrom": "2026-10-14T18:30:12Z",
+  "credentialSubject": [
+    {
+      "type": "ObjectEvent",
+      "eventID": "urn:uuid:66666666-6666-4666-8666-666666666666",
+      "eventTime": "2026-10-14T20:30:12+02:00",
+      "eventTimeZoneOffset": "+02:00",
+      "epcList": [
+        "https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12"
+      ],
+      "action": "DELETE",
+      "bizStep": "collecting",
+      "disposition": "recycled",
+      "readPoint": {
+        "id": "https://id.ecochain.local/facility/punto-limpio-demo"
+      },
+      "destinationList": [
+        {
+          "type": "possessing_party",
+          "destination": "did:web:api.ecochain.local:v1:entities:11111111-1111-4111-8111-111111111111"
+        }
+      ]
+    }
+  ]
+}
