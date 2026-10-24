@@ -215,10 +215,10 @@ A continuació es mostren les mètriques principals obtingudes en la fase d'aval
 
 | Model | Loss mínim | TOP1 Accuracy | TOP5 Accuracy | Estat |
 | --- | ---: | ---: | ---: | --- |
-| `yolo26-clsV1.0` | 0.01746 | - | - | Primera versió |
+| `yolo26-clsV1.0` | 0.01746 | 0.9844 | 0.9998 | Primera versió |
 | `yolo26-clsV1.1` | 0.0187 | 0.9844 | 0.9998 | Enpitjora resultats |
-| `yolo26-clsV1.2` | 0.01275 | - | - | Millor rendiment |
-| `yolo26-clsV1.3` | - | - | - | En preparació |
+| `yolo26-clsV1.2` | 0.01275 | 0.9788 | 0.9998 | Pitjors resultats que el seu germà |
+| `yolo26-clsV1.3` | 0.13696 | 0.9726 | 1.0000 | Abortat en no haber millora a l'època 176 |
 
 ### yolo26-clsV1.0
 
@@ -242,7 +242,7 @@ Aquest model representa la primera versió entrenada sobre el dataset preparat. 
 <p align="center">Resum de precisió i rendiment del model sobre el conjunt de validació.</p>
 
 <p align="center">
-  <img src="./models/trains/yolo26/26_V1.0/confusion_matrix.png" alt="Confusion matrix yolo26-clsV1.0" width="620" />
+  <img src="./models/val/yolo26/26_V1.0/confusion_matrix.png" alt="Confusion matrix yolo26-clsV1.0" width="620" />
 </p>
 
 <p align="center"><strong>Matriu de confusió — V1.0</strong></p>
@@ -254,6 +254,8 @@ Aquest model representa la primera versió entrenada sobre el dataset preparat. 
 - `Loss mínim`: 0.0187
 - `TOP1 Accuracy`: 0.9844
 - `TOP5 Accuracy`: 0.9998
+
+Ha patit `Overfitting` les epoch de més que li hem donat només li han servit per memoritzar millor el dataset i no ha pogut genneralitzar caracterísitiques de les classes.
 
 <p align="center">
   <img src="./models/trains/yolo26/26_V1.1/results.png" alt="Loss V1.1" width="500" />
@@ -280,8 +282,10 @@ Aquest model representa la primera versió entrenada sobre el dataset preparat. 
 
 - `Èpoques`: 300
 - `Loss mínim`: 0.01275
-- `TOP1 Accuracy`:
-- `TOP5 Accuracy`:
+- `TOP1 Accuracy`: 0.9788
+- `TOP5 Accuracy`: 0.9998
+
+Malgrat millorar el Loss, veiem que el model no ha sigut capaç d'extreure millors patrons i s'ha dedicata amemoritzar les imatges del dataset (quan surt del dataset no és capaç d'extreure millors característiques). La versió 1.0 segueix sent més fiable que aquesta.
 
 <p align="center">
   <img src="./models/trains/yolo26/26_V1.2/results.png" alt="Loss V1.2" width="500" />
@@ -291,14 +295,14 @@ Aquest model representa la primera versió entrenada sobre el dataset preparat. 
 <p align="center">Representa l'evolució de l'error durant l'entrenament i el refinament del model.</p>
 
 <p align="center">
-  <img src="./models/trains/yolo26/26_V1.2/EvaluationV1.1.png" alt="Mètriques V1.2" width="680" />
+  <img src="./models/val/yolo26/26_V1.2/Evaluation_v1.2.png" alt="Mètriques V1.2" width="680" />
 </p>
 
 <p align="center"><strong>Mètriques de validació — V1.2</strong></p>
 <p align="center">S'estan validant les mètriques finals per confirmar la millora respecte a versions anteriors.</p>
 
 <p align="center">
-  <img src="./models/trains/yolo26/26_V1.2/confusion_matrix.png" alt="Confusion matrix yolo26-clsV1.2" width="620" />
+  <img src="./models/val/yolo26/26_V1.2/confusion_matrix.png" alt="Confusion matrix yolo26-clsV1.2" width="620" />
 </p>
 
 <p align="center"><strong>Matriu de confusió — V1.2</strong></p>
@@ -307,12 +311,38 @@ Aquest model representa la primera versió entrenada sobre el dataset preparat. 
 ### yolo26-clsV1.3
 
 - `Èpoques`: 400
-- `Loss mínim`:
-- `TOP1 Accuracy`:
-- `TOP5 Accuracy`:
+- `Loss mínim`: 0.13696
+- `TOP1 Accuracy`: 0.9726
+- `TOP5 Accuracy`: 1.0000
 
-> En aquest moment la configuració i els resultats definitius encara s'estan validant i documentant.
 
+<p align="center">
+  <img src="./models/trains/yolo26/26_V1.3/results.png" alt="Loss V1.3" width="500" />
+</p>
+
+<p align="center"><strong>Gràfica de pèrdua — V1.3</strong></p>
+<p align="center">Representa l'evolució de l'error durant l'entrenament i el refinament del model.</p>
+
+<p align="center">
+  <img src="./models/val/yolo26/26_V1.3/Evaluation_v1.3.png" alt="Mètriques V1.3" width="680" />
+</p>
+
+<p align="center"><strong>Mètriques de validació — V1.3</strong></p>
+<p align="center">Increment del TOP-5 Accuracy, però emitojora el TOP-1</p>
+
+<p align="center">
+  <img src="./models/val/yolo26/26_V1.3/confusion_matrix.png" alt="Confusion matrix yolo26-clsV1.3" width="620" />
+</p>
+
+<p align="center"><strong>Matriu de confusió — V1.3</strong></p>
+<p align="center">La matriu mostra les principals confusions observades i ajuda a identificar possibles millores posteriors.</p>
+
+### Elecció del model final:
+
+Donat que les versions v1.1 i v1.2 han patit overfitting i que la versió v1.3 ha patit d'estancament en l'entrenament i no ha sigut capaç d'extreure tantes característiques com els seus germans, la versió que millor rendiment té és la primera (v1.0). Es considera que tot i que no és perfecte, la seva taxa de loss és més que suficient pel prototip que volem implementar i les taxes d'avaluació TOP-1 i TOP-5 (menys important) són també excel·lents. Si es volgués millorar el rendiment del model es planteja dues opcions:
+
+  - Opció 1: Augmentar les dades del dataset en les classes que més confón el model (no viable)
+  - Opció 2: Canviar de model i escollir una versió superior de YOLO (la versio `s`, per exemple). Es planteja fer proves en un futur si es troba temps i si el model no és massa pesat per poder-se executar en un dispositiu mòbil.
 
 # Micelània:
 
