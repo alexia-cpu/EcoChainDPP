@@ -1,0 +1,21 @@
+{
+  "issuer": "0xA17E753211146559fd95A0243107563C6b3a66E1",
+  "v1": {
+    "productId": "https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12",
+    "dppKey": "0x567e08903694e9fc686605b3a28bf24e314a333941efe099a15f218500f8bf3e",
+    "credentialDigest": "0xd042c49870be14feec23cec8f656fe499df5bfaf10a7a52a7a8f68643601abdf",
+    "signingHash": "0x1459abfc5bd97c051d70d620a08d015a0c9f2a8e620601e9ab8b0c7d8778ccb0",
+    "v": 27,
+    "r": "0x5b7c4b080b7797c125dceec66cc53513d38a41bae4de26d2348afb94583afcdd",
+    "s": "0x69ebb5708b8a3a11834e970c1f39f2c05af348fb578a3ac1e50826bd48193d99"
+  },
+  "v2": {
+    "productId": "https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12",
+    "dppKey": "0x567e08903694e9fc686605b3a28bf24e314a333941efe099a15f218500f8bf3e",
+    "credentialDigest": "0x064def68f12f2819513d462acba00fafc8ad1bcf651f73ec74db9ea70eb3ce6c",
+    "signingHash": "0x65c5af32240100861e3aa2e8dbeabbad3909f2c08094080e993b88471b8d9995",
+    "v": 27,
+    "r": "0xa0b255cfe849b5dd0c5682aa45db0713cab3484249924dcccc3e840e36eb27a5",
+    "s": "0x07a991ffa2bcc7cf6a6d49e18c98c393209cfc428968611fa84b4ff3b520a37d"
+  }
+}
