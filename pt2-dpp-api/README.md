@@ -160,7 +160,7 @@ Plan detallado, con la matriz de permisos por rol, en **`docs/seguridad.md`**.
 ## 10. Temas a cerrar con el equipo
 
 - **PT1 (Jordi):** clases cerradas (`plastic, glass, cardboard, metal, battery, clothes`) y umbral 0.80. Pendiente: si hay clase "Altres" (ver `docs/interfaces.md` §1). Su servicio debe devolver el contenido del QR sin transformar + objeto `MLClassification`. Puede probar `POST /recycling/deposits` contra el mock.
-- **PT5 (Lucas):** anclar `credentialDigest`; verificar la firma ES256K con `ecrecover(sha256(signingInput), v, r, s)`; red (Sepolia, chainId 11155111, en el DID document); quién paga el gas; tokens por depósito.
+- **PT5 (Lucas):** contrato `EcoChainRegistry` hecho (`pt5-blockchain/`): anclaje con `ecrecover`, una cuenta on-chain por empresa, ERC-20 `ECO` y 10 por reciclaje. Integración en `docs/interfaces.md` §2. Pendiente: qué es `version` y qué valores tiene `stepType`, ciudadano sin wallet, y red de la demo (ahora Hardhat local; el DID document dice Sepolia, chainId 11155111).
 - **PT3 (Alèxia):** confirmar stack; desplegar el mock en el clúster (`mock/k8s/prism-mock.yaml`) para que el equipo no tenga que levantarlo en local; el Identity Resolver es un servicio aparte (otro Deployment); dominios definitivos; Secrets para claves.
 - **PT4 (Cristian):** generar el cliente de la web app (TypeScript) desde `dist/openapi.bundled.yaml` (comando en `mock/README.md` §4) y desarrollar contra el mock (`http://localhost:4010`); mostrar el DPP a partir de `decoded`. Pantallas según `roles` del usuario (ciudadano / entidad). Decidir si la web app firma los DPP y DTE en el navegador o se hace con el script.
 - **Todos (PT1 + PT4):** cómo obtiene el punto limpio la sesión del ciudadano (`sessionId`). Propuesta en `docs/seguridad.md` §4.
@@ -172,5 +172,5 @@ Plan detallado, con la matriz de permisos por rol, en **`docs/seguridad.md`**.
 3. Entidades + `did.json` + `POST/GET /dpp` usando `verify_vc_jwt()`.
 4. Identity Resolver (servicio mínimo).
 5. Eventos de ciclo de vida (DTE firmados) con la máquina de estados.
-6. Flujo de reciclaje con un cliente de PT5 *mockeado* hasta que los contratos estén desplegados.
+6. Flujo de reciclaje con un cliente de PT5 *mockeado*, y después `BlockchainGateway` (`web3.py`) contra el contrato de Lucas en Hardhat local.
 7. Tests (pytest) de cada regla de rechazo y de verificación.

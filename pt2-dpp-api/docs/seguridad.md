@@ -52,7 +52,8 @@ Cualquier paso que falla → `400` con la lista de comprobaciones fallidas (`Ver
 ### 1.3 Gestión de claves
 
 - **La clave privada nunca llega a la API.** Cada entidad firma en su lado y solo registra la pública. La BD rechaza un JWK que contenga la parte privada (`CHECK ... NOT public_jwk ? 'd'`).
-- **Clave del backend** (para pagar el gas en PT5): en un **Secret de Kubernetes**, nunca en el repositorio ni en la imagen Docker. Se coordina con PT3.
+- **Claves de transacción de la blockchain** (PT5): en el contrato de Lucas, cada empresa tiene su propia cuenta on-chain, y la API envía las transacciones en su nombre y paga el gas. Las claves van en **Secrets de Kubernetes**, nunca en el repositorio ni en la imagen Docker, y se coordinan con PT3. Son: el admin del contrato, la cuenta de cada entidad (`entities.chain_account`) y la de la plataforma. Detalle en `docs/interfaces.md` §2.2.
+  - **No son las claves de firma.** La cuenta de transacciones de una entidad es distinta de su clave de firma (la BD lo impide con `chain_account <> eth_address`). Si se comprometiera el backend, se podrían enviar transacciones, pero no inventarse credenciales: `anchorDppSigned` exige la firma de un emisor de confianza (`trustedIssuers`).
 - **Claves de demo** (`examples/demo-keys/`): solo para pruebas y marcadas como tales.
 - **Rotación:** se registra una clave nueva como `#key-2` en el DID document. Las credenciales antiguas siguen siendo verificables con `#key-1`.
 
@@ -144,5 +145,5 @@ Los datos del DPP son **públicos a propósito**: el objetivo del pasaporte es l
 
 - **Cómo se autentica el nodo del punto limpio** y cómo obtiene la sesión del ciudadano (paso 5 del diagrama de secuencia). Propuesta: el nodo usa una cuenta `RECYCLING_POINT`, no envía `sessionId` y la API usa la sesión abierta en ese punto.
 - **Quién firma los DPP y los eventos en la demo:** un script con la clave de demo de la entidad (`tools/dpp_vc.py issue`) o una pantalla en la web app de entidad (PT4) que firme en el navegador.
-- **did:web y la blockchain:** si el DID document solo está en nuestro servidor y desaparece, ya no se podrían verificar las credenciales. Propuesta: guardar también en la blockchain la dirección asociada a cada DID (a hablar con PT5).
+- **did:web y la blockchain:** si el DID document solo está en nuestro servidor y desaparece, ya no se podrían verificar las credenciales. El contrato de PT5 ya guarda las direcciones de los emisores de confianza (`trustedIssuers`) y la empresa de cada cuenta (`companyId = keccak256(DID)`). Falta vincular directamente cada DID con su dirección de firma (por ejemplo, `issuerOf(didHash)`); a hablar con PT5.
 - **Revocación** (Bitstring Status List): después del prototipo.

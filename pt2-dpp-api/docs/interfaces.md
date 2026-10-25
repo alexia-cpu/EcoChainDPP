@@ -58,29 +58,79 @@ Si la categoría traducida es igual a `classification.materialCategory`, el tipo
 
 ---
 
-## 2. API (PT2) → Blockchain (PT5) — 📝 propuesta para revisar con Lucas
+## 2. API (PT2) → Blockchain (PT5) — 🟡 contrato hecho por Lucas, falta cerrar las etapas
 
-La API llama al smart contract con **una cuenta del backend** (que paga el gas; su clave va en un Secret de Kubernetes). Red: **Sepolia** (chainId 11155111).
+Contrato `EcoChainRegistry` de Lucas: `pt5-blockchain/contracts/EcoChainRegistry.sol`, ABI en
+`pt5-blockchain/abi/EcoChainRegistry.json` y guía en `pt5-blockchain/README.md`.
+Es un ERC-20 propio (`ECO`, 0 decimales) con un registro de etapas por producto.
 
-Cada envase se identifica en el contrato con `dppKey = keccak256(productId)` (`bytes32`).
+**Red:** Hardhat local (`http://127.0.0.1:8545`, chainId 31337) mientras se desarrolla; Sepolia
+(chainId 11155111) más adelante. Pendiente decidir qué red se usa en la demo y dónde corre el nodo (con PT3).
+Los DID documents publican la cuenta como `eip155:11155111:<address>`; si la demo es en otra red, hay que cambiar el chainId.
 
-| Función del contrato | Cuándo la llama la API | Qué hace |
+**Desde la API:** un `BlockchainGateway` en Python con `web3.py` y el ABI de Lucas. El resto de la API no llama a la blockchain directamente.
+
+### 2.1 Identificadores
+
+| Dato | Valor |
+|---|---|
+| `dppKey` | `keccak256(productId)` (`bytes32`), donde `productId` es la URL del QR |
+| `companyId` | `keccak256(DID de la entidad)` (`bytes32`). La plataforma: `keccak256("did:web:api.ecochain.local:v1:platform")` |
+| `credentialDigest` | `sha256(JWT exacto)`, el mismo de `dpp_credentials` y `lifecycle_events` |
+| `signingHash` | `sha256(cabecera.payload)` del JWT |
+| `v`, `r`, `s` | `r` y `s` salen de la firma del JWT. `v` (27 o 28) lo calcula la API: el que recupera la dirección del emisor |
+
+### 2.2 Cuentas (modelo de Lucas: una cuenta on-chain por empresa)
+
+Hay que distinguir dos tipos de clave:
+
+- **Clave de firma** de la entidad: firma sus DPP y DTE. La guarda la entidad y **nunca llega a la API**.
+  Su dirección (`entities.eth_address`, la del DID document) se registra en el contrato como emisor de confianza (`setIssuer`).
+- **Cuenta de transacciones** de la entidad (`entities.chain_account`): la cuenta de empresa del contrato
+  (`setCompany`, rol `RELAYER_ROLE`). La usa el backend para enviar las transacciones de esa empresa
+  y pagar el gas. Su clave va en un Secret de Kubernetes.
+
+| Cuenta | Quién la usa | Para qué |
 |---|---|---|
-| `anchorDpp(bytes32 dppKey, uint16 version, bytes32 credentialDigest)` | Al registrar un DPP o una nueva versión | Guarda la huella de esa versión del DPP |
-| `recordEvent(bytes32 dppKey, uint8 eventType)` | Al registrar un evento del ciclo de vida *(opcional)* | Deja constancia del cambio de estado |
-| `recordRecycling(bytes32 dppKey, address citizen, uint256 amount)` | Al aceptar un depósito | Marca el envase como reciclado y emite los tokens al ciudadano. **Revierte si ya estaba reciclado** |
-| `getAnchor(bytes32 dppKey, uint16 version) → bytes32` *(view)* | Al verificar un DPP | Devuelve la huella guardada, para compararla |
-| `balanceOf(address) → uint256` *(view)* | Al mostrar el perfil | Saldo de tokens del ciudadano |
+| Admin del contrato (`DEFAULT_ADMIN_ROLE`) | La API, cuando un ADMIN crea, modifica o desactiva una entidad | `setCompany` y `setIssuer` |
+| Cuenta de cada entidad | La API, en nombre de esa entidad | Anclar sus DPP y DTE |
+| Cuenta de la plataforma | La API | Anclar el DTE de reciclaje y `recordRecycling` |
 
-**Eventos que emite el contrato:** `DppAnchored(dppKey, version, digest)` y `Recycled(dppKey, citizen, amount)`.
+Al dar de alta una entidad: `setCompany(companyId, chain_account, true)` y `setIssuer(eth_address, true)`.
+Al desactivarla: `setCompany(..., false)` y `setIssuer(eth_address, false)`.
+La dirección de firma de la plataforma también se registra con `setIssuer`.
 
-**Confirmación:** la API envía la transacción y responde enseguida con `reward.status = PENDING`. Cuando la transacción se confirma, guarda el `txHash` y pasa a `CONFIRMED` (o `FAILED`).
+Aunque alguien comprometiera el backend, no podría inventarse credenciales: `anchorDppSigned` exige una firma de un emisor de confianza, y esas claves no están en la API.
 
-**Verificación de la firma on-chain (opcional):** el contrato puede comprobar quién firmó un DPP con
-`ecrecover(sha256(signingInput), v, r, s)`. La API le pasa `r` y `s` (sacados de la firma del JWT) y también `v`, que calcula ella misma, para que el contrato no tenga que probar 27 y 28.
+### 2.3 Funciones que usa la API
 
-### A decidir con Lucas
-- ¿Nombres y parámetros de las funciones OK?
-- ¿`recordEvent` en el prototipo o solo anclaje + reciclaje?
-- ¿Cuántos tokens por depósito? (en los ejemplos: 10)
-- ¿Token ERC-20 propio?
+| Función del contrato | Cuándo la llama la API | Cuenta |
+|---|---|---|
+| `anchorDppSigned(dppKey, version, credentialDigest, companyId, stepType, signingHash, v, r, s)` | Al registrar un DPP, una versión nueva o un DTE. El contrato recupera el firmante con `ecrecover` y exige que esté en `trustedIssuers` | La de la entidad que firma (en el reciclaje, la plataforma) |
+| `recordRecycling(dppKey, citizen, 10)` | Al aceptar un depósito. **Revierte si ya estaba reciclado** | Plataforma |
+| `getAnchor(dppKey, version) → bytes32` *(view)* | Al verificar un DPP (`onChainAnchorMatches`) | — |
+| `getSteps(dppKey)` *(view)* | Para auditar el historial | — |
+| `balanceOf(address) → uint256` *(view)* | `tokenBalance` del perfil | — |
+| `setCompany`, `setIssuer` | Alta, cambio o baja de entidades | Admin |
+
+`anchorDpp` (sin firma on-chain) no se usa: siempre se ancla con la firma.
+
+**Eventos del contrato:** `DppAnchored(dppKey, version, companyId, stepType, digest, recordedBy)`, `Recycled(dppKey, citizen, amount)`,
+`IssuerSet(issuer, trusted)` y `CompanySet(companyId, account, enabled)`.
+
+### 2.4 Confirmación y errores
+
+La API envía la transacción y responde enseguida (`reward.status = PENDING`). Cuando se confirma, guarda el `txHash`
+(`dpp_credentials.anchor_tx_hash`, `lifecycle_events.tx_hash`, `deposits`) y pasa a `CONFIRMED`, o a `FAILED` si revierte.
+
+| Error del contrato | Qué hace la API |
+|---|---|
+| `already anchored` | En un reintento, si `getAnchor` devuelve el mismo digest, se da por anclado. Si no, `FAILED` y se revisa |
+| `already recycled` | `FAILED`. No debería pasar: la API ya lo comprueba antes (`ALREADY_RECYCLED`) |
+| `untrusted signer`, `company mismatch`, `AccessControlUnauthorizedAccount` | `FAILED`. Error de configuración de la entidad on-chain |
+
+### 2.5 Pendiente con Lucas
+
+- **`version` y `stepType`:** en el contrato, `version` es un contador de etapas que incluye versiones del DPP y eventos. En la API, la versión del DPP y los eventos van por separado. Propuesta: la API lleva un contador de etapas por envase, que se usa como `version`, y `stepType` = `DPP_ISSUED`, `DPP_VERSION`, `SHIPPED`, `RECEIVED`, `SOLD`, `REUSED`, `RECYCLED`.
+- **Ciudadano sin wallet** al reciclar: no hay recompensa, o queda pendiente hasta que la añada.
+- **Red de la demo** y dónde corre el nodo.

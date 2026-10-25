@@ -22,13 +22,16 @@ CREATE TABLE entities (
     registered_id TEXT,                                 -- NIF/CIF
     did           TEXT        NOT NULL UNIQUE,          -- did:web:api.ecochain.local:v1:entities:{entity_id}
     public_jwk    JSONB       NOT NULL,                 -- clave pública secp256k1 (solo pública)
-    eth_address   CHAR(42)    NOT NULL UNIQUE,          -- derivada de public_jwk (lowercase)
+    eth_address   CHAR(42)    NOT NULL UNIQUE,          -- derivada de public_jwk (lowercase); emisor de confianza on-chain (setIssuer)
+    chain_account CHAR(42)    UNIQUE,                   -- cuenta de empresa del contrato (setCompany); NULL hasta darla de alta on-chain
     location      TEXT,
     active        BOOLEAN     NOT NULL DEFAULT TRUE,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (cardinality(roles) >= 1 AND no_duplicates(roles)),
     CHECK (did = 'did:web:api.ecochain.local:v1:entities:' || entity_id::text),
     CHECK (eth_address ~ '^0x[0-9a-f]{40}$'),
+    CHECK (chain_account ~ '^0x[0-9a-f]{40}$'),
+    CHECK (chain_account <> eth_address),                -- la clave de firma no se usa para transacciones
     CHECK (public_jwk->>'kty' = 'EC' AND public_jwk->>'crv' = 'secp256k1' AND NOT public_jwk ? 'd')
 );
 
