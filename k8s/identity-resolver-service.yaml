@@ -9,5 +9,5 @@ spec:
   ports:
     - protocol: TCP
       port: 80            # Port extern pel qual l'altre servei accedirà
-      targetPort: 8080    # Port intern on escolta l'aplicació Python
+      targetPort: 8000    # Port intern on escolta l'aplicació Python
   type: ClusterIP         # Només accessible internament dins de K3s
