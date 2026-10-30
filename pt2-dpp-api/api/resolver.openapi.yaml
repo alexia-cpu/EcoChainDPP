@@ -48,7 +48,7 @@ paths:
                   - anchor: https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
                     https://test.uncefact.org/vocabulary/link-type/dpp:
                       - href: https://api.ecochain.local/v1/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
-                        type: application/vc+jwt
+                        type: application/json
                         title: Digital Product Passport (versión vigente)
                         hreflang: [es]
                         default: true
