@@ -344,6 +344,23 @@ Donat que les versions v1.1 i v1.2 han patit overfitting i que la versió v1.3 h
   - Opció 1: Augmentar les dades del dataset en les classes que més confón el model (no viable)
   - Opció 2: Canviar de model i escollir una versió superior de YOLO (la versio `s`, per exemple). Es planteja fer proves en un futur si es troba temps i si el model no és massa pesat per poder-se executar en un dispositiu mòbil.
 
+# Quantització:
+
+Per tal de poder executar el model de classificació a dispositius d'Edge (mòbils) necessitem que els pesos del model siguin mé petits. Això és necessari ja que de no ser així, els pesos actuals del model (32 bits) no hi cabrien dins de les memòries i instruccions de les GPUs i TPUs dels smartphones, fent que s'hagués de relegar tota la feina d'inferència a la CPU. Aleshores el temps d'inferència augmentaria exponencialment, fent gairebé inviable poder fer inferència.
+
+Per tal de quantitzar el model (pasar de nombres de 32 bits a 8 bits) només cal executar la funció `export` ja inclosa dins del paquet YOLO.
+
+Donat que estem reduin els números de pesos, perdem una mica de precisió en el nou model. Per intentar reduir al màxim aquesta pèrdua proporcionem a la funció el dataset d'entrenament. D'aquesta forma, la mateixa funió pot anar calibrant-se i esbrinant quins valors s'adequen millor al nou límit màxim de valor de pes.
+
+El model resultant està exportat a una llibreria anomenada TFLite. Aquesta llibreria és de Google i està especialitzada per executar ML en entorns d'Edge Computing.
+
+Per comporovar les pèrdues que ha tingut el model, executem test_quantitzation.py, on tornem a còrrer un procés d'avaluació del model resultant. Aquí els resultats:
+
+### yolo26n-cls_v1.0_int8.tflite
+
+- `TOP1 Accuracy`: 0.9829
+- `TOP5 Accuracy`: 0.9986
+
 # Micelània:
 
 Creació de l'arxiu requeriments.txt: python -m pip freeze > requirements.txt
