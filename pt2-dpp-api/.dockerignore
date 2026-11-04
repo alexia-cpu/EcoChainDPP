@@ -1,0 +1,9 @@
+# Contexto de la imagen de la API (docker build -f backend/Dockerfile pt2-dpp-api).
+# Lista blanca: solo entra lo que la imagen necesita (nunca claves ni ejemplos).
+**
+!db/schema.sql
+!backend/requirements.txt
+!backend/alembic.ini
+!backend/migrations/
+!backend/app/
+**/__pycache__

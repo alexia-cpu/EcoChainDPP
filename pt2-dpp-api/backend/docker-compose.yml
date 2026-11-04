@@ -1,0 +1,27 @@
+# Entorno de desarrollo: PostgreSQL 16 + la API. Solo para local (credenciales de prueba).
+#   docker compose -f pt2-dpp-api/backend/docker-compose.yml up --build
+#   curl http://localhost:8000/health
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ecochain
+      POSTGRES_PASSWORD: ecochain
+      POSTGRES_DB: ecochain
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ecochain -d ecochain"]
+      interval: 2s
+      retries: 15
+
+  api:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    image: ecochain-api:latest
+    environment:
+      DATABASE_URL: postgresql+psycopg://ecochain:ecochain@db:5432/ecochain
+    ports: ["8000:8000"]
+    depends_on:
+      db:
+        condition: service_healthy

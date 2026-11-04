@@ -28,6 +28,8 @@ pt2-dpp-api/
 ├── dist/                             GENERADO: openapi.bundled.yaml (un fichero + ejemplos) y resolver
 ├── mock/                             Mock con Prism: script, docker-compose, Kubernetes y guía
 ├── db/schema.sql                     Esquema PostgreSQL
+├── backend/                          Implementación de la API (FastAPI + PostgreSQL, Dockerfile): ver backend/README.md
+├── resolver/                         Identity Resolver (FastAPI, Dockerfile y tests)
 ├── tools/dpp_vc.py                   Emitir y verificar DPP y DTE como Verifiable Credentials (base del módulo de PT6)
 ├── tools/build_api.py                Genera dist/ (empaqueta, añade ejemplos, valida)
 ├── docs/espr-mapping.md              Requisitos del ESPR (UE) → campos del modelo
