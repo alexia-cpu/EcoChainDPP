@@ -21,6 +21,7 @@ services:
     image: ecochain-api:latest
     environment:
       DATABASE_URL: postgresql+psycopg://ecochain:ecochain@db:5432/ecochain
+      JWT_SECRET: solo-para-desarrollo-local-no-usar-en-k8s   # en K8s, desde un Secret
     ports: ["8000:8000"]
     depends_on:
       db:
