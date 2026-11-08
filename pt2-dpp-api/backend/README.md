@@ -1,9 +1,13 @@
 # EcoChain DPP API (PT2 + PT6)
 
 Implementación de la API REST definida en `../api/openapi.yaml`, con FastAPI + PostgreSQL.
-Estado: `GET /health`, base de datos con migraciones y **autenticación** (issue 8, PT6):
-`POST /v1/auth/register`, `/v1/auth/login`, `/v1/auth/refresh` y `GET/PATCH /v1/users/me`.
-El resto de endpoints se añaden por fases (issues 9–14 de `../docs/issues-github.md`).
+Estado: `GET /health`, base de datos con migraciones, **autenticación** (issue 8, PT6) y **entidades + DPP** (issue 9):
+
+- `POST /v1/auth/register`, `/v1/auth/login`, `/v1/auth/refresh`, `GET/PATCH /v1/users/me`
+- `POST /v1/entities`, `GET /v1/entities/{id}`, `GET /v1/entities/{id}/did.json`, `GET /v1/platform/did.json`
+- `POST/GET /v1/dpp`, `GET /v1/dpp/{id}`, `POST/GET /v1/dpp/{id}/versions`, `GET /v1/dpp/{id}/versions/{v}`, `POST /v1/dpp/{id}/verify`
+
+Aún no están `PATCH /v1/entities/{id}` ni los eventos y el reciclaje (issues 10–14 de `../docs/issues-github.md`).
 
 ```
 backend/
@@ -12,10 +16,11 @@ backend/
 ├── app/db.py            Conexión a PostgreSQL (SQLAlchemy 2 + psycopg 3)
 ├── app/errors.py        Errores RFC 9457 (application/problem+json), sin trazas
 ├── app/schemas.py       Modelos de entrada/salida (copian el contrato; extra = 422)
-├── app/repository.py    Consultas SQL (parametrizadas) de usuarios y refresh tokens
-├── app/routers/         Un router por tag del contrato: auth.py, users.py
+├── app/repository.py    Consultas SQL (parametrizadas)
+├── app/routers/         Un router por tag del contrato: auth, users, entities, platform, dpp
 ├── app/security/        PT6: passwords.py (argon2id), tokens.py (JWT + refresh),
-│                        ratelimit.py (429 en el login), deps.py (rol → 403, token → 401)
+│                        ratelimit.py (429 en el login), deps.py (rol → 403, token → 401),
+│                        credentials.py (verificación de firmas: reutiliza ../tools/dpp_vc.py)
 ├── migrations/          Alembic. 0001 aplica ../db/schema.sql tal cual (una sola fuente del esquema)
 ├── tests/               pytest
 ├── Dockerfile           Imagen ecochain-api (contexto: pt2-dpp-api/)
@@ -31,6 +36,7 @@ backend/
 | `ACCESS_TOKEN_TTL` | `900` | Validez del access token (s) |
 | `REFRESH_TOKEN_TTL` | `604800` | Validez del refresh token (s, 7 días) |
 | `LOGIN_RATE_LIMIT` | `5` | Intentos de login por minuto, por IP y por email |
+| `PLATFORM_PRIVATE_JWK` | — | Clave privada de la plataforma (JWK secp256k1 en JSON). En Kubernetes, desde un Secret. Sin ella, `GET /v1/platform/did.json` responde `503`; si no es válida, la API no arranca |
 | `PORT` | `8000` | Puerto de la API (solo en la imagen) |
 
 Generar un secreto: `head -c 32 /dev/urandom | base64`.
@@ -48,6 +54,23 @@ Generar un secreto: `head -c 32 /dev/urandom | base64`.
 - Autorización: `require_roles(...)` en `app/security/deps.py` (alguno de los roles del token, si no `403`).
   La propiedad del recurso la comprueba cada endpoint (ajeno → `404`).
 - Entradas con campos fuera del contrato → `422` (no se puede colar `accountType` ni `roles`).
+
+## DPP (resumen; detalle en `../docs/seguridad.md` §1 y `../api/openapi.yaml`)
+
+`POST /v1/dpp` recibe el JWT **ya firmado** (`Content-Type: application/vc+jwt`); la clave privada no pasa nunca por la API.
+
+```bash
+# El fabricante firma con su clave y sube el resultado
+python3 pt2-dpp-api/tools/dpp_vc.py issue --key <clave>.private.jwk --vc dpp.vc.json --out dpp.vc.jwt
+curl -X POST http://localhost:8000/v1/dpp -H "Authorization: Bearer $TOKEN" \
+     -H "Content-Type: application/vc+jwt" --data-binary @dpp.vc.jwt
+```
+
+- Credencial inválida → `400`, con `checks` (qué comprobación ha fallado) y `errors`. El fabricante inactivo también da `400`.
+- El rol y el estado de la entidad se comprueban en la BD: el rol del token puede tener hasta 15 min de antigüedad.
+- `GET /v1/dpp/{id}` responde JSON por defecto, y el JWT original, byte a byte, con `Accept: application/vc+jwt`.
+- `GET /v1/dpp`: un fabricante puro solo ve sus DPP; una entidad con otro rol además, todos (`seguridad.md` §2.3).
+- Blockchain aún sin integrar: `anchorTxHash` y `onChainAnchorMatches` son `null`.
 
 ## Ejecutar
 
@@ -83,5 +106,5 @@ y pytest no puede cargarlos en la misma sesión.
 ## Kubernetes (PT3)
 
 - `livenessProbe` y `readinessProbe` sobre `GET /health`, puerto 8000.
-- `DATABASE_URL` y `JWT_SECRET` desde un Secret; la imagen no lleva ningún secreto.
+- `DATABASE_URL`, `JWT_SECRET` y `PLATFORM_PRIVATE_JWK` desde un Secret; la imagen no lleva ningún secreto.
 - La imagen corre como usuario sin privilegios (`appuser`, uid 10001).

@@ -1,10 +1,12 @@
-"""Consultas SQL de usuarios y refresh tokens.
+"""Consultas SQL de usuarios, refresh tokens, entidades y DPP.
 
 Se usa SQL directo (SQLAlchemy Core + text) porque el esquema vive en db/schema.sql: así no
 hay una segunda definición de las tablas que mantener. Los valores siempre van como
 parámetros (:nombre), nunca concatenados: sin inyección SQL.
 """
 from __future__ import annotations
+
+import json
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -92,3 +94,124 @@ def revoke_all_refresh_tokens(session: Session, user_id: str) -> None:
         UPDATE refresh_tokens SET revoked_at = now()
         WHERE user_id = CAST(:u AS uuid) AND revoked_at IS NULL
     """), {"u": user_id})
+
+
+# --- Entidades --------------------------------------------------------------------------------
+
+_ENTITY_COLUMNS = """
+    entity_id::text AS entity_id, name, roles::text[] AS roles, registered_id, did, public_jwk,
+    eth_address, location, active, created_at
+"""
+
+
+def create_entity(session: Session, entity_id: str, name: str, roles: list[str],
+                  registered_id: str | None, did: str, public_jwk: dict, eth_address: str,
+                  location: str | None) -> None:
+    session.execute(text("""
+        INSERT INTO entities (entity_id, name, roles, registered_id, did, public_jwk, eth_address, location)
+        VALUES (CAST(:id AS uuid), :name, CAST(:roles AS entity_role[]), :registered_id, :did,
+                CAST(:jwk AS jsonb), :eth, :location)
+    """), {"id": entity_id, "name": name, "roles": roles, "registered_id": registered_id,
+           "did": did, "jwk": json.dumps(public_jwk), "eth": eth_address, "location": location})
+
+
+def get_entity(session: Session, entity_id: str):
+    return session.execute(
+        text(f"SELECT {_ENTITY_COLUMNS} FROM entities WHERE entity_id = CAST(:id AS uuid)"),
+        {"id": entity_id},
+    ).first()
+
+
+# --- DPP: identidad y estado (dpps) + credenciales firmadas (dpp_credentials) -----------------
+
+_DPP_SELECT = """
+    SELECT d.dpp_id::text AS dpp_id, d.product_id, d.manufacturer_id::text AS manufacturer_id,
+           d.status::text AS status, d.current_version AS version, d.created_at, d.updated_at,
+           c.credential_jwt, c.credential_digest, c.document, c.anchor_tx_hash, c.valid_from
+    FROM dpps d
+    JOIN dpp_credentials c ON c.dpp_id = d.dpp_id AND c.superseded_at IS NULL
+"""
+
+
+def get_dpp(session: Session, dpp_id: str, lock: bool = False):
+    """DPP con su versión vigente. lock=True bloquea el DPP hasta el commit (crear una versión).
+
+    El bloqueo va en su propia sentencia: con un único SELECT ... JOIN ... FOR UPDATE, quien espera
+    al bloqueo vería después la credencial vigente de ANTES de esperar. Una sentencia nueva la lee
+    actualizada.
+    """
+    if lock:
+        session.execute(text("SELECT 1 FROM dpps WHERE dpp_id = CAST(:id AS uuid) FOR UPDATE"), {"id": dpp_id})
+    return session.execute(text(f"{_DPP_SELECT} WHERE d.dpp_id = CAST(:id AS uuid)"), {"id": dpp_id}).first()
+
+
+def list_dpps(session: Session, limit: int, manufacturer_id: str | None = None,
+              batch_number: str | None = None, status: str | None = None,
+              after: tuple[str, str] | None = None) -> list:
+    """Más recientes primero. `after` = (created_at, dpp_id) del último elemento de la página anterior."""
+    filters, params = [], {"limit": limit}
+    if manufacturer_id is not None:
+        filters.append("d.manufacturer_id = CAST(:manufacturer AS uuid)")
+        params["manufacturer"] = manufacturer_id
+    if batch_number is not None:
+        filters.append("d.batch_number = :batch")
+        params["batch"] = batch_number
+    if status is not None:
+        filters.append("d.status = CAST(:status AS lifecycle_status)")
+        params["status"] = status
+    if after is not None:
+        filters.append("(d.created_at, d.dpp_id) < (CAST(:after_ts AS timestamptz), CAST(:after_id AS uuid))")
+        params["after_ts"], params["after_id"] = after
+    where = f"WHERE {' AND '.join(filters)}" if filters else ""  # condiciones de una lista fija
+    return list(session.execute(
+        text(f"{_DPP_SELECT} {where} ORDER BY d.created_at DESC, d.dpp_id DESC LIMIT :limit"), params,
+    ))
+
+
+def create_dpp(session: Session, dpp_id: str, product_id: str, manufacturer_id: str,
+               batch_number: str, packaging_type: str) -> None:
+    session.execute(text("""
+        INSERT INTO dpps (dpp_id, product_id, manufacturer_id, batch_number, packaging_type)
+        VALUES (CAST(:id AS uuid), :product, CAST(:manufacturer AS uuid), :batch, :packaging)
+    """), {"id": dpp_id, "product": product_id, "manufacturer": manufacturer_id,
+           "batch": batch_number, "packaging": packaging_type})
+
+
+def add_credential(session: Session, dpp_id: str, version: int, issuer_did: str, jwt: str,
+                   digest: str, document: dict, valid_from) -> None:
+    session.execute(text("""
+        INSERT INTO dpp_credentials (dpp_id, version, issuer_did, credential_jwt, credential_digest,
+                                     document, valid_from)
+        VALUES (CAST(:id AS uuid), :version, :issuer, :jwt, :digest, CAST(:document AS jsonb), :valid_from)
+    """), {"id": dpp_id, "version": version, "issuer": issuer_did, "jwt": jwt, "digest": digest,
+           "document": json.dumps(document), "valid_from": valid_from})
+
+
+def supersede_current_credential(session: Session, dpp_id: str) -> None:
+    session.execute(text("""
+        UPDATE dpp_credentials SET superseded_at = now()
+        WHERE dpp_id = CAST(:id AS uuid) AND superseded_at IS NULL
+    """), {"id": dpp_id})
+
+
+def set_current_version(session: Session, dpp_id: str, version: int, batch_number: str,
+                        packaging_type: str) -> None:
+    session.execute(text("""
+        UPDATE dpps SET current_version = :version, batch_number = :batch,
+                        packaging_type = :packaging, updated_at = now()
+        WHERE dpp_id = CAST(:id AS uuid)
+    """), {"id": dpp_id, "version": version, "batch": batch_number, "packaging": packaging_type})
+
+
+def list_dpp_versions(session: Session, dpp_id: str) -> list:
+    return list(session.execute(text("""
+        SELECT version, credential_digest, valid_from, created_at, superseded_at, anchor_tx_hash
+        FROM dpp_credentials WHERE dpp_id = CAST(:id AS uuid) ORDER BY version
+    """), {"id": dpp_id}))
+
+
+def get_credential_jwt(session: Session, dpp_id: str, version: int) -> str | None:
+    return session.execute(text("""
+        SELECT credential_jwt FROM dpp_credentials
+        WHERE dpp_id = CAST(:id AS uuid) AND version = :version
+    """), {"id": dpp_id, "version": version}).scalar_one_or_none()

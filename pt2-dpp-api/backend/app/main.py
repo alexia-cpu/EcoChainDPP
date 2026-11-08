@@ -8,8 +8,14 @@ Implementa el contrato de api/openapi.yaml. De momento:
   POST /v1/auth/refresh        rotación del refresh token
   GET  /v1/users/me            perfil
   PATCH /v1/users/me           displayName, walletAddress
+  POST /v1/entities            alta de entidad (ADMIN)
+  GET  /v1/entities/{id}       datos públicos; /did.json, su DID document
+  GET  /v1/platform/did.json   DID document de la plataforma
+  POST/GET /v1/dpp             registrar un DPP firmado / listar
+  GET  /v1/dpp/{id}            consultar (JSON o el vc+jwt original)
+  POST/GET /v1/dpp/{id}/versions, GET .../{version}, POST /v1/dpp/{id}/verify
 
-El resto de routers (entities, platform, dpp, lifecycle, recycling) se irán añadiendo.
+El resto de routers (lifecycle, recycling) se irán añadiendo.
 """
 from __future__ import annotations
 
@@ -18,12 +24,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from . import config, errors
-from .routers import auth, users
+from .routers import auth, dpp, entities, platform, users
+from .security.credentials import check_platform_key
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     config.check()  # sin JWT_SECRET no arranca
+    check_platform_key()
     yield
 
 
@@ -37,6 +45,9 @@ errors.install(app)
 
 app.include_router(auth.router, prefix="/v1")
 app.include_router(users.router, prefix="/v1")
+app.include_router(entities.router, prefix="/v1")
+app.include_router(platform.router, prefix="/v1")
+app.include_router(dpp.router, prefix="/v1")
 
 
 @app.get("/health", include_in_schema=False)

@@ -5,9 +5,10 @@ contrato da 422. Así nadie puede colar, por ejemplo, "accountType": "ADMIN" en 
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 # Validación sencilla del email (sin dependencias extra): algo@algo.tld, sin espacios.
 Email = Annotated[str, StringConstraints(
@@ -61,3 +62,98 @@ class User(BaseModel):
     entityId: str | None = None
     walletAddress: str | None = None
     tokenBalance: str | None = None  # lo rellenará la integración con PT5
+
+
+# --- Entidades --------------------------------------------------------------------------------
+
+def _no_duplicates(roles: list[str]) -> list[str]:
+    if len(set(roles)) != len(roles):
+        raise ValueError("roles repetidos")
+    return roles
+
+
+EntityRole = Literal["MANUFACTURER", "LOGISTICS", "RETAILER", "RECYCLING_POINT"]
+EntityRoles = Annotated[list[EntityRole], Field(min_length=1), AfterValidator(_no_duplicates)]
+EntityName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+# Una coordenada de secp256k1 son 32 bytes: 43 caracteres en base64url sin relleno
+JwkCoordinate = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+
+
+class PublicJwk(_Input):
+    # extra="forbid": un JWK con la parte privada ("d") da 422 y ni siquiera llega a la BD
+    kty: Literal["EC"]
+    crv: Literal["secp256k1"]
+    x: JwkCoordinate
+    y: JwkCoordinate
+
+
+class EntityCreate(_Input):
+    name: EntityName
+    roles: EntityRoles
+    publicKeyJwk: PublicJwk
+    registeredId: str = Field(default=None, max_length=32)
+    location: str = Field(default=None, max_length=200)
+
+
+class Entity(BaseModel):
+    entityId: str
+    name: str
+    roles: list[str]
+    registeredId: str | None = None
+    did: str
+    ethAddress: str
+    location: str | None = None
+    active: bool
+    createdAt: datetime
+
+
+# --- DPP --------------------------------------------------------------------------------------
+
+LifecycleStatus = Literal["MANUFACTURED", "IN_TRANSIT", "IN_STORE", "SOLD", "REUSED", "RECYCLED"]
+
+
+class DPPRecord(BaseModel):
+    dppId: str
+    productId: str
+    version: int
+    credential: str
+    credentialDigest: str
+    decoded: dict
+    status: LifecycleStatus
+    anchorTxHash: str | None = None
+    createdAt: datetime
+    updatedAt: datetime
+
+
+class DPPList(BaseModel):
+    items: list[DPPRecord]
+    nextCursor: str | None = None
+
+
+class DPPVersionSummary(BaseModel):
+    version: int
+    credentialDigest: str
+    validFrom: datetime
+    createdAt: datetime
+    supersededAt: datetime | None = None
+    anchorTxHash: str | None = None
+
+
+class VerificationChecks(BaseModel):
+    headerValid: bool
+    didResolved: bool
+    signatureValid: bool
+    schemaValid: bool
+    issuerIsManufacturer: bool
+    massFractionsSumToOne: bool
+    withinValidity: bool
+    manufacturerActive: bool
+    notRevoked: bool | None = None  # null mientras no se implemente Bitstring Status List
+    onChainAnchorMatches: bool | None = None  # null mientras no esté anclado (PT5)
+
+
+class VerificationResult(BaseModel):
+    dppId: str
+    valid: bool
+    checks: VerificationChecks
+    errors: list[str] = []

@@ -10,11 +10,13 @@ PROBLEM_JSON = "application/problem+json"
 
 
 class ApiError(Exception):
-    """Error de la API. `headers` permite añadir p. ej. WWW-Authenticate o Retry-After."""
+    """Error de la API. `headers` permite añadir p. ej. WWW-Authenticate o Retry-After;
+    `extra`, campos adicionales del problema (RFC 9457), p. ej. las comprobaciones fallidas."""
 
     def __init__(self, status: int, title: str, detail: str | None = None,
-                 headers: dict[str, str] | None = None):
+                 headers: dict[str, str] | None = None, **extra):
         self.status, self.title, self.detail, self.headers = status, title, detail, headers
+        self.extra = extra
 
 
 def problem(status: int, title: str, detail: str | None = None,
@@ -33,7 +35,7 @@ def unauthorized(detail: str = "Falta el token o no es válido") -> ApiError:
 def install(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError):
-        return problem(exc.status, exc.title, exc.detail, exc.headers)
+        return problem(exc.status, exc.title, exc.detail, exc.headers, **exc.extra)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(_: Request, exc: StarletteHTTPException):

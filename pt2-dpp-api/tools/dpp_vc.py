@@ -199,7 +199,9 @@ def _verify_common(jwt: str, resolve_did, schema, c, now):
         r, s = _int32(sig[:32]), _int32(sig[32:])
         try:
             pub.verify(encode_dss_signature(r, s), f"{h64}.{p64}".encode(), ec.ECDSA(hashes.SHA256()))
-            c.signatureValid = True
+            c.signatureValid = s <= SECP256K1_N // 2  # low-S: (r, n-s) también cuadra y daría otro digest
+            if not c.signatureValid:
+                errors.append("firma no canónica (se exige low-S)")
         except InvalidSignature:
             errors.append("firma inválida (la credencial ha sido modificada o no la firmó esta clave)")
     elif pub is not None:

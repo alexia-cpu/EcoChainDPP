@@ -22,6 +22,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://ecochain:ecochain@db:5432/ecochain
       JWT_SECRET: solo-para-desarrollo-local-no-usar-en-k8s   # en K8s, desde un Secret
+      # Opcional en local: export PLATFORM_PRIVATE_JWK="$(cat pt2-dpp-api/examples/demo-keys/platform.private.jwk)"
+      PLATFORM_PRIVATE_JWK: ${PLATFORM_PRIVATE_JWK:-}
     ports: ["8000:8000"]
     depends_on:
       db:

@@ -2,7 +2,7 @@
 # El contexto es pt2-dpp-api/ (la imagen necesita db/schema.sql). Construir desde la raíz del repo:
 #   docker build -t ecochain-api:latest -f pt2-dpp-api/backend/Dockerfile pt2-dpp-api
 # Ejecutar (aplica las migraciones y arranca la API):
-#   docker run -p 8000:8000 -e DATABASE_URL=postgresql+psycopg://usuario:clave@host:5432/ecochain ecochain-api:latest
+#   docker run -p 8000:8000 -e DATABASE_URL=postgresql+psycopg://usuario:clave@host:5432/ecochain -e JWT_SECRET=... -e PLATFORM_PRIVATE_JWK=... ecochain-api:latest
 FROM python:3.10-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -15,6 +15,9 @@ COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY db/schema.sql /app/db/schema.sql
+# Verificación de firmas: la misma implementación que el script de firma (ver app/security/credentials.py)
+COPY tools/dpp_vc.py /app/tools/dpp_vc.py
+COPY schemas /app/schemas
 COPY backend/alembic.ini .
 COPY backend/migrations ./migrations
 COPY backend/app ./app

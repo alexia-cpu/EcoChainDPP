@@ -22,6 +22,9 @@ TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
 
 # Antes de importar la app (la configuración se lee al importar)
 os.environ["JWT_SECRET"] = "secreto-solo-para-tests-0123456789abcdef"
+os.environ["PLATFORM_PRIVATE_JWK"] = (
+    BACKEND.parent / "examples" / "demo-keys" / "platform.private.jwk"
+).read_text(encoding="utf-8")
 if TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 sys.path.insert(0, str(BACKEND))

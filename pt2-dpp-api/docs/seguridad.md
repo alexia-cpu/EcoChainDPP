@@ -14,8 +14,8 @@ Hay dos problemas distintos que no hay que confundir:
 
 ## 1. Módulo de validación de firmas digitales
 
-**Estado:** el núcleo ya está implementado y probado en `tools/dpp_vc.py`: `verify_vc_jwt()` para DPP
-y `verify_dte_jwt()` para eventos (DTE). Falta integrarlo en la API.
+**Estado:** el núcleo está implementado y probado en `tools/dpp_vc.py`: `verify_vc_jwt()` para DPP
+y `verify_dte_jwt()` para eventos (DTE). La verificación de DPP ya está integrada en la API; la de eventos, pendiente.
 
 ### 1.1 Esquema criptográfico
 
@@ -36,7 +36,7 @@ Los pasos 1-3 y 7 son iguales para DPP y eventos; los pasos 4-6 cambian según e
 
 1. **Cabecera:** `alg = ES256K`, `typ = vc+jwt`, `kid` pertenece al DID del `issuer`.
 2. **Resolución del DID:** clave pública de la entidad (en la API se lee de la tabla `entities`, sin petición HTTP). La clave debe estar en `assertionMethod`.
-3. **Firma** ECDSA sobre `cabecera.payload`.
+3. **Firma** ECDSA sobre `cabecera.payload`, *low-S* (`s ≤ n/2`): la firma `(r, n-s)` también cuadra y daría otro JWT, con otro digest, para el mismo contenido.
 4. **Esquema:** el payload cumple `schemas/dpp.schema.json` (perfil UNTP).
 5. **Emisor = fabricante:** el `issuer` es el fabricante declarado en `relatedParty` **y** la entidad del usuario autenticado (al registrar).
 6. **Reglas de negocio:** las `massFraction` suman 1.
@@ -59,9 +59,9 @@ Cualquier paso que falla → `400` con la lista de comprobaciones fallidas (`Ver
 
 ### 1.4 Integración en la API (implementación)
 
-- `app/security/credentials.py` reutiliza `verify_vc_jwt()` y le pasa una función `resolve_did` que consulta `entities` (con caché en memoria).
+- `app/security/credentials.py` reutiliza `verify_vc_jwt()` y le pasa una función `resolve_did` que consulta `entities`. Una credencial con estructura hostil da `400`, nunca `500`.
 - Se guarda el JWT **tal cual**. Nunca se vuelve a serializar, porque eso rompería la firma.
-- Tests (pytest): un caso por comprobación, con credenciales válidas, modificadas, de otra clave, caducadas y de un emisor que no es el fabricante.
+- Tests (`backend/tests/test_entities_dpp.py`): un caso por comprobación, con credenciales válidas, modificadas, de otra clave, caducadas y de un emisor que no es el fabricante.
 
 ---
 
