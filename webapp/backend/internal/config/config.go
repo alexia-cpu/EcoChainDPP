@@ -1,30 +1,28 @@
-// Package config reads the server settings from environment variables.
+// Package config reads the bridge settings from environment variables.
 package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"time"
 )
 
 type Config struct {
 	Port string
-	// Connections to the other parts of the project. Empty means "not there yet":
-	// the server still runs and answers with zero values.
-	DatabaseURL     string
-	BlockchainURL   string
-	VerifierURL     string
+	// PT2URL is pt2-dpp-api, the API the bridge forwards to.
+	PT2URL *url.URL
+	// UpstreamTimeout bounds how long the bridge waits for an upstream's response headers.
 	UpstreamTimeout time.Duration
 }
 
 func Load() (Config, error) {
-	c := Config{
-		Port:            env("PORT", "8000"),
-		DatabaseURL:     os.Getenv("DATABASE_URL"),
-		BlockchainURL:   os.Getenv("BLOCKCHAIN_URL"),
-		VerifierURL:     os.Getenv("VERIFIER_URL"),
-		UpstreamTimeout: 5 * time.Second,
+	c := Config{Port: env("PORT", "8080"), UpstreamTimeout: 5 * time.Second}
+	u, err := url.Parse(env("PT2_API_URL", "http://localhost:8000"))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return Config{}, fmt.Errorf("PT2_API_URL must be an http(s) URL, got %q", os.Getenv("PT2_API_URL"))
 	}
+	c.PT2URL = u
 	if v := os.Getenv("UPSTREAM_TIMEOUT"); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil {
