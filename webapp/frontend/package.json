@@ -9,12 +9,12 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "mock": "npm run mock:build && prism mock ../api/openapi.mock.yaml -p 4010",
-    "lint:api": "redocly lint ../api/openapi.yaml",
-    "gen:api": "openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts",
+    "mock": "npm run mock:build && prism mock mock/openapi.mock.yaml -p 4010",
+    "lint:api": "redocly lint ../../pt2-dpp-api/api/openapi.yaml",
+    "gen:api": "openapi-typescript ../../pt2-dpp-api/api/openapi.yaml -o src/api/schema.d.ts",
     "test": "vitest run",
     "mock:build": "node scripts/build-mock-spec.mjs",
-    "dev:api": "API_TARGET=http://localhost:8000 vite"
+    "dev:api": "API_TARGET=http://localhost:8080 vite"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

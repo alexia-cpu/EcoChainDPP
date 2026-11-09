@@ -5,4 +5,4 @@ backend/bin/
 *.local
 .superpowers/
 .DS_Store
-api/openapi.mock.yaml
+frontend/mock/openapi.mock.yaml

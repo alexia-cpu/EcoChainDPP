@@ -1,5 +1,6 @@
 // Merges demo examples into a copy of the PT2 contract so Prism returns realistic data.
-// The contract itself (api/openapi.yaml) is never modified.
+// The contract itself (pt2-dpp-api/api/openapi.yaml) is never modified.
+import path from 'node:path'
 
 /**
  * @param {object} spec Parsed OpenAPI document.
@@ -25,4 +26,31 @@ export function applyExamples(spec, examples) {
     }
   }
   return out
+}
+
+/**
+ * Re-expresses every external `$ref` (one not starting with `#`) so it still points at the same
+ * file when the document is written to another folder.
+ * @param {object} spec Parsed OpenAPI document.
+ * @param {string} fromDir Folder the document's refs are relative to.
+ * @param {string} toDir Folder the rewritten document will be written to.
+ * @returns {object} A new document; `spec` is not modified.
+ */
+export function rebaseRefs(spec, fromDir, toDir) {
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.map(walk)
+    if (!node || typeof node !== 'object') return node
+    const out = {}
+    for (const [key, value] of Object.entries(node)) {
+      if (key === '$ref' && typeof value === 'string' && !value.startsWith('#')) {
+        const [file, fragment] = value.split('#')
+        const rebased = path.posix.relative(toDir, path.posix.resolve(fromDir, file))
+        out[key] = fragment === undefined ? rebased : `${rebased}#${fragment}`
+      } else {
+        out[key] = walk(value)
+      }
+    }
+    return out
+  }
+  return walk(spec)
 }

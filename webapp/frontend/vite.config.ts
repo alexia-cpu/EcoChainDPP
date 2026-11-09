@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { defineConfig, type ProxyOptions } from 'vite'
 
 // `npm run dev` (MOCK=1): Prism mock on :4010, which serves the contract's paths without /v1.
-// `npm run dev:api`: a real EcoChain API, e.g. http://localhost:8000 serving /v1/...
+// `npm run dev:api`: the Go bridge (webapp/backend) on :8080, which forwards /v1 to pt2-dpp-api.
 const mock = process.env.MOCK === '1'
 const target = process.env.API_TARGET ?? 'http://localhost:4010'
 // `npm run dev:phone`: HTTPS with a self-signed certificate, reachable from other devices on the
