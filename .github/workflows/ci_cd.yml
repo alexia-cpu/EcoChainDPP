@@ -63,8 +63,10 @@ jobs:
 
       - name: Build image
         run: |
-          docker build -t ghcr.io/alexia-cpu/ecochaindpp:${{ github.sha }} .
-          docker push ghcr.io/alexia-cpu/ecochaindpp:${{ github.sha }}
+          docker build \
+          -f pt2-dpp-api/backend/Dockerfile \
+          -t ghcr.io/alexia-cpu/ecochaindpp:<tag> \
+          pt2-dpp-api
 
   deploy:
     name: Deploy to VM2
