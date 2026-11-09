@@ -26,10 +26,17 @@ func TestLoadBadTimeout(t *testing.T) {
 }
 
 func TestLoadBadPT2URL(t *testing.T) {
-	for _, v := range []string{"localhost:8000", "ftp://x", "not a url", "/v1"} {
+	for _, v := range []string{"localhost:8000", "ftp://x", "not a url", "/v1", "http://localhost:8000/v1"} {
 		t.Setenv("PT2_API_URL", v)
 		if _, err := Load(); err == nil {
 			t.Errorf("%q accepted", v)
 		}
+	}
+}
+
+func TestLoadPT2URLTrailingSlash(t *testing.T) {
+	t.Setenv("PT2_API_URL", "http://pt2:8000/")
+	if _, err := Load(); err != nil {
+		t.Fatal(err)
 	}
 }

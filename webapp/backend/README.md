@@ -25,8 +25,16 @@ go test ./...
 | Variable | Default | |
 |---|---|---|
 | `PORT` | `8080` | |
-| `PT2_API_URL` | `http://localhost:8000` | pt2-dpp-api |
+| `PT2_API_URL` | `http://localhost:8000` | pt2-dpp-api: scheme and host only, without `/v1` |
 | `UPSTREAM_TIMEOUT` | `5s` | How long to wait for PT2 to start answering |
+
+## Known issue: PT2's login limit
+
+PT2 limits logins to 5 per minute per IP address. Behind the bridge, every request reaches PT2
+from the bridge's address, so that limit applies to all citizens together: the 6th login in a
+minute from anyone gets `429`. The bridge sends the citizen's address in `X-Forwarded-For`, but
+PT2 only uses it if uvicorn trusts the bridge (`--forwarded-allow-ips`). PT2's README already
+lists that as pending. Raise it with PT2; don't change their code from here.
 
 ## Changing what goes where
 

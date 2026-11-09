@@ -19,9 +19,12 @@ type Config struct {
 func Load() (Config, error) {
 	c := Config{Port: env("PORT", "8080"), UpstreamTimeout: 5 * time.Second}
 	u, err := url.Parse(env("PT2_API_URL", "http://localhost:8000"))
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return Config{}, fmt.Errorf("PT2_API_URL must be an http(s) URL, got %q", os.Getenv("PT2_API_URL"))
+	// Only scheme and host: the bridge forwards /v1/... as it gets it, so a base path (such as
+	// the contract's server URL, .../v1) would double it.
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") {
+		return Config{}, fmt.Errorf("PT2_API_URL must be http(s)://host[:port] without a path, got %q", os.Getenv("PT2_API_URL"))
 	}
+	u.Path = ""
 	c.PT2URL = u
 	if v := os.Getenv("UPSTREAM_TIMEOUT"); v != "" {
 		d, err := time.ParseDuration(v)
