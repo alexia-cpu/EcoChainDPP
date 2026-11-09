@@ -124,7 +124,7 @@ Una entidad con varios roles suma las columnas de cada uno.
 | `POST /dpp/{id}/events` (DTE firmado por su entidad) | — | 🔒 | ✅ | — | — |
 | `POST /recycling/sessions` | ✅ | — | — | — | — |
 | `DELETE /recycling/sessions/{id}` | 🔒 | — | — | — | — |
-| `POST /recycling/deposits` | — | — | — | 🔒 (su sesión) | — |
+| `POST /recycling/deposits` | — | — | — | ✅ (en su punto) | — |
 | `GET /recycling/deposits/{id}` | 🔒 | — | — | 🔒 | ✅ |
 
 Los datos del DPP son **públicos a propósito**: el objetivo del pasaporte es la transparencia. No contienen datos personales (ver `docs/espr-mapping.md`).
@@ -143,7 +143,7 @@ Los datos del DPP son **públicos a propósito**: el objetivo del pasaporte es l
 
 ## 4. Pendiente de decidir con el equipo
 
-- **Cómo se autentica el nodo del punto limpio** y cómo obtiene la sesión del ciudadano (paso 5 del diagrama de secuencia). Propuesta: el nodo usa una cuenta `RECYCLING_POINT`, no envía `sessionId` y la API usa la sesión abierta en ese punto.
+- **Sesión del ciudadano en el punto limpio (decidido el 09/11 para el prototipo):** el nodo usa una cuenta `RECYCLING_POINT`, no envía `sessionId` y la API usa la sesión abierta en ese punto. Si no hay exactamente una, `409` y no se registra nada: nunca se dan tokens a quien no toca. Limitaciones aceptadas: (1) solo un ciudadano a la vez por punto; (2) abrir una sesión no demuestra estar físicamente allí, así que alguien podría abrirla a distancia para llevarse la recompensa de otro o, abriendo una segunda, bloquear el punto hasta 5 min. Mejora prevista: que el ciudadano enseñe un QR de un solo uso que el punto escanee.
 - **Quién firma los DPP y los eventos en la demo:** un script con la clave de demo de la entidad (`tools/dpp_vc.py issue`) o una pantalla en la web app de entidad (PT4) que firme en el navegador.
 - **did:web y la blockchain:** si el DID document solo está en nuestro servidor y desaparece, ya no se podrían verificar las credenciales. El contrato de PT5 ya guarda las direcciones de los emisores de confianza (`trustedIssuers`) y la empresa de cada cuenta (`companyId = keccak256(DID)`). Falta vincular directamente cada DID con su dirección de firma (por ejemplo, `issuerOf(didHash)`); a hablar con PT5.
 - **Revocación** (Bitstring Status List): después del prototipo.

@@ -6,7 +6,6 @@ ciclo de vida va aparte (eventos DTE, issue 10) y queda fuera de la credencial.
 """
 from __future__ import annotations
 
-import base64
 import json
 import re
 from dataclasses import asdict, dataclass
@@ -20,6 +19,7 @@ from sqlalchemy.orm import Session
 from .. import config, repository as repo
 from ..db import get_session
 from ..errors import ApiError
+from ..pagination import decode_cursor, encode_cursor
 from ..schemas import (DPPList, DPPRecord, DPPVersionSummary, LifecycleStatus, VerificationChecks,
                        VerificationResult)
 from ..security.credentials import dpp_vc, verify_dpp
@@ -130,19 +130,6 @@ def _wants_jwt(accept: str) -> bool:
     return jwt_weight > 0 and jwt_weight >= weights.get("application/json", 0.0)
 
 
-def _encode_cursor(row) -> str:
-    raw = json.dumps([row.created_at.isoformat(), row.dpp_id])
-    return base64.urlsafe_b64encode(raw.encode()).decode()
-
-
-def _decode_cursor(cursor: str) -> tuple[str, str]:
-    try:
-        created_at, dpp_id = json.loads(base64.urlsafe_b64decode(cursor.encode()))
-        return datetime.fromisoformat(created_at).isoformat(), str(UUID(dpp_id))
-    except (ValueError, TypeError):  # incluye base64 y JSON malformados
-        raise ApiError(422, "Datos inválidos", "cursor no válido") from None
-
-
 def _existing_dpp(session: Session, dpp_id: UUID):
     row = repo.get_dpp(session, str(dpp_id))
     if row is None:
@@ -183,12 +170,12 @@ def list_dpps(
     # Un fabricante "puro" solo ve lo suyo. Una entidad con varios roles suma los permisos de
     # todos (seguridad.md §2.3): un fabricante que también es logística ve todos los DPP.
     only_own = user.roles == {"MANUFACTURER"}
-    after = _decode_cursor(cursor) if cursor else None
+    after = decode_cursor(cursor) if cursor else None
     rows = repo.list_dpps(session, limit + 1, user.entity_id if only_own else None,
                           batch_number, status, after)
     page = rows[:limit]
     return DPPList(items=[_to_record(row) for row in page],
-                   nextCursor=_encode_cursor(page[-1]) if len(rows) > limit else None)
+                   nextCursor=encode_cursor(page[-1].created_at, page[-1].dpp_id) if len(rows) > limit else None)
 
 
 @router.get("/{dpp_id}", response_model=DPPRecord, operation_id="getDpp")

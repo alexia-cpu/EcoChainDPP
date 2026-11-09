@@ -3,7 +3,7 @@
 Diseño **v0.4.0** del Digital Product Passport y de la API REST, alineado con
 **UN Transparency Protocol (UNTP) v0.8.0** — https://untp.unece.org/docs/specification/ —
 y con los requisitos del reglamento europeo **ESPR** (ver `docs/espr-mapping.md`).
-Responsable: Gabriel Calvo. Estado: **diseño + mock** (fase 13/10–27/10).
+Responsable: Gabriel Calvo. Estado: **API implementada** (autenticación, entidades, DPP y reciclaje; ver `backend/README.md`), con la blockchain simulada. Faltan los eventos de la cadena de suministro y la integración con PT5 (sección 11).
 
 ## Objetivos de la semana (planificación PT7) → dónde está cada cosa
 
@@ -58,7 +58,7 @@ pt2-dpp-api/
 | Datos propios | `characteristics` (objeto abierto de UNTP) con `packagingType`, `wasteStream`, `recyclable` + contexto JSON-LD propio | UNTP recomienda extender con un `@context` aparte y no usar `@vocab`. |
 | Huella de carbono | `performanceClaim` con criterio ISO 14067 y tema `greenhouse-gas-emissions` | Es como UNTP modela las afirmaciones de rendimiento (autodeclaradas por el fabricante). |
 | Anclaje on-chain | `credentialDigest = sha256(JWT)` | Identifica la versión exacta de la credencial; barato de guardar en un smart contract. |
-| Stack propuesto | Python + FastAPI + PostgreSQL | Mismo lenguaje que PT1 y librerías cripto maduras. **Pendiente de confirmar con PT3.** |
+| Stack | Python + FastAPI + PostgreSQL | Mismo lenguaje que PT1 y librerías cripto maduras. La API se entrega como imagen Docker (`ecochain-api`) para que PT3 la despliegue. |
 
 ## 3. Identificador y QR
 
@@ -68,6 +68,7 @@ pt2-dpp-api/
   - `?linkType=linkset` → linkset con enlaces `dpp` (la VC) y `dte` (eventos EPCIS).
 - Los clientes **no deben extraer nada de la URL** (UNTP lo prohíbe): el punto limpio envía el contenido del QR tal cual en `productId` y la API lo busca.
 - El resolver no verifica nada; quien lee el DPP verifica la firma.
+- Si un usuario normal lee el QR del envase, la app (web app, PT4) le enseña la información del DPP en formato legible, a partir del campo `decoded` que devuelve la API. Leer un DPP es público: no hace falta iniciar sesión.
 
 ## 4. Actualizar un DPP
 
@@ -102,7 +103,7 @@ Ejemplos firmados: `examples/dte-shipped-example.vc.jwt` (lo firma el fabricante
 
 1. Ciudadano: `POST /recycling/sessions` con el `pointId` (escanea el QR del punto limpio).
 2. Punto limpio (PT1): lee el QR del envase y clasifica la imagen.
-3. Punto limpio: `POST /recycling/deposits` con `sessionId`, `productId` (QR tal cual), `classification` e `Idempotency-Key`.
+3. Punto limpio: `POST /recycling/deposits` con `productId` (QR tal cual), `classification` e `Idempotency-Key`.
 4. La API acepta solo si se cumple **todo**: sesión válida · DPP existe · credencial verifica · fabricante activo · no reciclado antes · categoría del ML = categoría de `characteristics.packagingType` · confianza ≥ 0.80 · `recyclable`.
 5. Si se acepta: estado `RECYCLED`, la plataforma emite y firma el DTE de reciclaje, y llamada a PT5 (registro + tokens). La recompensa queda `PENDING` hasta confirmar la transacción.
 
@@ -161,18 +162,17 @@ Plan detallado, con la matriz de permisos por rol, en **`docs/seguridad.md`**.
 
 ## 10. Temas a cerrar con el equipo
 
-- **PT1 (Jordi):** clases cerradas (`plastic, glass, cardboard, metal, battery, clothes`) y umbral 0.80. Pendiente: si hay clase "Altres" (ver `docs/interfaces.md` §1). Su servicio debe devolver el contenido del QR sin transformar + objeto `MLClassification`. Puede probar `POST /recycling/deposits` contra el mock.
+- **PT1 (Jordi):** clases cerradas (`plastic, glass, cardboard, metal, battery, clothes`), sin clase "Altres", y umbral 0.80. Su app, en el móvil del punto limpio, llama a `POST /recycling/deposits` con el contenido del QR sin transformar + objeto `MLClassification` (formato en `docs/interfaces.md` §1). Ya no envía `sessionId`.
 - **PT5 (Lucas):** contrato `EcoChainRegistry` hecho (`pt5-blockchain/`): anclaje con `ecrecover`, una cuenta on-chain por empresa, ERC-20 `ECO` y 10 por reciclaje. Integración en `docs/interfaces.md` §2. Pendiente: qué es `version` y qué valores tiene `stepType`, ciudadano sin wallet, y red de la demo (ahora Hardhat local; el DID document dice Sepolia, chainId 11155111).
-- **PT3 (Alèxia):** confirmar stack; desplegar el mock en el clúster (`mock/k8s/prism-mock.yaml`) para que el equipo no tenga que levantarlo en local; el Identity Resolver es un servicio aparte (otro Deployment); dominios definitivos; Secrets para claves.
-- **PT4 (Cristian):** generar el cliente de la web app (TypeScript) desde `dist/openapi.bundled.yaml` (comando en `mock/README.md` §4) y desarrollar contra el mock (`http://localhost:4010`); mostrar el DPP a partir de `decoded`. Pantallas según `roles` del usuario (ciudadano / entidad). Decidir si la web app firma los DPP y DTE en el navegador o se hace con el script.
-- **Todos (PT1 + PT4):** cómo obtiene el punto limpio la sesión del ciudadano (`sessionId`). Propuesta en `docs/seguridad.md` §4.
+- **PT3 (Alèxia):** desplegar la API (`ecochain-api`) y PostgreSQL en el clúster; Secrets `JWT_SECRET` y `PLATFORM_PRIVATE_JWK`; dependencias del backend en el `requirements.txt` raíz; cabecera `X-Forwarded-For` de confianza para el límite de intentos por IP; el Identity Resolver es un servicio aparte (otro Deployment); dominios definitivos.
+- **PT4 (Cristian):** generar el cliente de la web app (TypeScript) desde `dist/openapi.bundled.yaml` (comando en `mock/README.md` §4) e ir pasando del mock a la API real; mostrar el DPP a partir de `decoded`. Pantallas según `roles` del usuario (ciudadano / entidad), con un botón para terminar la sesión de reciclaje (`docs/seguridad.md` §4). Pendiente de confirmar quién firma en la demo: la propuesta es que firme el script `tools/dpp_vc.py` y la web app suba el `.vc.jwt`.
+- **Todos:** cómo se crean el primer ADMIN y los usuarios de entidad, que el contrato no contempla. Propuesta: un script `seed_demo.py`.
 
-## 11. Próximos pasos (implementación, a partir del 27/10)
+## 11. Próximos pasos
 
-1. Esqueleto FastAPI + migraciones (Alembic) a partir de `schema.sql`.
-2. Auth (register/login/refresh) y dependencias de rol.
-3. Entidades + `did.json` + `POST/GET /dpp` usando `verify_vc_jwt()`.
-4. Identity Resolver (servicio mínimo).
-5. Eventos de ciclo de vida (DTE firmados) con la máquina de estados.
-6. Flujo de reciclaje con un cliente de PT5 *mockeado*, y después `BlockchainGateway` (`web3.py`) contra el contrato de Lucas en Hardhat local.
-7. Tests (pytest) de cada regla de rechazo y de verificación.
+Hecho: esqueleto FastAPI + Alembic, autenticación y roles, entidades + `did.json`, DPP, Identity Resolver, flujo de reciclaje con la blockchain simulada, y tests de cada regla de rechazo y de verificación.
+
+1. Eventos del ciclo de vida: `GET` y `POST /dpp/{id}/events` (DTE firmados, con la máquina de estados).
+2. `PATCH /entities/{id}`.
+3. `BlockchainGateway` (`web3.py`) contra el contrato de Lucas, cuando esté desplegado en una red compartida. Hasta entonces, la recompensa se queda en `PENDING`.
+4. Conectar el Identity Resolver con la API.

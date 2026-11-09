@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID
 
@@ -55,6 +56,39 @@ def check_platform_key() -> None:
         key.private_numbers()  # si el JWK no lleva "d", es una clave pública y esto falla
     except Exception:  # sin encadenar la excepción: no debe acabar en los logs nada de la clave
         raise RuntimeError("PLATFORM_PRIVATE_JWK no es un JWK privado secp256k1 válido") from None
+
+
+def issue_recycling_dte(event_id: str, dpp_id: str, product_id: str, point_did: str) -> tuple[str, dict]:
+    """DTE de reciclaje firmado por la plataforma, que es quien valida el depósito (seguridad.md §1.1).
+
+    Devuelve (JWT, ObjectEvent). Requiere PLATFORM_PRIVATE_JWK. La forma es la de
+    examples/dte-recycled-example.vc.json y cumple schemas/dte.schema.json.
+    """
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    event = {
+        "type": "ObjectEvent",
+        "eventID": f"urn:uuid:{event_id}",
+        "eventTime": now.isoformat(),
+        "eventTimeZoneOffset": "+00:00",
+        "epcList": [product_id],
+        "action": "DELETE",
+        "bizStep": "collecting",
+        "disposition": "recycled",
+        "readPoint": {"id": point_did},
+        "destinationList": [{"type": "possessing_party", "destination": point_did}],
+    }
+    vc = {
+        "@context": ["https://www.w3.org/ns/credentials/v2",
+                     "https://vocabulary.uncefact.org/untp/0.8.0/context/",
+                     "https://ref.gs1.org/standards/epcis/2.0.0/epcis-context.jsonld"],
+        "type": ["DigitalTraceabilityEvent", "VerifiableCredential"],
+        "id": f"https://{dpp_vc.DID_HOST}/v1/dpp/{dpp_id}/events/{event_id}",
+        "name": f"Reciclaje del envase {dpp_id} en punto limpio",
+        "issuer": {"type": ["Party"], "id": dpp_vc.PLATFORM_DID, "name": "EcoChain DPP (plataforma)"},
+        "validFrom": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "credentialSubject": [event],
+    }
+    return dpp_vc.issue_vc(vc, _platform_key(), f"{dpp_vc.PLATFORM_DID}#key-1"), event
 
 
 def _entity_id_from_did(did: str) -> str | None:

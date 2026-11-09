@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
@@ -157,3 +158,55 @@ class VerificationResult(BaseModel):
     valid: bool
     checks: VerificationChecks
     errors: list[str] = []
+
+
+# --- Reciclaje -----------------------------------------------------------------------------------
+
+# Una URI sin espacios ni caracteres de control (PostgreSQL no admite NUL en text)
+_URI = r"^[A-Za-z][A-Za-z0-9+.-]*:[^\x00-\x20\x7f]+$"
+
+
+class RecyclingSessionCreate(_Input):
+    pointId: UUID
+
+
+class RecyclingSession(BaseModel):
+    sessionId: str
+    pointId: str
+    expiresAt: datetime
+
+
+class MLClassification(_Input):
+    materialCategory: Literal["plastic", "glass", "cardboard", "metal", "battery", "clothes"]
+    confidence: float = Field(ge=0, le=1, allow_inf_nan=False)
+    modelVersion: str = Field(max_length=50, pattern=r"^[^\x00]*$")
+
+
+class DepositCreate(_Input):
+    productId: str = Field(max_length=300, pattern=_URI)
+    classification: MLClassification
+    imageRef: str = Field(default=None, max_length=300, pattern=r"^[^\x00]*$")
+
+
+class Reward(BaseModel):
+    status: Literal["PENDING", "CONFIRMED", "FAILED"]
+    amount: str
+    txHash: str | None = None
+
+
+class Deposit(BaseModel):
+    depositId: str
+    productId: str
+    dppId: str | None = None
+    citizenId: str
+    pointId: str
+    result: Literal["ACCEPTED", "REJECTED"]
+    reasons: list[str]
+    classification: MLClassification
+    reward: Reward | None = None
+    createdAt: datetime
+
+
+class DepositList(BaseModel):
+    items: list[Deposit]
+    nextCursor: str | None = None

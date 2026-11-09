@@ -214,6 +214,8 @@ paths:
                   $ref: '#/components/examples/DepositsPage'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /entities:
     post:
       operationId: createEntity
@@ -764,6 +766,10 @@ paths:
 
         (p. ej. 5 min). Los depósitos que haga el punto durante la sesión se asocian al ciudadano.
 
+        Conviene cerrarla al terminar: mientras siga abierta, otro ciudadano que abra una sesión en el mismo
+
+        punto bloquea los depósitos (`MULTIPLE_OPEN_SESSIONS`).
+
         '
       requestBody:
         required: true
@@ -792,10 +798,17 @@ paths:
                   $ref: '#/components/examples/Session'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          description: El ciudadano ya tiene una sesión abierta. El campo `sessionId` del problema indica cuál, para poder
+            cerrarla.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /recycling/sessions/{sessionId}:
     delete:
       operationId: closeRecyclingSession
@@ -812,9 +825,11 @@ paths:
           format: uuid
       responses:
         '204':
-          description: Sesión cerrada
+          description: Sesión cerrada (también si ya lo estaba)
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
   /recycling/deposits:
@@ -823,22 +838,23 @@ paths:
       tags:
       - recycling
       summary: Registrar un depósito (validación cruzada DPP + ML)
-      description: "Rol: RECYCLING_POINT (el punto debe ser el de la sesión). `productId` es el contenido\ndel QR tal cual\
-        \ (no se extrae nada de la URL: UNTP prohíbe suponer patrones de URL).\nReglas de aceptación:\n- Sesión abierta y\
-        \ no expirada.\n- Existe un DPP con ese `credentialSubject.id` y su credencial verifica.\n- Fabricante activo.\n-\
-        \ DPP no está ya en estado `RECYCLED` (anti-doble reciclaje).\n- `classification.materialCategory` coincide con la\
+      description: "Rol: RECYCLING_POINT. `productId` es el contenido del QR tal cual (no se extrae nada de la\nURL: UNTP\
+        \ prohíbe suponer patrones de URL).\nEl ciudadano sale de la sesión abierta en este punto (el punto se deduce del\
+        \ token); no se\nenvía ningún id de sesión. Si no hay exactamente una abierta, 409 y no se registra nada.\nReglas\
+        \ de aceptación:\n- Existe un DPP con ese `credentialSubject.id` y su credencial verifica.\n- Fabricante activo.\n\
+        - DPP no está ya en estado `RECYCLED` (anti-doble reciclaje).\n- `classification.materialCategory` coincide con la\
         \ categoría que corresponde a\n  `characteristics.packagingType` del DPP (tabla de traducción en `docs/interfaces.md`\
         \ §1).\n  `OTHER` no tiene categoría y nunca coincide → `TYPE_MISMATCH`.\n  La API no decide a qué contenedor va el\
         \ objeto: solo comprueba que el objeto físico\n  es del tipo que declara su DPP (que no se ha puesto la etiqueta de\
         \ un producto en otro).\n- `classification.confidence >= umbral` (configurable, por defecto 0.80).\n- `characteristics.recyclable\
         \ == true`.\n\nSi se acepta: estado → `RECYCLED`, la plataforma emite y firma el DTE de reciclaje, y se pide a PT5\n\
         registrar el reciclaje y emitir la recompensa (asíncrono, `reward.status = PENDING`).\nUn rechazo NO es un error HTTP:\
-        \ devuelve 201 con `result = REJECTED` y los motivos.\n"
+        \ devuelve 201 con `result = REJECTED` y todos los motivos.\n"
       parameters:
       - name: Idempotency-Key
         in: header
         required: true
-        description: Evita duplicar depósitos si el nodo reintenta la petición.
+        description: Evita duplicar depósitos si el nodo reintenta la petición. Reutilizarla con otros datos da 422.
         schema:
           type: string
           format: uuid
@@ -869,8 +885,26 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          description: 'No hay exactamente una sesión abierta en este punto, así que no se sabe de qué ciudadano es
+
+            el envase. No se registra nada. El campo `code` del problema indica el caso:
+
+            `NO_OPEN_SESSION` o `MULTIPLE_OPEN_SESSIONS`.
+
+            '
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '503':
+          description: La plataforma no tiene clave para firmar el DTE de reciclaje. No se registra nada; se puede reintentar.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /recycling/deposits/{depositId}:
     get:
       operationId: getDeposit
@@ -1701,13 +1735,9 @@ components:
       type: object
       additionalProperties: false
       required:
-      - sessionId
       - productId
       - classification
       properties:
-        sessionId:
-          type: string
-          format: uuid
         productId:
           type: string
           format: uri
@@ -1722,7 +1752,6 @@ components:
     RejectionReason:
       type: string
       enum:
-      - SESSION_INVALID
       - DPP_NOT_FOUND
       - CREDENTIAL_INVALID
       - MANUFACTURER_INACTIVE
@@ -2382,7 +2411,6 @@ components:
     DepositCreateRequest:
       summary: DepositCreateRequest
       value:
-        sessionId: 33333333-3333-4333-8333-333333333333
         productId: https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
         classification: &id001
           materialCategory: plastic
@@ -2391,7 +2419,6 @@ components:
     DepositCreateMismatch:
       summary: DepositCreateMismatch
       value:
-        sessionId: 33333333-3333-4333-8333-333333333333
         productId: https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
         classification: &id006
           materialCategory: metal

@@ -69,8 +69,7 @@ curl -X POST http://localhost:4010/auth/login -H 'Content-Type: application/json
 curl -X POST http://localhost:4010/recycling/deposits \
      -H 'Authorization: Bearer test' -H 'Idempotency-Key: 9b2e7c4a-1d3f-4e5a-8b6c-7d8e9f0a1b2c' \
      -H 'Content-Type: application/json' \
-     -d '{"sessionId":"33333333-3333-4333-8333-333333333333",
-          "productId":"https://id.ecochain.local/dpp/'$I'",
+     -d '{"productId":"https://id.ecochain.local/dpp/'$I'",
           "classification":{"materialCategory":"plastic","confidence":0.93,"modelVersion":"v1"}}'
 
 # Lo mismo pero forzando el rechazo

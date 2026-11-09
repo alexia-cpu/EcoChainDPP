@@ -1,13 +1,14 @@
 # EcoChain DPP API (PT2 + PT6)
 
 Implementación de la API REST definida en `../api/openapi.yaml`, con FastAPI + PostgreSQL.
-Estado: `GET /health`, base de datos con migraciones, **autenticación** (issue 8, PT6) y **entidades + DPP** (issue 9):
+Estado: `GET /health`, base de datos con migraciones, **autenticación** (issue 8, PT6), **entidades + DPP** (issue 9) y **reciclaje** (issue 11):
 
 - `POST /v1/auth/register`, `/v1/auth/login`, `/v1/auth/refresh`, `GET/PATCH /v1/users/me`
 - `POST /v1/entities`, `GET /v1/entities/{id}`, `GET /v1/entities/{id}/did.json`, `GET /v1/platform/did.json`
 - `POST/GET /v1/dpp`, `GET /v1/dpp/{id}`, `POST/GET /v1/dpp/{id}/versions`, `GET /v1/dpp/{id}/versions/{v}`, `POST /v1/dpp/{id}/verify`
+- `POST /v1/recycling/sessions`, `DELETE /v1/recycling/sessions/{id}`, `POST /v1/recycling/deposits`, `GET /v1/recycling/deposits/{id}`, `GET /v1/users/me/deposits`
 
-Aún no están `PATCH /v1/entities/{id}` ni los eventos y el reciclaje (issues 10–14 de `../docs/issues-github.md`).
+Aún no están `PATCH /v1/entities/{id}` ni los eventos de la cadena de suministro, `/v1/dpp/{id}/events` (los números de issue son los de `../docs/issues-github.md`, no los de GitHub).
 
 ```
 backend/
@@ -17,7 +18,7 @@ backend/
 ├── app/errors.py        Errores RFC 9457 (application/problem+json), sin trazas
 ├── app/schemas.py       Modelos de entrada/salida (copian el contrato; extra = 422)
 ├── app/repository.py    Consultas SQL (parametrizadas)
-├── app/routers/         Un router por tag del contrato: auth, users, entities, platform, dpp
+├── app/routers/         Un router por tag del contrato: auth, users, entities, platform, dpp, recycling
 ├── app/security/        PT6: passwords.py (argon2id), tokens.py (JWT + refresh),
 │                        ratelimit.py (429 en el login), deps.py (rol → 403, token → 401),
 │                        credentials.py (verificación de firmas: reutiliza ../tools/dpp_vc.py)
@@ -36,7 +37,9 @@ backend/
 | `ACCESS_TOKEN_TTL` | `900` | Validez del access token (s) |
 | `REFRESH_TOKEN_TTL` | `604800` | Validez del refresh token (s, 7 días) |
 | `LOGIN_RATE_LIMIT` | `5` | Intentos de login por minuto, por IP y por email |
-| `PLATFORM_PRIVATE_JWK` | — | Clave privada de la plataforma (JWK secp256k1 en JSON). En Kubernetes, desde un Secret. Sin ella, `GET /v1/platform/did.json` responde `503`; si no es válida, la API no arranca |
+| `PLATFORM_PRIVATE_JWK` | — | Clave privada de la plataforma (JWK secp256k1 en JSON). En Kubernetes, desde un Secret. Sin ella, `GET /v1/platform/did.json` responde `503` y un depósito que se aceptaría también; si no es válida, la API no arranca |
+| `RECYCLING_SESSION_TTL` | `300` | Duración de una sesión de reciclaje (s) |
+| `ML_CONFIDENCE_THRESHOLD` | `0.80` | Confianza mínima de la clasificación para aceptar un depósito |
 | `PORT` | `8000` | Puerto de la API (solo en la imagen) |
 
 Generar un secreto: `head -c 32 /dev/urandom | base64`.
@@ -71,6 +74,18 @@ curl -X POST http://localhost:8000/v1/dpp -H "Authorization: Bearer $TOKEN" \
 - `GET /v1/dpp/{id}` responde JSON por defecto, y el JWT original, byte a byte, con `Accept: application/vc+jwt`.
 - `GET /v1/dpp`: un fabricante puro solo ve sus DPP; una entidad con otro rol además, todos (`seguridad.md` §2.3).
 - Blockchain aún sin integrar: `anchorTxHash` y `onChainAnchorMatches` son `null`.
+
+## Reciclaje (resumen; detalle en `../docs/interfaces.md` §1 y `../api/openapi.yaml`)
+
+1. El ciudadano abre una sesión en el punto limpio (`POST /v1/recycling/sessions {pointId}`): 5 min y solo una abierta.
+2. El punto limpio envía el QR y la clasificación (`POST /v1/recycling/deposits`, con `Idempotency-Key`).
+3. La API cruza los datos con el DPP. Si algo falla responde `201` con `result: REJECTED` y todos los `reasons`.
+   Si todo cuadra, en una transacción: depósito `ACCEPTED`, DPP en `RECYCLED` y DTE firmado por la plataforma.
+
+- **Doble reciclaje:** se bloquea la fila del DPP mientras se evalúa; de dos depósitos simultáneos, el segundo ve `ALREADY_RECYCLED`. El índice `one_accepted_deposit_per_dpp` es la última defensa.
+- **Reintentos:** la misma `Idempotency-Key` con los mismos datos devuelve el mismo depósito; con otros datos, `422`.
+- **Sesión:** el punto no envía ningún id; la API usa la sesión abierta en ese punto. Si no hay exactamente una → `409` (`NO_OPEN_SESSION` o `MULTIPLE_OPEN_SESSIONS`) y no se registra nada. Solo un ciudadano a la vez por punto (limitación del prototipo, `../docs/seguridad.md` §4).
+- **Blockchain simulada:** la recompensa queda en `PENDING` (10 ECO) hasta integrar `recordRecycling` de PT5.
 
 ## Ejecutar
 

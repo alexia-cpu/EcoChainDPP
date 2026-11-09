@@ -125,8 +125,8 @@ def build_examples() -> dict:
         "DppV2Jwt": jwt2,
         "DteShippedJwt": dte_ship,
         "SessionCreateRequest": {"pointId": P},
-        "DepositCreateRequest": {"sessionId": S, "productId": PRODUCT_ID, "classification": classification_ok},
-        "DepositCreateMismatch": {"sessionId": S, "productId": PRODUCT_ID, "classification": classification_ko},
+        "DepositCreateRequest": {"productId": PRODUCT_ID, "classification": classification_ok},
+        "DepositCreateMismatch": {"productId": PRODUCT_ID, "classification": classification_ko},
         # --- respuestas ---
         "Citizen": citizen,
         "Tokens": tokens,

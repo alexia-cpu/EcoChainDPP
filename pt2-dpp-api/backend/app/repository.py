@@ -1,4 +1,4 @@
-"""Consultas SQL de usuarios, refresh tokens, entidades y DPP.
+"""Consultas SQL de usuarios, refresh tokens, entidades, DPP y reciclaje.
 
 Se usa SQL directo (SQLAlchemy Core + text) porque el esquema vive en db/schema.sql: así no
 hay una segunda definición de las tablas que mantener. Los valores siempre van como
@@ -215,3 +215,123 @@ def get_credential_jwt(session: Session, dpp_id: str, version: int) -> str | Non
         SELECT credential_jwt FROM dpp_credentials
         WHERE dpp_id = CAST(:id AS uuid) AND version = :version
     """), {"id": dpp_id, "version": version}).scalar_one_or_none()
+
+
+def get_dpp_id_by_product(session: Session, product_id: str) -> str | None:
+    return session.execute(text("SELECT dpp_id::text FROM dpps WHERE product_id = :product"),
+                           {"product": product_id}).scalar_one_or_none()
+
+
+# --- Reciclaje: sesiones, depósitos y evento de reciclaje -----------------------------------------
+
+def release_expired_session(session: Session, citizen_id: str) -> None:
+    """Una sesión caducada sin cerrar no debe impedir abrir otra (one_open_session_per_citizen)."""
+    session.execute(text("""
+        UPDATE recycling_sessions SET closed_at = expires_at
+        WHERE citizen_id = CAST(:citizen AS uuid) AND closed_at IS NULL AND expires_at <= now()
+    """), {"citizen": citizen_id})
+
+
+def create_recycling_session(session: Session, citizen_id: str, point_id: str):
+    return session.execute(text("""
+        INSERT INTO recycling_sessions (citizen_id, point_id, expires_at)
+        VALUES (CAST(:citizen AS uuid), CAST(:point AS uuid), now() + make_interval(secs => :ttl))
+        RETURNING session_id::text AS session_id, point_id::text AS point_id, expires_at
+    """), {"citizen": citizen_id, "point": point_id, "ttl": config.RECYCLING_SESSION_TTL}).one()
+
+
+def get_open_session_id(session: Session, citizen_id: str) -> str | None:
+    return session.execute(text("""
+        SELECT session_id::text FROM recycling_sessions
+        WHERE citizen_id = CAST(:citizen AS uuid) AND closed_at IS NULL
+    """), {"citizen": citizen_id}).scalar_one_or_none()
+
+
+def close_recycling_session(session: Session, session_id: str, citizen_id: str) -> bool:
+    """False si la sesión no existe o es de otro. Cerrarla dos veces no cambia nada."""
+    return session.execute(text("""
+        UPDATE recycling_sessions SET closed_at = COALESCE(closed_at, now())
+        WHERE session_id = CAST(:id AS uuid) AND citizen_id = CAST(:citizen AS uuid)
+        RETURNING 1
+    """), {"id": session_id, "citizen": citizen_id}).first() is not None
+
+
+def get_open_sessions_at_point(session: Session, point_id: str) -> list:
+    return list(session.execute(text("""
+        SELECT session_id::text AS session_id, citizen_id::text AS citizen_id
+        FROM recycling_sessions
+        WHERE point_id = CAST(:point AS uuid) AND closed_at IS NULL AND expires_at > now()
+    """), {"point": point_id}))
+
+
+_DEPOSIT_SELECT = """
+    SELECT deposit_id::text AS deposit_id, product_id,
+           dpp_id::text AS dpp_id, citizen_id::text AS citizen_id, point_id::text AS point_id,
+           result::text AS result, reasons, ml_type, ml_confidence, ml_model, image_ref,
+           reward_status::text AS reward_status, reward_amount, reward_tx_hash, created_at
+    FROM deposits
+"""
+
+
+def get_deposit(session: Session, deposit_id: str):
+    return session.execute(text(f"{_DEPOSIT_SELECT} WHERE deposit_id = CAST(:id AS uuid)"),
+                           {"id": deposit_id}).first()
+
+
+def get_deposit_by_key(session: Session, idempotency_key: str):
+    return session.execute(text(f"{_DEPOSIT_SELECT} WHERE idempotency_key = CAST(:key AS uuid)"),
+                           {"key": idempotency_key}).first()
+
+
+def list_citizen_deposits(session: Session, citizen_id: str, limit: int,
+                          after: tuple[str, str] | None = None) -> list:
+    """Más recientes primero. `after` = (created_at, deposit_id) del último de la página anterior."""
+    params = {"citizen": citizen_id, "limit": limit}
+    keyset = ""
+    if after is not None:
+        keyset = "AND (created_at, deposit_id) < (CAST(:after_ts AS timestamptz), CAST(:after_id AS uuid))"
+        params["after_ts"], params["after_id"] = after
+    return list(session.execute(text(f"""
+        {_DEPOSIT_SELECT} WHERE citizen_id = CAST(:citizen AS uuid) {keyset}
+        ORDER BY created_at DESC, deposit_id DESC LIMIT :limit
+    """), params))
+
+
+def create_deposit(session: Session, idempotency_key: str, session_id: str, product_id: str,
+                   dpp_id: str | None, citizen_id: str, point_id: str, result: str,
+                   reasons: list[str], ml_type: str, ml_confidence, ml_model: str,
+                   image_ref: str | None, reward_status: str | None,
+                   reward_amount: int | None) -> str:
+    return session.execute(text("""
+        INSERT INTO deposits (idempotency_key, session_id, product_id, dpp_id, citizen_id, point_id,
+                              result, reasons, ml_type, ml_confidence, ml_model, image_ref,
+                              reward_status, reward_amount)
+        VALUES (CAST(:key AS uuid), CAST(:session AS uuid), :product, CAST(:dpp AS uuid),
+                CAST(:citizen AS uuid), CAST(:point AS uuid), CAST(:result AS deposit_result),
+                CAST(:reasons AS text[]), :ml_type, :ml_confidence, :ml_model, :image_ref,
+                CAST(:reward_status AS reward_status), :reward_amount)
+        RETURNING deposit_id::text
+    """), {"key": idempotency_key, "session": session_id, "product": product_id, "dpp": dpp_id,
+           "citizen": citizen_id, "point": point_id, "result": result, "reasons": reasons,
+           "ml_type": ml_type, "ml_confidence": ml_confidence, "ml_model": ml_model,
+           "image_ref": image_ref, "reward_status": reward_status,
+           "reward_amount": reward_amount}).scalar_one()
+
+
+def record_recycling(session: Session, event_id: str, dpp_id: str, point_id: str, issuer_did: str,
+                     previous_status: str, jwt: str, digest: str, epcis_event: dict, occurred_at,
+                     read_point: str) -> None:
+    """Evento RECYCLED (append-only) y estado del DPP. El llamante tiene el DPP bloqueado."""
+    session.execute(text("""
+        INSERT INTO lifecycle_events (event_id, dpp_id, type, actor_entity_id, issuer_did, previous_status,
+                                      new_status, credential_jwt, credential_digest, epcis_event,
+                                      occurred_at, read_point)
+        VALUES (CAST(:event AS uuid), CAST(:dpp AS uuid), 'RECYCLED', CAST(:actor AS uuid), :issuer,
+                CAST(:previous AS lifecycle_status), 'RECYCLED', :jwt, :digest,
+                CAST(:epcis AS jsonb), :occurred_at, :read_point)
+    """), {"event": event_id, "dpp": dpp_id, "actor": point_id, "issuer": issuer_did,
+           "previous": previous_status, "jwt": jwt, "digest": digest,
+           "epcis": json.dumps(epcis_event), "occurred_at": occurred_at, "read_point": read_point})
+    session.execute(text("""
+        UPDATE dpps SET status = 'RECYCLED', updated_at = now() WHERE dpp_id = CAST(:id AS uuid)
+    """), {"id": dpp_id})

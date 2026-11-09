@@ -14,8 +14,11 @@ Implementa el contrato de api/openapi.yaml. De momento:
   POST/GET /v1/dpp             registrar un DPP firmado / listar
   GET  /v1/dpp/{id}            consultar (JSON o el vc+jwt original)
   POST/GET /v1/dpp/{id}/versions, GET .../{version}, POST /v1/dpp/{id}/verify
+  POST /v1/recycling/sessions, DELETE .../{id}   sesión del ciudadano en un punto limpio
+  POST /v1/recycling/deposits, GET .../{id}      depósito con validación cruzada DPP + ML
+  GET  /v1/users/me/deposits                     historial del ciudadano
 
-El resto de routers (lifecycle, recycling) se irán añadiendo.
+Falta el router de lifecycle (eventos de la cadena de suministro).
 """
 from __future__ import annotations
 
@@ -24,7 +27,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from . import config, errors
-from .routers import auth, dpp, entities, platform, users
+from .routers import auth, dpp, entities, platform, recycling, users
 from .security.credentials import check_platform_key
 
 
@@ -48,6 +51,7 @@ app.include_router(users.router, prefix="/v1")
 app.include_router(entities.router, prefix="/v1")
 app.include_router(platform.router, prefix="/v1")
 app.include_router(dpp.router, prefix="/v1")
+app.include_router(recycling.router, prefix="/v1")
 
 
 @app.get("/health", include_in_schema=False)

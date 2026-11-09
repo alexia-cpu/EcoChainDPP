@@ -17,7 +17,6 @@ Content-Type: application/json
 ```
 ```json
 {
-  "sessionId": "33333333-3333-4333-8333-333333333333",
   "productId": "https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12",
   "classification": {
     "materialCategory": "plastic",
@@ -27,6 +26,7 @@ Content-Type: application/json
 }
 ```
 
+- **No se envía ningún id de sesión:** la API deduce el punto limpio del token y usa la sesión abierta en ese punto para saber de qué ciudadano es el envase. Si no hay exactamente una, responde `409` y no registra nada; el campo `code` dice el caso (`NO_OPEN_SESSION` o `MULTIPLE_OPEN_SESSIONS`).
 - `productId`: el contenido del QR **tal cual**, sin recortar.
 - `materialCategory`: la clase que devuelve el modelo de PT1, tal cual: `plastic`, `glass`, `cardboard`, `metal`, `battery` o `clothes`.
 - `confidence`: entre 0 y 1. Por debajo de 0.80 se rechaza.
@@ -50,7 +50,7 @@ Si la categoría traducida es igual a `classification.materialCategory`, el tipo
 - **Qué comprueba y qué no:** la API no decide a qué contenedor va cada cosa. Solo se asegura de que el objeto
   físico es del tipo que dice su DPP, es decir, que nadie ha quitado la etiqueta de un producto para ponérsela a otro.
 - **Briks** (`LIQUID_CARTON`): se comparan con `cardboard`, que es lo que más se les parece visualmente.
-- **Pendiente con PT1 — clase "Altres":** sin ella, el modelo siempre elige una de sus clases y la única defensa ante
+- **Sin clase "Altres" (cerrado con PT1):** el modelo siempre elige una de sus clases, así que la única defensa ante
   un objeto que no es de ninguna es el umbral de confianza.
 - **Limitación aceptada:** al comparar solo el material, la comprobación es menos estricta (p. ej., una bandeja de PET
   con el QR de una botella de PET pasaría). Siguen funcionando la firma, el antidoble reciclaje y que no se pueda

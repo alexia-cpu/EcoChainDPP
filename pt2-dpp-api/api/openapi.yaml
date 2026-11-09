@@ -163,6 +163,7 @@ paths:
                     items: { $ref: '#/components/schemas/Deposit' }
                   nextCursor: { type: [string, 'null'] }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /entities:
     post:
@@ -532,6 +533,8 @@ paths:
       description: |
         Rol: CITIZEN. `pointId` debe ser una entidad con rol RECYCLING_POINT. La app escanea el QR del punto limpio y abre una sesión corta
         (p. ej. 5 min). Los depósitos que haga el punto durante la sesión se asocian al ciudadano.
+        Conviene cerrarla al terminar: mientras siga abierta, otro ciudadano que abra una sesión en el mismo
+        punto bloquea los depósitos (`MULTIPLE_OPEN_SESSIONS`).
       requestBody:
         required: true
         content:
@@ -548,8 +551,13 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RecyclingSession' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '409':
+          description: El ciudadano ya tiene una sesión abierta. El campo `sessionId` del problema indica cuál, para poder cerrarla.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   /recycling/sessions/{sessionId}:
     delete:
@@ -563,8 +571,9 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '204': { description: Sesión cerrada }
+        '204': { description: Sesión cerrada (también si ya lo estaba) }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /recycling/deposits:
@@ -573,10 +582,11 @@ paths:
       tags: [recycling]
       summary: Registrar un depósito (validación cruzada DPP + ML)
       description: |
-        Rol: RECYCLING_POINT (el punto debe ser el de la sesión). `productId` es el contenido
-        del QR tal cual (no se extrae nada de la URL: UNTP prohíbe suponer patrones de URL).
+        Rol: RECYCLING_POINT. `productId` es el contenido del QR tal cual (no se extrae nada de la
+        URL: UNTP prohíbe suponer patrones de URL).
+        El ciudadano sale de la sesión abierta en este punto (el punto se deduce del token); no se
+        envía ningún id de sesión. Si no hay exactamente una abierta, 409 y no se registra nada.
         Reglas de aceptación:
-        - Sesión abierta y no expirada.
         - Existe un DPP con ese `credentialSubject.id` y su credencial verifica.
         - Fabricante activo.
         - DPP no está ya en estado `RECYCLED` (anti-doble reciclaje).
@@ -590,12 +600,12 @@ paths:
 
         Si se acepta: estado → `RECYCLED`, la plataforma emite y firma el DTE de reciclaje, y se pide a PT5
         registrar el reciclaje y emitir la recompensa (asíncrono, `reward.status = PENDING`).
-        Un rechazo NO es un error HTTP: devuelve 201 con `result = REJECTED` y los motivos.
+        Un rechazo NO es un error HTTP: devuelve 201 con `result = REJECTED` y todos los motivos.
       parameters:
         - name: Idempotency-Key
           in: header
           required: true
-          description: Evita duplicar depósitos si el nodo reintenta la petición.
+          description: Evita duplicar depósitos si el nodo reintenta la petición. Reutilizarla con otros datos da 422.
           schema: { type: string, format: uuid }
       requestBody:
         required: true
@@ -610,7 +620,20 @@ paths:
               schema: { $ref: '#/components/schemas/Deposit' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: |
+            No hay exactamente una sesión abierta en este punto, así que no se sabe de qué ciudadano es
+            el envase. No se registra nada. El campo `code` del problema indica el caso:
+            `NO_OPEN_SESSION` o `MULTIPLE_OPEN_SESSIONS`.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/ValidationError' }
+        '503':
+          description: La plataforma no tiene clave para firmar el DTE de reciclaje. No se registra nada; se puede reintentar.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   /recycling/deposits/{depositId}:
     get:
@@ -964,9 +987,8 @@ components:
     DepositCreate:
       type: object
       additionalProperties: false
-      required: [sessionId, productId, classification]
+      required: [productId, classification]
       properties:
-        sessionId: { type: string, format: uuid }
         productId:
           type: string
           format: uri
@@ -981,7 +1003,6 @@ components:
     RejectionReason:
       type: string
       enum:
-        - SESSION_INVALID
         - DPP_NOT_FOUND
         - CREDENTIAL_INVALID
         - MANUFACTURER_INACTIVE
