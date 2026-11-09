@@ -15,9 +15,27 @@ The app also shows the citizen's deposit history and the nearest recycling point
 - **Mock API:** [Stoplight Prism](https://stoplight.io/open-source/prism) serves the contract
   with the demo data in [`frontend/mock/examples.yaml`](frontend/mock/examples.yaml).
 
-Demo login: **`demo@upc.edu` / `demo1234`**. With the mock, any credentials work.
+Demo login: **`demo@upc.edu` / `demo`** with `./deploy.sh`. With the mock, any credentials work.
 
-## Run locally
+## Run everything with Docker (one command)
+
+Requires Docker. From `webapp/`:
+
+```bash
+./deploy.sh          # builds and starts PT2 (database + API), the bridge and the app
+                     # → http://localhost:8081, demo user demo@upc.edu / demo
+./deploy.sh logs     # follow the logs (or: ./deploy.sh logs api)
+./deploy.sh down     # stop everything (PT2's database is not kept)
+```
+
+It uses PT2's own `pt2-dpp-api/backend/docker-compose.yml` unchanged. `pt2-api.override.yml`
+only gives their database more time to start and restarts their API if it starts too early. It
+also publishes PT2's ports 5432 and 8000, so stop anything else using them first.
+
+The demo user is written straight into PT2's database, because registering through the app
+requires a password of 10+ characters. Logging in is still checked by PT2.
+
+## Run locally (for development)
 
 Requires Node 22+.
 
