@@ -1,0 +1,1024 @@
+openapi: 3.1.0
+info:
+  title: EcoChain DPP API
+  version: 0.4.0
+  summary: API REST del PT2 — gestión y validación de Digital Product Passports (alineada con UNTP v0.8.0)
+  description: |
+    Contrato de la API (diseño contract-first). PT4 (app) y PT1 (servicio de visión)
+    pueden generar clientes/mocks a partir de este fichero.
+
+    **Alineación con UNTP** (https://untp.unece.org/docs/specification/):
+    - Los DPP son *Verifiable Credentials* (W3C VCDM 2.0) de tipo `DigitalProductPassport`,
+      firmadas con prueba envolvente JOSE (`application/vc+jwt`, alg `ES256K`).
+    - Cada entidad tiene un `did:web` alojado por la plataforma (`/entities/{id}/did.json`).
+    - Los eventos del ciclo de vida son *Digital Traceability Events* (DTE) de UNTP:
+      credenciales firmadas (`DigitalTraceabilityEvent`) que envuelven un evento GS1 EPCIS 2.0
+      (`ObjectEvent`). Los firma la entidad que actúa; el de reciclaje lo firma la plataforma
+      (`did:web:api.ecochain.local:v1:platform`).
+    - El QR del envase lleva `credentialSubject.id`, que resuelve el Identity Resolver
+      (ver `resolver.openapi.yaml`).
+
+    **Usuarios y roles** (claim `roles` del JWT de sesión, siempre una lista):
+    - Ciudadano (`accountType: CITIZEN`) → `[CITIZEN]`. Recicla y recibe tokens.
+    - Usuario de una entidad (`accountType: ENTITY`) → los roles de su entidad. Una misma empresa
+      puede tener varias funciones (p. ej. `[MANUFACTURER, LOGISTICS]`) y tiene los permisos de todas.
+    - Administrador (`accountType: ADMIN`) → `[ADMIN]`.
+
+    Errores en formato RFC 9457 (`application/problem+json`).
+servers:
+  - url: https://api.ecochain.local/v1
+    description: Despliegue en Kubernetes (FIB) — host provisional
+  - url: http://localhost:8000/v1
+    description: Desarrollo local
+tags:
+  - name: auth
+  - name: users
+  - name: entities
+  - name: dpp
+  - name: lifecycle
+  - name: recycling
+  - name: platform
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Registro de ciudadano
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login (devuelve access + refresh token)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Tokens emitidos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/refresh:
+    post:
+      operationId: refreshToken
+      tags: [auth]
+      summary: Renovar el access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200':
+          description: Nuevo par de tokens (el refresh anterior queda revocado)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenPair' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Perfil del usuario autenticado
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      operationId: updateMe
+      tags: [users]
+      summary: Actualizar perfil (p. ej. dirección de wallet para recibir tokens)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                displayName: { type: string, maxLength: 100 }
+                walletAddress: { $ref: '#/components/schemas/EthAddress' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /users/me/deposits:
+    get:
+      operationId: listMyDeposits
+      tags: [users]
+      summary: Historial de reciclaje del ciudadano autenticado
+      description: Solo devuelve depósitos del propio usuario (el id sale del JWT, nunca de un parámetro).
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Deposit' }
+                  nextCursor: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /entities:
+    post:
+      operationId: createEntity
+      tags: [entities]
+      summary: Alta de entidad (fabricante, logística, comercio, punto limpio)
+      description: |
+        Rol requerido: ADMIN. Una entidad puede tener **varios roles** (`roles`), p. ej. un fabricante
+        que también distribuye sus envases: `[MANUFACTURER, LOGISTICS]`.
+        La entidad aporta su clave pública (JWK secp256k1); la clave privada
+        nunca sale de la entidad. El servidor asigna el DID
+        `did:web:api.ecochain.local:v1:entities:{entityId}` y deriva la dirección Ethereum.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntityCreate' }
+      responses:
+        '201':
+          description: Entidad creada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Entity' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /entities/{entityId}:
+    get:
+      operationId: getEntity
+      tags: [entities]
+      summary: Datos públicos de una entidad
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/EntityId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Entity' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateEntity
+      tags: [entities]
+      summary: Modificar una entidad (roles, datos, activar/desactivar)
+      description: |
+        Rol requerido: ADMIN. Sirve, por ejemplo, para añadir una función a una empresa
+        (un comercio que empieza a reciclar → añadir `RECYCLING_POINT`).
+        No se puede cambiar el DID ni la clave aquí. Quitar un rol no invalida las credenciales
+        ya firmadas, pero la entidad deja de poder hacer las operaciones de ese rol.
+      parameters:
+        - $ref: '#/components/parameters/EntityId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EntityUpdate' }
+      responses:
+        '200':
+          description: Entidad actualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Entity' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /entities/{entityId}/did.json:
+    get:
+      operationId: getEntityDidDocument
+      tags: [entities]
+      summary: DID document (did:web) de la entidad
+      description: |
+        Resolución de `did:web:api.ecochain.local:v1:entities:{entityId}` según la especificación did:web.
+        Contiene la clave pública (`JsonWebKey`) con la que la entidad firma sus credenciales.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/EntityId'
+      responses:
+        '200':
+          description: DID document
+          content:
+            application/did+json:
+              schema: { $ref: '#/components/schemas/DidDocument' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /platform/did.json:
+    get:
+      operationId: getPlatformDidDocument
+      tags: [platform]
+      summary: DID document de la plataforma EcoChain
+      description: |
+        Resolución de `did:web:api.ecochain.local:v1:platform`. Es la clave con la que la plataforma
+        firma los eventos de reciclaje (DTE) que genera al aceptar un depósito.
+      security: []
+      responses:
+        '200':
+          description: DID document
+          content:
+            application/did+json:
+              schema: { $ref: '#/components/schemas/DidDocument' }
+
+  /dpp:
+    post:
+      operationId: registerDpp
+      tags: [dpp]
+      summary: Registrar un DPP (Verifiable Credential firmada)
+      description: |
+        Rol requerido: MANUFACTURER (entre los roles de la entidad). El cuerpo es el JWT de la credencial **tal cual** se firmó.
+        El servidor (módulo de verificación de PT6):
+        1. Comprueba la cabecera (`alg=ES256K`, `typ=vc+jwt`, `kid` del DID del emisor).
+        2. Resuelve el DID del emisor y verifica la firma.
+        3. Valida el payload contra `schemas/dpp.schema.json` (perfil de UNTP DPP v0.8.0).
+        4. Comprueba que el emisor es el fabricante declarado **y** la entidad del usuario autenticado.
+        5. Comprueba que las `massFraction` del embalaje suman 1 y el periodo de validez.
+        6. Guarda el JWT sin modificar, estado `MANUFACTURED`, y pide a PT5 anclar `credentialDigest`.
+      requestBody:
+        required: true
+        content:
+          application/vc+jwt:
+            schema: { $ref: '#/components/schemas/VcJwt' }
+      responses:
+        '201':
+          description: DPP registrado
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DPPRecord' }
+        '400':
+          description: Credencial inválida (firma, DID, emisor…). `detail` lista las comprobaciones fallidas.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415':
+          description: Content-Type distinto de application/vc+jwt
+        '422': { $ref: '#/components/responses/ValidationError' }
+    get:
+      operationId: listDpps
+      tags: [dpp]
+      summary: Listar DPP
+      description: |
+        Rol requerido: cualquier entidad. Un MANUFACTURER solo ve sus propios DPP;
+        ADMIN ve todos. Los ciudadanos consultan DPP individuales con GET /dpp/{dppId}.
+      parameters:
+        - name: batchNumber
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/LifecycleStatus' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/DPPRecord' }
+                  nextCursor: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /dpp/{dppId}:
+    get:
+      operationId: getDpp
+      tags: [dpp]
+      summary: Consultar un DPP (público)
+      description: |
+        Negociación de contenido con `Accept`:
+        - `application/vc+jwt` → la credencial original, byte a byte (para verificarla uno mismo).
+        - `application/json` (por defecto) → registro con la credencial decodificada y el estado.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/DppId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DPPRecord' }
+            application/vc+jwt:
+              schema: { $ref: '#/components/schemas/VcJwt' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /dpp/{dppId}/versions:
+    post:
+      operationId: addDppVersion
+      tags: [dpp]
+      summary: Actualizar el contenido de un DPP (nueva versión firmada)
+      description: |
+        Rol: MANUFACTURER propietario del DPP. Una credencial firmada no se modifica nunca:
+        para corregir o ampliar datos (p. ej. nueva huella de carbono) el fabricante emite
+        una **nueva versión** de la credencial y la sube aquí. Es el mecanismo que plantea UNTP.
+
+        Reglas:
+        - Misma verificación completa que `POST /dpp`.
+        - `credentialSubject.id` igual al del DPP y mismo emisor (fabricante).
+        - `validFrom` posterior a la versión vigente.
+        - No se admiten versiones nuevas de un DPP en estado `RECYCLED` (409).
+
+        La versión anterior queda marcada como sustituida (`supersededAt`) y se conserva.
+        Las consultas y el Identity Resolver devuelven siempre la versión vigente.
+        El **estado del ciclo de vida** no se actualiza aquí, sino con `POST /dpp/{dppId}/events`.
+      parameters:
+        - $ref: '#/components/parameters/DppId'
+      requestBody:
+        required: true
+        content:
+          application/vc+jwt:
+            schema: { $ref: '#/components/schemas/VcJwt' }
+      responses:
+        '201':
+          description: Nueva versión registrada; devuelve el DPP con la versión vigente
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DPPRecord' }
+        '400':
+          description: Credencial inválida o no corresponde a este DPP
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415':
+          description: Content-Type distinto de application/vc+jwt
+    get:
+      operationId: listDppVersions
+      tags: [dpp]
+      summary: Historial de versiones de un DPP (público)
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/DppId'
+      responses:
+        '200':
+          description: Versiones en orden ascendente
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DPPVersionSummary' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /dpp/{dppId}/versions/{version}:
+    get:
+      operationId: getDppVersion
+      tags: [dpp]
+      summary: Obtener una versión concreta de la credencial (público)
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/DppId'
+        - name: version
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: La credencial de esa versión, byte a byte
+          content:
+            application/vc+jwt:
+              schema: { $ref: '#/components/schemas/VcJwt' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /dpp/{dppId}/verify:
+    post:
+      operationId: verifyDpp
+      tags: [dpp]
+      summary: Verificar la autenticidad de un DPP
+      description: |
+        Rol: RECYCLING_POINT o ADMIN. Repite la verificación completa de la credencial y,
+        si está anclada, compara `credentialDigest` con el valor de la blockchain.
+      parameters:
+        - $ref: '#/components/parameters/DppId'
+      responses:
+        '200':
+          description: Resultado de la verificación (puede ser negativo)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerificationResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /dpp/{dppId}/events:
+    get:
+      operationId: listDppEvents
+      tags: [lifecycle]
+      summary: Historial del ciclo de vida (público)
+      description: |
+        Cada evento incluye la credencial DTE firmada (`credential`, para verificarla uno mismo)
+        y el evento GS1 EPCIS 2.0 ya decodificado (`epcisEvent`).
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/DppId'
+      responses:
+        '200':
+          description: Eventos en orden cronológico
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LifecycleEvent' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: addDppEvent
+      tags: [lifecycle]
+      summary: Registrar un evento de la cadena de suministro (DTE firmado)
+      description: |
+        Roles: MANUFACTURER, LOGISTICS, RETAILER. El cuerpo es un **Digital Traceability Event**
+        de UNTP: una credencial firmada por la entidad que actúa (`schemas/dte.schema.json`).
+        El servidor:
+        1. Verifica la credencial (cabecera, DID, firma, esquema, validez), igual que un DPP.
+        2. Comprueba que el emisor es la entidad del usuario autenticado.
+        3. Comprueba que hay **un** `ObjectEvent` y que su `epcList` contiene el `productId` de este DPP.
+        4. Deduce el tipo de evento de `bizStep` + `disposition` (tabla del README) y comprueba que
+           alguno de los roles de la entidad lo permite.
+        5. Comprueba la transición de estado (inválida → 409) y guarda el JWT tal cual.
+        El evento `RECYCLED` NO se puede registrar aquí: solo lo genera /recycling/deposits.
+      parameters:
+        - $ref: '#/components/parameters/DppId'
+      requestBody:
+        required: true
+        content:
+          application/vc+jwt:
+            schema: { $ref: '#/components/schemas/VcJwt' }
+      responses:
+        '201':
+          description: Evento registrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LifecycleEvent' }
+        '400':
+          description: Credencial inválida o no corresponde a este DPP. `detail` lista las comprobaciones fallidas.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415':
+          description: Content-Type distinto de application/vc+jwt
+
+  /recycling/sessions:
+    post:
+      operationId: openRecyclingSession
+      tags: [recycling]
+      summary: Abrir sesión de reciclaje en un punto limpio
+      description: |
+        Rol: CITIZEN. `pointId` debe ser una entidad con rol RECYCLING_POINT. La app escanea el QR del punto limpio y abre una sesión corta
+        (p. ej. 5 min). Los depósitos que haga el punto durante la sesión se asocian al ciudadano.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pointId]
+              properties:
+                pointId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Sesión abierta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecyclingSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /recycling/sessions/{sessionId}:
+    delete:
+      operationId: closeRecyclingSession
+      tags: [recycling]
+      summary: Cerrar sesión de reciclaje
+      description: "Rol: CITIZEN propietario de la sesión."
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Sesión cerrada }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /recycling/deposits:
+    post:
+      operationId: createDeposit
+      tags: [recycling]
+      summary: Registrar un depósito (validación cruzada DPP + ML)
+      description: |
+        Rol: RECYCLING_POINT (el punto debe ser el de la sesión). `productId` es el contenido
+        del QR tal cual (no se extrae nada de la URL: UNTP prohíbe suponer patrones de URL).
+        Reglas de aceptación:
+        - Sesión abierta y no expirada.
+        - Existe un DPP con ese `credentialSubject.id` y su credencial verifica.
+        - Fabricante activo.
+        - DPP no está ya en estado `RECYCLED` (anti-doble reciclaje).
+        - `classification.materialCategory` coincide con la categoría que corresponde a
+          `characteristics.packagingType` del DPP (tabla de traducción en `docs/interfaces.md` §1).
+          `OTHER` no tiene categoría y nunca coincide → `TYPE_MISMATCH`.
+          La API no decide a qué contenedor va el objeto: solo comprueba que el objeto físico
+          es del tipo que declara su DPP (que no se ha puesto la etiqueta de un producto en otro).
+        - `classification.confidence >= umbral` (configurable, por defecto 0.80).
+        - `characteristics.recyclable == true`.
+
+        Si se acepta: estado → `RECYCLED`, la plataforma emite y firma el DTE de reciclaje, y se pide a PT5
+        registrar el reciclaje y emitir la recompensa (asíncrono, `reward.status = PENDING`).
+        Un rechazo NO es un error HTTP: devuelve 201 con `result = REJECTED` y los motivos.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Evita duplicar depósitos si el nodo reintenta la petición.
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DepositCreate' }
+      responses:
+        '201':
+          description: Depósito procesado (aceptado o rechazado)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Deposit' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /recycling/deposits/{depositId}:
+    get:
+      operationId: getDeposit
+      tags: [recycling]
+      summary: Consultar un depósito
+      description: Accesible por el ciudadano propietario, el punto limpio que lo registró o ADMIN. Otro usuario → 404.
+      parameters:
+        - name: depositId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Deposit' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    DppId:
+      name: dppId
+      in: path
+      required: true
+      description: UUID del envase (= `credentialSubject.itemNumber`)
+      schema: { type: string, format: uuid }
+    EntityId:
+      name: entityId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+
+  responses:
+    Unauthorized:
+      description: Falta token o es inválido
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: El rol no tiene permiso
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: No existe (o no es accesible para este usuario)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Conflicto de estado o recurso duplicado
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ValidationError:
+      description: Datos inválidos
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: Demasiados intentos
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    # --- Reutilizados del perfil UNTP ---
+    DigitalProductPassport: { $ref: '../schemas/dpp.schema.json' }
+    DigitalTraceabilityEvent: { $ref: '../schemas/dte.schema.json' }
+    EpcisObjectEvent: { $ref: '../schemas/dte.schema.json#/$defs/EpcisObjectEvent' }
+    PackagingType: { $ref: '../schemas/dpp.schema.json#/$defs/PackagingType' }
+
+    MaterialCategory:
+      type: string
+      description: |
+        Clases del modelo de clasificación de PT1 (material, no tipo de envase). Son los nombres
+        de las carpetas del dataset de PT1, tal cual los devuelve el modelo.
+      enum: [plastic, glass, cardboard, metal, battery, clothes]
+
+    VcJwt:
+      type: string
+      description: Verifiable Credential asegurada con JOSE (compact JWS, alg ES256K)
+      pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
+
+    EthAddress:
+      type: string
+      pattern: '^0x[0-9a-fA-F]{40}$'
+
+    Hash32:
+      type: string
+      pattern: '^0x[0-9a-f]{64}$'
+
+    Did:
+      type: string
+      pattern: '^did:web:'
+
+    LifecycleStatus:
+      type: string
+      enum: [MANUFACTURED, IN_TRANSIT, IN_STORE, SOLD, REUSED, RECYCLED]
+
+    LifecycleEventType:
+      type: string
+      enum: [SHIPPED, RECEIVED, SOLD, REUSED, RECYCLED]
+
+    Role:
+      type: string
+      enum: [CITIZEN, MANUFACTURER, LOGISTICS, RETAILER, RECYCLING_POINT, ADMIN]
+
+    AccountType:
+      type: string
+      description: 'Tipo de cuenta: ciudadano, usuario de una entidad o administrador'
+      enum: [CITIZEN, ENTITY, ADMIN]
+
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, displayName]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 10, maxLength: 128 }
+        displayName: { type: string, minLength: 1, maxLength: 100 }
+        walletAddress: { $ref: '#/components/schemas/EthAddress' }
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    TokenPair:
+      type: object
+      required: [accessToken, refreshToken, expiresIn, tokenType]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        expiresIn: { type: integer, description: Segundos (p. ej. 900) }
+        tokenType: { const: Bearer }
+
+    User:
+      type: object
+      required: [userId, email, displayName, accountType, roles]
+      properties:
+        userId: { type: string, format: uuid }
+        email: { type: string, format: email }
+        displayName: { type: string }
+        accountType: { $ref: '#/components/schemas/AccountType' }
+        roles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Role' }
+          description: Roles efectivos (los de su entidad si accountType = ENTITY). La web app decide qué pantallas mostrar con esto.
+        entityId:
+          type: [string, 'null']
+          format: uuid
+          description: Entidad a la que pertenece (null para ciudadanos)
+        walletAddress:
+          oneOf:
+            - $ref: '#/components/schemas/EthAddress'
+            - type: 'null'
+        tokenBalance:
+          type: [string, 'null']
+          description: Saldo leído de la blockchain (PT5), en unidades mínimas como string
+
+    EntityRole:
+      type: string
+      enum: [MANUFACTURER, LOGISTICS, RETAILER, RECYCLING_POINT]
+
+    EntityRoles:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items: { $ref: '#/components/schemas/EntityRole' }
+      description: Funciones de la entidad en la cadena; puede tener varias
+
+    PublicJwkSecp256k1:
+      type: object
+      additionalProperties: false
+      required: [kty, crv, x, y]
+      properties:
+        kty: { const: EC }
+        crv: { const: secp256k1 }
+        x: { type: string }
+        y: { type: string }
+
+    EntityCreate:
+      type: object
+      additionalProperties: false
+      required: [name, roles, publicKeyJwk]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        roles: { $ref: '#/components/schemas/EntityRoles' }
+        registeredId: { type: string, maxLength: 32, description: 'NIF/CIF (UNTP: identificador de negocio estable)' }
+        publicKeyJwk: { $ref: '#/components/schemas/PublicJwkSecp256k1' }
+        location: { type: string, maxLength: 200 }
+
+    EntityUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        roles: { $ref: '#/components/schemas/EntityRoles' }
+        location: { type: string, maxLength: 200 }
+        active: { type: boolean }
+
+    Entity:
+      type: object
+      required: [entityId, name, roles, did, ethAddress, active, createdAt]
+      properties:
+        entityId: { type: string, format: uuid }
+        name: { type: string }
+        roles: { $ref: '#/components/schemas/EntityRoles' }
+        registeredId: { type: string }
+        did: { $ref: '#/components/schemas/Did' }
+        ethAddress: { $ref: '#/components/schemas/EthAddress' }
+        location: { type: string }
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    DidDocument:
+      type: object
+      required: ['@context', id, verificationMethod, assertionMethod]
+      properties:
+        '@context': { type: array, items: { type: string } }
+        id: { $ref: '#/components/schemas/Did' }
+        verificationMethod:
+          type: array
+          items:
+            type: object
+            required: [id, type, controller, publicKeyJwk]
+            properties:
+              id: { type: string }
+              type: { const: JsonWebKey }
+              controller: { type: string }
+              publicKeyJwk: { $ref: '#/components/schemas/PublicJwkSecp256k1' }
+        assertionMethod: { type: array, items: { type: string } }
+        alsoKnownAs:
+          type: array
+          items: { type: string }
+          description: 'Incluye la cuenta blockchain en formato CAIP-10 (eip155:{chainId}:{address})'
+
+    DPPRecord:
+      type: object
+      required: [dppId, productId, version, credential, credentialDigest, decoded, status, createdAt]
+      properties:
+        dppId: { type: string, format: uuid }
+        productId: { type: string, format: uri, description: '= credentialSubject.id (contenido del QR)' }
+        version: { type: integer, minimum: 1, description: Versión vigente de la credencial }
+        credential: { $ref: '#/components/schemas/VcJwt' }
+        credentialDigest: { $ref: '#/components/schemas/Hash32', description: 'sha256 del JWT; es lo que se ancla on-chain' }
+        decoded: { $ref: '#/components/schemas/DigitalProductPassport' }
+        status: { $ref: '#/components/schemas/LifecycleStatus' }
+        anchorTxHash:
+          type: [string, 'null']
+          description: Transacción de anclaje en la blockchain (PT5)
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    DPPVersionSummary:
+      type: object
+      required: [version, credentialDigest, validFrom, createdAt]
+      properties:
+        version: { type: integer, minimum: 1 }
+        credentialDigest: { $ref: '#/components/schemas/Hash32' }
+        validFrom: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        supersededAt:
+          type: [string, 'null']
+          format: date-time
+          description: null si es la versión vigente
+        anchorTxHash: { type: [string, 'null'] }
+
+    VerificationResult:
+      type: object
+      required: [dppId, valid, checks]
+      properties:
+        dppId: { type: string, format: uuid }
+        valid: { type: boolean, description: true solo si todos los checks aplicables son true }
+        checks:
+          type: object
+          required: [headerValid, didResolved, signatureValid, schemaValid, issuerIsManufacturer, massFractionsSumToOne, withinValidity, manufacturerActive]
+          properties:
+            headerValid: { type: boolean }
+            didResolved: { type: boolean }
+            signatureValid: { type: boolean }
+            schemaValid: { type: boolean }
+            issuerIsManufacturer: { type: boolean }
+            massFractionsSumToOne: { type: boolean }
+            withinValidity: { type: boolean }
+            manufacturerActive: { type: boolean }
+            notRevoked: { type: [boolean, 'null'], description: 'Bitstring Status List (UNTP). null mientras no se implemente.' }
+            onChainAnchorMatches: { type: [boolean, 'null'], description: null si aún no está anclado }
+        errors: { type: array, items: { type: string } }
+
+    LifecycleEvent:
+      type: object
+      required: [eventId, dppId, type, actorEntityId, issuerDid, previousStatus, newStatus, credential, credentialDigest, epcisEvent, recordedAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        dppId: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/LifecycleEventType' }
+        actorEntityId: { type: string, format: uuid, description: Entidad que actúa (en RECYCLED, el punto limpio) }
+        issuerDid: { $ref: '#/components/schemas/Did', description: 'Quién firma el DTE: la entidad, o la plataforma en RECYCLED' }
+        previousStatus: { $ref: '#/components/schemas/LifecycleStatus' }
+        newStatus: { $ref: '#/components/schemas/LifecycleStatus' }
+        credential: { $ref: '#/components/schemas/VcJwt', description: DTE firmado, byte a byte }
+        credentialDigest: { $ref: '#/components/schemas/Hash32', description: sha256 del JWT }
+        epcisEvent: { $ref: '#/components/schemas/EpcisObjectEvent', description: El evento EPCIS decodificado (para mostrarlo) }
+        recordedAt: { type: string, format: date-time }
+        txHash:
+          type: [string, 'null']
+          description: Transacción en la blockchain (null mientras está pendiente)
+
+    RecyclingSession:
+      type: object
+      required: [sessionId, pointId, expiresAt]
+      properties:
+        sessionId: { type: string, format: uuid }
+        pointId: { type: string, format: uuid }
+        expiresAt: { type: string, format: date-time }
+
+    MLClassification:
+      type: object
+      description: Salida del servicio de inferencia (PT1)
+      additionalProperties: false
+      required: [materialCategory, confidence, modelVersion]
+      properties:
+        materialCategory: { $ref: '#/components/schemas/MaterialCategory' }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        modelVersion: { type: string, maxLength: 50 }
+
+    DepositCreate:
+      type: object
+      additionalProperties: false
+      required: [sessionId, productId, classification]
+      properties:
+        sessionId: { type: string, format: uuid }
+        productId:
+          type: string
+          format: uri
+          maxLength: 300
+          description: Contenido del QR leído por PT1, sin transformar
+        classification: { $ref: '#/components/schemas/MLClassification' }
+        imageRef:
+          type: string
+          maxLength: 300
+          description: Referencia opcional a la imagen almacenada (no se envía la imagen aquí)
+
+    RejectionReason:
+      type: string
+      enum:
+        - SESSION_INVALID
+        - DPP_NOT_FOUND
+        - CREDENTIAL_INVALID
+        - MANUFACTURER_INACTIVE
+        - ALREADY_RECYCLED
+        - TYPE_MISMATCH
+        - LOW_CONFIDENCE
+        - NOT_RECYCLABLE
+
+    Deposit:
+      type: object
+      required: [depositId, productId, citizenId, pointId, result, reasons, createdAt]
+      properties:
+        depositId: { type: string, format: uuid }
+        productId: { type: string, format: uri }
+        dppId: { type: [string, 'null'], format: uuid, description: null si DPP_NOT_FOUND }
+        citizenId: { type: string, format: uuid }
+        pointId: { type: string, format: uuid }
+        result: { type: string, enum: [ACCEPTED, REJECTED] }
+        reasons:
+          type: array
+          items: { $ref: '#/components/schemas/RejectionReason' }
+        classification: { $ref: '#/components/schemas/MLClassification' }
+        reward:
+          type: [object, 'null']
+          description: Solo si result = ACCEPTED
+          properties:
+            status: { type: string, enum: [PENDING, CONFIRMED, FAILED] }
+            amount: { type: string, description: 'Unidades mínimas del token, como string' }
+            txHash: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+
+    Problem:
+      type: object
+      description: RFC 9457
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
