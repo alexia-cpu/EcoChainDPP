@@ -1,16 +1,16 @@
 version: "3.9"
 
-services:
-  api:
-    image: ghcr.io/alexia-cpu/ecochaindpp:${IMAGE_TAG:-latest}
-    container_name: ecochain-api
-    restart: unless-stopped
-    ports:
-      - "8080:8000"
-    environment:
-      - ENV=production
-    env_file:
-      - .env.production
+  services:
+    api:
+      image: ghcr.io/alexia-cpu/ecochaindpp:${IMAGE_TAG:-latest}
+      container_name: ecochain-api
+      restart: unless-stopped
+      ports:
+        - "8080:8000"
+      environment:
+        - ENV=production
+      env_file:
+        - .env.production
 
   # optional: if you also deploy blockchain
   blockchain:
@@ -19,3 +19,6 @@ services:
     restart: unless-stopped
     ports:
       - "8545:8545"
+  
+  script: |
+    ssh alumne@nattech.fib.upc.edu 'bash /opt/ecochain/scripts/deploy.sh'
