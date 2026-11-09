@@ -4,9 +4,12 @@ Recycling app for the UPC PTI EcoChain project. A citizen scans the QR code on a
 point to open a session and drops items into the machine. Each accepted item earns **ECO** tokens.
 The app also shows the citizen's deposit history and the nearest recycling points.
 
-- **API contract:** [`api/openapi.yaml`](api/openapi.yaml): the PT2 team's *EcoChain DPP API*
-  (OpenAPI 3.1, aligned with UNTP), with its JSON Schemas in [`schemas/`](schemas). These files
-  are kept exactly as PT2 publishes them. Replace them when a new version comes out.
+- **API contract:** [`pt2-dpp-api/api/openapi.yaml`](../pt2-dpp-api/api/openapi.yaml), the PT2
+  team's *EcoChain DPP API* (OpenAPI 3.1, aligned with UNTP). The webapp reads it in place and
+  keeps no copy.
+- **Backend:** a Go bridge (`backend/`) between the app and
+  [`pt2-dpp-api`](../pt2-dpp-api/backend). It forwards what PT2 implements and answers the
+  operations PT2 doesn't have yet itself. The ML module will plug in here later.
 - **Frontend:** React + TypeScript + Vite + Tailwind CSS (`frontend/`). The API types are
   generated from the contract.
 - **Mock API:** [Stoplight Prism](https://stoplight.io/open-source/prism) serves the contract
@@ -50,22 +53,25 @@ location on secure pages. The certificate is self-signed, so the browser shows a
 first time. Choose *Advanced → Proceed* (Chrome) or *Show details → visit this website*
 (Safari). If the page doesn't load, the laptop's firewall may be blocking port 5173.
 
-### Against the Go backend
+### Against the real API (PT2, through the Go bridge)
+
+Requires Docker and Go 1.26+. From the repo root:
 
 ```bash
-cd backend && go run ./cmd/server   # terminal 1: API on http://localhost:8000/v1
-cd frontend && npm run dev:api      # terminal 2: proxies /v1 to http://localhost:8000
+docker compose -f pt2-dpp-api/backend/docker-compose.yml up --build   # terminal 1: PT2 on :8000
+cd webapp/backend && go run ./cmd/server                              # terminal 2: bridge on :8080
+cd webapp/frontend && npm run dev:api                                 # terminal 3: app on :5173
 ```
 
-Requires Go 1.26+. Nothing it depends on exists yet (database, blockchain, verifier), so it
-answers with zero values: any login works, the balance is 0 and the history is empty. See
-[`backend/README.md`](backend/README.md).
+Register a user in the app first: logins are PT2's, with real passwords. Until PT2 adds
+deposits and recycling sessions, the bridge answers those itself. The history is empty, and a
+session opens but isn't stored. See [`backend/README.md`](backend/README.md).
 
-Use `API_TARGET=http://host:port npm run dev:api` for another address.
+Use `API_TARGET=http://host:port npm run dev:api` to point the app at another address.
 
 ## Updating the contract
 
-1. Replace `api/openapi.yaml` and `schemas/*.json` with PT2's new version.
+1. Pull the branch with PT2's change. The webapp reads `pt2-dpp-api/api/openapi.yaml` directly.
 2. `npm run gen:api` regenerates `src/api/schema.d.ts`. Then run `npm run build` and fix any
    type errors it reports.
 3. `npm run mock` rebuilds the mock spec. If an operation in `mock/examples.yaml` was renamed
@@ -77,9 +83,9 @@ Use `API_TARGET=http://host:port npm run dev:api` for another address.
 |---|---|
 | `npm run dev` | Vite dev server against the Prism mock (`/v1` is proxied to `:4010`) |
 | `npm run dev:phone` | Same as `dev`, over HTTPS and reachable from other devices on your network |
-| `npm run dev:api` | Vite dev server against a real API (`API_TARGET`, default `:8000`) |
-| `npm run mock` | Builds `api/openapi.mock.yaml` (contract + demo examples) and starts Prism |
-| `npm run gen:api` | Regenerates the TypeScript types from `api/openapi.yaml` |
+| `npm run dev:api` | Vite dev server against the Go bridge (`API_TARGET`, default `:8080`) |
+| `npm run mock` | Builds `mock/openapi.mock.yaml` (PT2 contract + demo examples) and starts Prism |
+| `npm run gen:api` | Regenerates the TypeScript types from `pt2-dpp-api/api/openapi.yaml` |
 | `npm run lint:api` | Lints the contract (Redocly) |
 | `npm test` | Unit tests (Vitest) |
 | `npm run build` | Typecheck + production build into `dist/` |
@@ -102,16 +108,15 @@ Replace `frontend/public/logo.svg` (and `favicon.svg`) and keep the same names.
 ## Project layout
 
 ```
-api/openapi.yaml        PT2 API contract (do not edit)
-schemas/                UNTP DPP / DTE JSON Schemas referenced by the contract (do not edit)
+backend/                Go bridge to pt2-dpp-api (see backend/README.md)
 frontend/
   mock/examples.yaml    demo data for the Prism mock
-  scripts/              builds the mock spec from contract + examples
+  scripts/              builds the mock spec from the PT2 contract + examples
   src/api/              generated types, HTTP client (tokens, refresh, errors), endpoints
   src/auth/             session state
   src/components/       top bar, wallet, account menu, deposit rows
   src/features/scan/    camera, QR scanner, session countdown
   src/features/points/  recycling points map (Leaflet + OpenStreetMap)
   src/pages/            login, register, dashboard, scan, history
-docs/                   design spec, plans, architecture diagram, tech stack image, demo QR
+docs/                   design specs, plans, architecture diagram, demo QR
 ```

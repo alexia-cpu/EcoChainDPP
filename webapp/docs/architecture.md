@@ -1,12 +1,13 @@
 # EcoChainDPP Architecture
 
-This repo is the **citizen web app (PT4)**. It talks only to the **EcoChain DPP API (PT2)**,
-whose contract is `api/openapi.yaml`. Until that API is deployed, the app runs against a Prism
-mock built from the same contract.
+`webapp/` is the **citizen web app (PT4)**. The app talks only to the Go **bridge** in
+`webapp/backend`. The bridge forwards to the **EcoChain DPP API** in `pt2-dpp-api/`, whose
+contract is `pt2-dpp-api/api/openapi.yaml`. For demos without PT2 running, the app can use a
+Prism mock built from the same contract.
 
 ```mermaid
 flowchart LR
-  subgraph App["Citizen web app (PT4, this repo)"]
+  subgraph App["Citizen web app (webapp/)"]
     UI["React SPA<br/>Vite · TypeScript · Tailwind"]
     CAM["Phone or laptop camera<br/>reads the point QR"]
   end
@@ -17,8 +18,9 @@ flowchart LR
   end
 
   PRISM["Prism mock (today)<br/>contract + demo examples"]
-  API["EcoChain DPP API /v1 (PT2 contract)<br/>Go backend in backend/"]
-  DB["User database<br/>(PostgreSQL, not deployed yet)"]
+  BR["Go bridge /v1<br/>webapp/backend"]
+  API["EcoChain DPP API /v1<br/>pt2-dpp-api (FastAPI + PostgreSQL)"]
+  ML["ML module<br/>(later)"]
   VER["Credential verification (PT6)"]
   CHAIN["Blockchain (PT5)<br/>DPP anchors · ECO rewards"]
   ENT["Manufacturers · logistics · retailers<br/>sign DPPs and events (did:web)"]
@@ -28,29 +30,30 @@ flowchart LR
 
   CAM --> PQR
   CAM --> UI
-  UI -->|"/v1 via Vite proxy (today)"| PRISM
-  UI -.->|"/v1 (when deployed)"| API
+  UI -.->|"/v1, npm run dev (mock)"| PRISM
+  UI -->|"/v1, npm run dev:api"| BR
+  BR -->|"auth · users · entities · dpp"| API
+  BR -.-> ML
   UI --> OSM
   UI -.-> PTS
   PT1 -->|"POST /recycling/deposits"| API
   ENT -->|"POST /dpp, /dpp/{id}/events"| API
   API --> VER
-  API --> DB
   API -->|"anchor digests, pay rewards"| CHAIN
   RES --> API
 
   classDef ours fill:#d1fae5,stroke:#047857,color:#064e3b
   classDef mock stroke-dasharray: 6 4
-  class UI,CAM ours
-  class PRISM,PTS,DB mock
+  class UI,CAM,BR ours
+  class PRISM,PTS,ML mock
 ```
 
-## Go backend
+## Go bridge
 
-`backend/` implements 16 operations of the contract: the 9 the app uses and the 7 DPP operations.
-The database, the blockchain (PT5) and the verifier (PT6) are behind Go interfaces. Until they
-exist, the server answers with zero values. Calls to PT5 for anchoring run in background
-goroutines. Details are in [`backend/README.md`](../backend/README.md).
+`webapp/backend` forwards the operations `pt2-dpp-api` implements (auth, users, entities,
+platform, DPPs) unchanged, including the user's token. It answers itself the ones PT2 doesn't
+have yet: deposit history and recycling sessions. If PT2 is down, it answers 503. See
+[`backend/README.md`](../backend/README.md).
 
 ## The recycling flow
 
