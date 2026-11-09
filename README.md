@@ -5,7 +5,6 @@ Projecte PTI Grup 4, curs 2026-27
 
 ## How it's organized
 .github/workflows/       CI/CD workflow \
-
 ML/                      YOLO model, scripts, and model artifacts \
 k8s/                     Initial Kubernetes manifests \
 pt2-dpp-api/             API contract, FastAPI backend, resolver, schemas, DB, mock \
