@@ -25,6 +25,7 @@ Requires Docker. From `webapp/`:
 ./deploy.sh          # builds and starts PT2 (database + API), the bridge and the app
                      # → http://localhost:8081, demo user demo@upc.edu / demo
 ./deploy.sh logs     # follow the logs (or: ./deploy.sh logs api)
+./deploy.sh status   # list the containers
 ./deploy.sh down     # stop everything (PT2's database is not kept)
 ```
 
@@ -33,7 +34,12 @@ only gives their database more time to start and restarts their API if it starts
 also publishes PT2's ports 5432 and 8000, so stop anything else using them first.
 
 The demo user is written straight into PT2's database, because registering through the app
-requires a password of 10+ characters. Logging in is still checked by PT2.
+requires a password of 10+ characters. Logging in is still checked by PT2. Running
+`./deploy.sh` again rebuilds what changed and keeps the user.
+
+What works today: register, log in, profile and wallet (PT2), scanning a point and its
+countdown. The history stays empty and the balance shows "—" until PT2 implements deposits
+and PT5 the rewards.
 
 ## Run locally (for development)
 
@@ -118,6 +124,9 @@ Use `API_TARGET=http://host:port npm run dev:api` to point the app at another ad
   uses local mock data (`src/features/points/points.ts`).
 - **Not in the contract:** change email, change password, and logout (the app logs out by
   deleting its tokens on the device).
+- **Login limit behind the bridge:** PT2 allows 5 logins per minute per IP. Every request reaches
+  PT2 from the bridge, so the limit is shared by all users until PT2 trusts `X-Forwarded-For`
+  (see `backend/README.md`).
 
 ## Changing the logo
 
@@ -126,8 +135,11 @@ Replace `frontend/public/logo.svg` (and `favicon.svg`) and keep the same names.
 ## Project layout
 
 ```
-backend/                Go bridge to pt2-dpp-api (see backend/README.md)
-frontend/
+deploy.sh               runs everything locally with Docker
+docker-compose.yml      PT2 (included from pt2-dpp-api) + bridge + web app
+pt2-api.override.yml    startup fixes applied on top of PT2's compose file
+backend/                Go bridge to pt2-dpp-api (see backend/README.md), with its Dockerfile
+frontend/               with its Dockerfile and nginx.conf (serves the app, forwards /v1)
   mock/examples.yaml    demo data for the Prism mock
   scripts/              builds the mock spec from the PT2 contract + examples
   src/api/              generated types, HTTP client (tokens, refresh, errors), endpoints
