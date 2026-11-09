@@ -40,7 +40,7 @@ export function LoginPage() {
         <SubmitButton pending={pending}>Sign in</SubmitButton>
       </form>
       <div className="mt-5 rounded-lg bg-brand-50 px-3 py-2 text-center text-xs text-brand-800">
-        Demo: <span className="font-mono">demo@upc.edu</span> / <span className="font-mono">demo1234</span>
+        Demo: <span className="font-mono">demo@upc.edu</span> / <span className="font-mono">demo</span>
       </div>
       <p className="mt-5 text-center text-sm text-slate-600">
         New here?{' '}
