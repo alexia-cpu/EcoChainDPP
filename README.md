@@ -2,6 +2,8 @@
 Projecte PTI Grup 4, curs 2026-27
 
 [Aquí cal afegir descripció, etc.]
+
+## How it's organized
 .github/workflows/       CI/CD workflow
 ML/                      YOLO model, scripts, and model artifacts
 k8s/                     Initial Kubernetes manifests
