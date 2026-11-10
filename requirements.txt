@@ -1,14 +1,26 @@
-pytest
-fastapi
-uvicorn
-httpx>=0.27
-pyyaml>=6.0
-jsonschema>=4.0
-SQLAlchemy==2.0.36
-psycopg[binary]==3.2.3
-alembic==1.14.0
-argon2-cffi==25.1.0
-PyJWT==2.15.1
-cryptography==50.0.2
-eth-utils==6.0.0
-eth-hash[pycryptodome]==0.8.0
+# EcoChain DPP — dependències Python del projecte (Python 3.10)
+# Mateixes versions que pt2-dpp-api/backend/requirements.txt (és el fitxer que instal·la el CI per a l'API).
+
+# --- API i Identity Resolver (PT2) ---
+fastapi==0.115.6                # també porta pydantic i starlette
+uvicorn==0.32.1
+SQLAlchemy==2.0.36              # accés a PostgreSQL
+psycopg[binary]==3.2.3          # driver de PostgreSQL
+alembic==1.14.0                 # migracions de la base de dades
+
+# --- Seguretat (PT6) ---
+argon2-cffi==25.1.0             # hash de contrasenyes (argon2id)
+PyJWT==2.15.1                   # tokens d'accés
+cryptography==50.0.2            # signatura i verificació ES256K dels DPP/DTE
+eth-utils==6.0.0                # keccak256 i adreces Ethereum (tools/dpp_vc.py)
+eth-hash[pycryptodome]==0.8.0   # no s'importa directament: eth-utils el necessita per calcular keccak
+
+# --- Validació del contracte i dels esquemes ---
+jsonschema==4.26.0              # valida els DPP i DTE contra schemas/
+PyYAML==6.0.3                   # llegeix api/openapi.yaml (tools/build_api.py i tests del resolver)
+openapi-spec-validator==0.9.0   # valida l'OpenAPI (tools/build_api.py; a més necessita Node/npx)
+
+# --- Tests ---
+pytest==9.2.0
+httpx==0.28.1                   # el necessita el TestClient de FastAPI
+
