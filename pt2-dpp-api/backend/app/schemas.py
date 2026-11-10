@@ -126,6 +126,21 @@ class DPPRecord(BaseModel):
     updatedAt: datetime
 
 
+class LifecycleEvent(BaseModel):
+    eventId: str
+    dppId: str
+    type: Literal["SHIPPED", "RECEIVED", "SOLD", "REUSED", "RECYCLED"]
+    actorEntityId: str
+    issuerDid: str
+    previousStatus: LifecycleStatus
+    newStatus: LifecycleStatus
+    credential: str
+    credentialDigest: str
+    epcisEvent: dict
+    recordedAt: datetime
+    txHash: str | None = None
+
+
 class DPPList(BaseModel):
     items: list[DPPRecord]
     nextCursor: str | None = None

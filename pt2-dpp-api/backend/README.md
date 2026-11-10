@@ -7,8 +7,9 @@ Estado: `GET /health`, base de datos con migraciones, **autenticación** (issue 
 - `POST /v1/entities`, `GET /v1/entities/{id}`, `GET /v1/entities/{id}/did.json`, `GET /v1/platform/did.json`
 - `POST/GET /v1/dpp`, `GET /v1/dpp/{id}`, `POST/GET /v1/dpp/{id}/versions`, `GET /v1/dpp/{id}/versions/{v}`, `POST /v1/dpp/{id}/verify`
 - `POST /v1/recycling/sessions`, `DELETE /v1/recycling/sessions/{id}`, `POST /v1/recycling/deposits`, `GET /v1/recycling/deposits/{id}`, `GET /v1/users/me/deposits`
+- `GET /v1/dpp/{id}/events`: historial público del ciclo de vida (DTE firmados; de momento, el de reciclaje)
 
-Aún no están `PATCH /v1/entities/{id}` ni los eventos de la cadena de suministro, `/v1/dpp/{id}/events` (los números de issue son los de `../docs/issues-github.md`, no los de GitHub).
+Aún no están `PATCH /v1/entities/{id}` ni el registro de eventos de la cadena de suministro, `POST /v1/dpp/{id}/events` (los números de issue son los de `../docs/issues-github.md`, no los de GitHub).
 
 ```
 backend/
@@ -40,6 +41,7 @@ backend/
 | `PLATFORM_PRIVATE_JWK` | — | Clave privada de la plataforma (JWK secp256k1 en JSON). En Kubernetes, desde un Secret. Sin ella, `GET /v1/platform/did.json` responde `503` y un depósito que se aceptaría también; si no es válida, la API no arranca |
 | `RECYCLING_SESSION_TTL` | `300` | Duración de una sesión de reciclaje (s) |
 | `ML_CONFIDENCE_THRESHOLD` | `0.80` | Confianza mínima de la clasificación para aceptar un depósito |
+| `CORS_ALLOWED_ORIGINS` | — (sin CORS) | Orígenes de la web app que pueden llamar a la API desde el navegador, separados por comas (`https://host[:puerto]`, sin barra final). `*` no se acepta; un origen mal escrito impide arrancar |
 | `PORT` | `8000` | Puerto de la API (solo en la imagen) |
 
 Generar un secreto: `head -c 32 /dev/urandom | base64`.

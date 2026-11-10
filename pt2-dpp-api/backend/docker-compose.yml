@@ -24,6 +24,8 @@ services:
       JWT_SECRET: solo-para-desarrollo-local-no-usar-en-k8s   # en K8s, desde un Secret
       # Opcional en local: export PLATFORM_PRIVATE_JWK="$(cat pt2-dpp-api/examples/demo-keys/platform.private.jwk)"
       PLATFORM_PRIVATE_JWK: ${PLATFORM_PRIVATE_JWK:-}
+      # La web app en desarrollo (Vite usa el 5173). En producción, el dominio real de la web app
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
     ports: ["8000:8000"]
     depends_on:
       db:

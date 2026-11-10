@@ -17,17 +17,21 @@ Implementa el contrato de api/openapi.yaml. De momento:
   POST /v1/recycling/sessions, DELETE .../{id}   sesión del ciudadano en un punto limpio
   POST /v1/recycling/deposits, GET .../{id}      depósito con validación cruzada DPP + ML
   GET  /v1/users/me/deposits                     historial del ciudadano
+  GET  /v1/dpp/{id}/events                       historial del ciclo de vida (DTE firmados)
 
-Falta el router de lifecycle (eventos de la cadena de suministro).
+Falta POST /v1/dpp/{id}/events (eventos de la cadena de suministro).
+
+CORS: solo para los orígenes de CORS_ALLOWED_ORIGINS (la web app de PT4); ver config.py.
 """
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from . import config, errors
-from .routers import auth, dpp, entities, platform, recycling, users
+from .routers import auth, dpp, entities, lifecycle, platform, recycling, users
 from .security.credentials import check_platform_key
 
 
@@ -46,11 +50,25 @@ app = FastAPI(
 )
 errors.install(app)
 
+if config.CORS_ALLOWED_ORIGINS:
+    # Autenticación con "Authorization: Bearer", no con cookies: allow_credentials=False.
+    # Se exponen las cabeceras que la web app necesita leer (Location tras crear, Retry-After en 429).
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=config.CORS_ALLOWED_ORIGINS,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "Accept", "Idempotency-Key"],
+        expose_headers=["Location", "Retry-After"],
+        allow_credentials=False,
+        max_age=600,
+    )
+
 app.include_router(auth.router, prefix="/v1")
 app.include_router(users.router, prefix="/v1")
 app.include_router(entities.router, prefix="/v1")
 app.include_router(platform.router, prefix="/v1")
 app.include_router(dpp.router, prefix="/v1")
+app.include_router(lifecycle.router, prefix="/v1")
 app.include_router(recycling.router, prefix="/v1")
 
 

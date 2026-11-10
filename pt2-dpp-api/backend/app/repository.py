@@ -217,6 +217,18 @@ def get_credential_jwt(session: Session, dpp_id: str, version: int) -> str | Non
     """), {"id": dpp_id, "version": version}).scalar_one_or_none()
 
 
+def list_lifecycle_events(session: Session, dpp_id: str) -> list:
+    """Historial del DPP en orden cronológico (eventTime; a igualdad, el orden en que se registró)."""
+    return list(session.execute(text("""
+        SELECT event_id::text AS event_id, dpp_id::text AS dpp_id, type::text AS type,
+               actor_entity_id::text AS actor_entity_id, issuer_did,
+               previous_status::text AS previous_status, new_status::text AS new_status,
+               credential_jwt, credential_digest, epcis_event, recorded_at, tx_hash
+        FROM lifecycle_events WHERE dpp_id = CAST(:id AS uuid)
+        ORDER BY occurred_at, recorded_at, event_id
+    """), {"id": dpp_id}))
+
+
 def get_dpp_id_by_product(session: Session, product_id: str) -> str | None:
     return session.execute(text("SELECT dpp_id::text FROM dpps WHERE product_id = :product"),
                            {"product": product_id}).scalar_one_or_none()

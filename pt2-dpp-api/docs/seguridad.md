@@ -138,6 +138,7 @@ Los datos del DPP son **públicos a propósito**: el objetivo del pasaporte es l
 - **Roles también en la BD:** solo una entidad con rol `MANUFACTURER` puede ser fabricante de un DPP y solo una con `RECYCLING_POINT` puede tener sesiones de reciclaje (triggers). El emisor de un evento tiene que ser la entidad que actúa (o la plataforma, en el reciclaje).
 - **Validación de entradas:** todos los cuerpos se validan contra el esquema OpenAPI (`additionalProperties: false`) y se limita el tamaño del cuerpo.
 - **Errores:** formato RFC 9457 sin trazas internas ni SQL.
+- **CORS:** solo los orígenes de `CORS_ALLOWED_ORIGINS` (la web app) pueden leer respuestas desde el navegador; sin la variable, ninguno. Lista explícita (`*` no se acepta), métodos y cabeceras limitados a los del contrato y sin `allow_credentials`: la sesión va en `Authorization: Bearer`, no en cookies, así que otra web no puede actuar en nombre del usuario. CORS no sustituye a la autenticación: solo controla qué páginas pueden leer las respuestas desde un navegador.
 - **Secretos:** nunca en el repo (`.gitignore`, revisión en CI con PT3).
 - **Revisión del resto de servicios** (encargo del PT6): endpoints de inferencia (PT1) y de blockchain (PT5) no expuestos públicamente (solo dentro del clúster) y comunicación entre servicios autenticada.
 
