@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
 cd /opt/ecochain
-docker compose pull
-docker compose up -d --remove-orphans
-docker compose ps
+podman-compose --env-file .env.production -f docker-compose.yml pull
+podman-compose --env-file .env.production -f docker-compose.yml up -d --remove-orphans
+podman-compose --env-file .env.production -f docker-compose.yml ps
