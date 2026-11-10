@@ -124,8 +124,7 @@ jobs:
 
           ssh -i ~/.ssh/vm2_deploy \
             -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -o StrictHostKeyChecking=accept-new \
             "$VM2_USER@$VM2_HOST" \
             "IMAGE_TAG='${IMAGE_TAG}' /opt/ecochain/scripts/deploy.sh"
 
