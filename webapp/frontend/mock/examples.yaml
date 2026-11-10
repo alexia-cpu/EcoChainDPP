@@ -1,0 +1,142 @@
+# Demo data for the Prism mock (operationId -> HTTP status -> example).
+# Merged into a copy of api/openapi.yaml by scripts/build-mock-spec.mjs; the contract is untouched.
+# Token amounts are strings in minimal units (18 decimals): 10 ECO = "10000000000000000000".
+
+login:
+  '200': &tokens
+    accessToken: demo-access-token
+    refreshToken: demo-refresh-token
+    expiresIn: 900
+    tokenType: Bearer
+
+refreshToken:
+  '200': *tokens
+
+register:
+  '201':
+    userId: 73776c43-5dc0-418d-a1cb-e7196ba8dca8
+    email: demo@upc.edu
+    displayName: Demo User
+    accountType: CITIZEN
+    roles: [CITIZEN]
+    entityId: null
+    walletAddress: null
+    tokenBalance: null
+
+getMe:
+  '200': &demoUser
+    userId: 73776c43-5dc0-418d-a1cb-e7196ba8dca8
+    email: demo@upc.edu
+    displayName: Demo User
+    accountType: CITIZEN
+    roles: [CITIZEN]
+    entityId: null
+    walletAddress: '0xee371cd9eb2a3d0ce3a5599ba11d141388dcdabc'
+    tokenBalance: '65000000000000000000'
+
+updateMe:
+  '200': *demoUser
+
+listMyDeposits:
+  '200':
+    nextCursor: null
+    items:
+      - depositId: ce986bd0-a0e5-4eab-ad0d-1b8040cc927e
+        productId: https://id.ecochain.local/dpp/1441e98a-16a4-445b-8025-98bd16a90fd7
+        dppId: 1441e98a-16a4-445b-8025-98bd16a90fd7
+        citizenId: 73776c43-5dc0-418d-a1cb-e7196ba8dca8
+        pointId: 731721ef-ec73-4ade-b48d-74f8afa4a6af
+        result: ACCEPTED
+        reasons: []
+        classification: { materialCategory: plastic, confidence: 0.94, modelVersion: ecochain-vision-0.3.1 }
+        reward: { status: PENDING, amount: '10000000000000000000', txHash: null }
+        createdAt: '2026-10-25T18:42:00Z'
+      - depositId: fae88742-9fd5-4327-a920-470f2b1262d4
+        productId: https://id.ecochain.local/dpp/0a3148b1-e294-411b-9fbb-c4086ec45331
+        dppId: 0a3148b1-e294-411b-9fbb-c4086ec45331
+        citizenId: 73776c43-5dc0-418d-a1cb-e7196ba8dca8
+        pointId: 731721ef-ec73-4ade-b48d-74f8afa4a6af
+        result: ACCEPTED
+        reasons: []
+        classification: { materialCategory: glass, confidence: 0.97, modelVersion: ecochain-vision-0.3.1 }
+        reward: { status: CONFIRMED, amount: '12000000000000000000', txHash: '0x530d010f55cc2bc09c3d35a5174d3b068218fe86367fb3cde129f7d05f62b3bb' }
+        createdAt: '2026-10-24T13:05:00Z'
+      - depositId: 528744b5-bc22-4916-bad2-9b54bf27fa33
+        productId: https://id.ecochain.local/dpp/d69997cd-74a2-4c2c-aafe-0c101c589641
+        dppId: d69997cd-74a2-4c2c-aafe-0c101c589641
+        citizenId: 73776c43-5dc0-418d-a1cb-e7196ba8dca8
+        pointId: 731721ef-ec73-4ade-b48d-74f8afa4a6af
+        result: REJECTED
+        reasons: [TYPE_MISMATCH]
+        classification: { materialCategory: cardboard, confidence: 0.88, modelVersion: ecochain-vision-0.3.1 }
+        reward: null
+        createdAt: '2026-10-22T10:17:00Z'
+      - depositId: 5ad11341-114d-44c8-801f-7282199e6c83
+        productId: https://id.ecochain.local/dpp/024fc4c4-f90a-4e98-a245-5d0802195a97
+        dppId: 024fc4c4-f90a-4e98-a245-5d0802195a97
+        citizenId: 73776c43-5dc0-418d-a1cb-e7196ba8dca8
+        pointId: 731721ef-ec73-4ade-b48d-74f8afa4a6af
+        result: ACCEPTED
+        reasons: []
+        classification: { materialCategory: metal, confidence: 0.91, modelVersion: ecochain-vision-0.3.1 }
+        reward: { status: CONFIRMED, amount: '15000000000000000000', txHash: '0x29238e2ff415e2744b1fcbea6c5869010531ef5d7c7730f136cb7fb3cfad8634' }
+        createdAt: '2026-10-20T16:30:00Z'
+      - depositId: a0364521-49fd-48ad-819b-6dee96b5f52d
+        productId: https://id.ecochain.local/dpp/21006237-824f-4aee-9b10-ce6a36201c6b
+        dppId: 21006237-824f-4aee-9b10-ce6a36201c6b
+        citizenId: 73776c43-5dc0-418d-a1cb-e7196ba8dca8
+        pointId: 731721ef-ec73-4ade-b48d-74f8afa4a6af
+        result: ACCEPTED
+        reasons: []
+        classification: { materialCategory: plastic, confidence: 0.89, modelVersion: ecochain-vision-0.3.1 }
+        reward: { status: CONFIRMED, amount: '10000000000000000000', txHash: '0xbd67dcc17cb3a8300f6f43aecd01d8392d04d0f34d0930c4ce4c9ff0bf4d6bb2' }
+        createdAt: '2026-10-17T12:48:00Z'
+      - depositId: 1f80b8b5-264e-48d9-9948-463c9c17f91a
+        productId: https://id.ecochain.local/dpp/3c7b35c1-21b6-419e-81b9-c4bccaaaa15e
+        dppId: 3c7b35c1-21b6-419e-81b9-c4bccaaaa15e
+        citizenId: 73776c43-5dc0-418d-a1cb-e7196ba8dca8
+        pointId: 731721ef-ec73-4ade-b48d-74f8afa4a6af
+        result: ACCEPTED
+        reasons: []
+        classification: { materialCategory: battery, confidence: 0.96, modelVersion: ecochain-vision-0.3.1 }
+        reward: { status: CONFIRMED, amount: '20000000000000000000', txHash: '0x14f8f7112aa45ad8dbd497f4583c090a6381951f8ae5419c7ca813d1787e9c89' }
+        createdAt: '2026-10-14T09:22:00Z'
+      - depositId: 667d662d-5d1f-4fdf-bb88-eac1cd053b0a
+        productId: https://id.ecochain.local/dpp/b7124fd8-c348-4d6d-b8bb-cf2e080bbf0e
+        dppId: b7124fd8-c348-4d6d-b8bb-cf2e080bbf0e
+        citizenId: 73776c43-5dc0-418d-a1cb-e7196ba8dca8
+        pointId: 731721ef-ec73-4ade-b48d-74f8afa4a6af
+        result: REJECTED
+        reasons: [ALREADY_RECYCLED]
+        classification: { materialCategory: glass, confidence: 0.93, modelVersion: ecochain-vision-0.3.1 }
+        reward: null
+        createdAt: '2026-10-09T19:10:00Z'
+      - depositId: dea019b8-9fcc-4d56-9f84-ccea348e8386
+        productId: https://id.ecochain.local/dpp/49a76adf-a25a-44ea-aa73-81d99be027fa
+        dppId: 49a76adf-a25a-44ea-aa73-81d99be027fa
+        citizenId: 73776c43-5dc0-418d-a1cb-e7196ba8dca8
+        pointId: 731721ef-ec73-4ade-b48d-74f8afa4a6af
+        result: ACCEPTED
+        reasons: []
+        classification: { materialCategory: clothes, confidence: 0.86, modelVersion: ecochain-vision-0.3.1 }
+        reward: { status: CONFIRMED, amount: '8000000000000000000', txHash: '0x4146e085be6d60734f6a556c9837f25f4ad73448e4121811c166a1ee69acda01' }
+        createdAt: '2026-10-06T11:03:00Z'
+
+getEntity:
+  '200':
+    entityId: 731721ef-ec73-4ade-b48d-74f8afa4a6af
+    name: Punt Verd Les Corts
+    roles: [RECYCLING_POINT]
+    registeredId: P0801900B
+    did: did:web:api.ecochain.local:v1:entities:731721ef-ec73-4ade-b48d-74f8afa4a6af
+    ethAddress: '0x488b27faabacfe7a337fc452e01f115a46b8c2f6'
+    location: C. de Joan Güell, 220, 08028 Barcelona
+    active: true
+    createdAt: '2026-09-01T08:00:00Z'
+
+# expiresAt is rewritten to "now + 5 min" by the Vite dev proxy in mock mode (Prism is static).
+openRecyclingSession:
+  '201':
+    sessionId: 16649b67-cffa-4c23-9a13-85b701808037
+    pointId: 731721ef-ec73-4ade-b48d-74f8afa4a6af
+    expiresAt: '2026-10-26T10:35:00Z'

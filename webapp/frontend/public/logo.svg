@@ -1,0 +1,5 @@
+<!-- Placeholder logo. Replace this file with the EcoChainDPP logo (keep the name logo.svg). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <circle cx="32" cy="32" r="30" fill="#059669"/>
+  <path d="M20 42c0-14 10-22 26-22-1 16-9 26-22 26-1.5 0-3-.3-4-1 4-6 9-10 15-13-7 2-12 6-15 10z" fill="#ecfdf5"/>
+</svg>

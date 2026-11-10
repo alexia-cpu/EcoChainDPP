@@ -1,0 +1,22 @@
+# Everything the citizen web app needs, locally: PT2's database and API (from their own
+# compose file, unchanged), the Go bridge and the web app. Use ./deploy.sh.
+name: ecochain-webapp
+
+include:
+  # Services db (:5432) and api (:8000). pt2-api.override.yml only adds a restart, because the
+  # API can start before the database accepts connections.
+  - path: [../pt2-dpp-api/backend/docker-compose.yml, pt2-api.override.yml]
+
+services:
+  bridge:
+    build: ./backend
+    image: ecochain-webapp-bridge:latest
+    environment:
+      PT2_API_URL: http://api:8000
+    depends_on: [api]
+
+  web:
+    build: ./frontend
+    image: ecochain-webapp-web:latest
+    ports: ["8081:80"]
+    depends_on: [bridge]

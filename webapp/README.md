@@ -1,0 +1,152 @@
+# EcoChainDPP: citizen web app
+
+Recycling app for the UPC PTI EcoChain project. A citizen scans the QR code on a recycling
+point to open a session and drops items into the machine. Each accepted item earns **ECO** tokens.
+The app also shows the citizen's deposit history and the nearest recycling points.
+
+- **API contract:** [`pt2-dpp-api/api/openapi.yaml`](../pt2-dpp-api/api/openapi.yaml), the PT2
+  team's *EcoChain DPP API* (OpenAPI 3.1, aligned with UNTP). The webapp reads it in place and
+  keeps no copy.
+- **Backend:** a Go bridge (`backend/`) between the app and
+  [`pt2-dpp-api`](../pt2-dpp-api/backend). It forwards what PT2 implements and answers the
+  operations PT2 doesn't have yet itself. The ML module will plug in here later.
+- **Frontend:** React + TypeScript + Vite + Tailwind CSS (`frontend/`). The API types are
+  generated from the contract.
+- **Mock API:** [Stoplight Prism](https://stoplight.io/open-source/prism) serves the contract
+  with the demo data in [`frontend/mock/examples.yaml`](frontend/mock/examples.yaml).
+
+Demo login: **`demo@upc.edu` / `demo`** with `./deploy.sh`. With the mock, any credentials work.
+
+## Run everything with Docker (one command)
+
+Requires Docker. From `webapp/`:
+
+```bash
+./deploy.sh          # builds and starts PT2 (database + API), the bridge and the app
+                     # → http://localhost:8081, demo user demo@upc.edu / demo
+./deploy.sh logs     # follow the logs (or: ./deploy.sh logs api)
+./deploy.sh status   # list the containers
+./deploy.sh down     # stop everything (PT2's database is not kept)
+```
+
+It uses PT2's own `pt2-dpp-api/backend/docker-compose.yml` unchanged. `pt2-api.override.yml`
+only gives their database more time to start and restarts their API if it starts too early. It
+also publishes PT2's ports 5432 and 8000, so stop anything else using them first.
+
+The demo user is written straight into PT2's database, because registering through the app
+requires a password of 10+ characters. Logging in is still checked by PT2. Running
+`./deploy.sh` again rebuilds what changed and keeps the user.
+
+What works today: register, log in, profile and wallet (PT2), scanning a point and its
+countdown. The history stays empty and the balance shows "—" until PT2 implements deposits
+and PT5 the rewards.
+
+## Run locally (for development)
+
+Requires Node 22+.
+
+```bash
+cd frontend
+npm install
+npm run mock     # terminal 1: Prism mock API on http://localhost:4010
+npm run dev      # terminal 2: app on http://localhost:5173
+```
+
+To try the recycling flow, open **Start recycling** and either:
+- show [`docs/demo-point-qr.png`](docs/demo-point-qr.png) to the camera (for example on your
+  phone screen), or
+- choose "Enter the code instead" and type `731721ef-ec73-4ade-b48d-74f8afa4a6af`.
+
+The camera works on `localhost` without HTTPS.
+
+**Mock limitations:** Prism only replays the examples, so it doesn't keep state. Profile and
+wallet edits don't persist, and the history doesn't change. The dev proxy gives each new
+recycling session a fresh 5-minute expiry so the countdown works.
+
+### On your phone
+
+Your phone and laptop must be on the same Wi-Fi.
+
+```bash
+npm run mock        # terminal 1
+npm run dev:phone   # terminal 2: prints a "Network" URL like https://192.168.1.131:5173
+```
+
+Open the **Network** URL on your phone. It uses HTTPS because phones only allow the camera and
+location on secure pages. The certificate is self-signed, so the browser shows a warning the
+first time. Choose *Advanced → Proceed* (Chrome) or *Show details → visit this website*
+(Safari). If the page doesn't load, the laptop's firewall may be blocking port 5173.
+
+### Against the real API (PT2, through the Go bridge)
+
+Requires Docker and Go 1.26+. From the repo root:
+
+```bash
+docker compose -f pt2-dpp-api/backend/docker-compose.yml up --build   # terminal 1: PT2 on :8000
+cd webapp/backend && go run ./cmd/server                              # terminal 2: bridge on :8080
+cd webapp/frontend && npm run dev:api                                 # terminal 3: app on :5173
+```
+
+Register a user in the app first: logins are PT2's, with real passwords. Until PT2 adds
+deposits and recycling sessions, the bridge answers those itself. The history is empty, and a
+session opens but isn't stored. See [`backend/README.md`](backend/README.md).
+
+Use `API_TARGET=http://host:port npm run dev:api` to point the app at another address.
+
+## Updating the contract
+
+1. Pull the branch with PT2's change. The webapp reads `pt2-dpp-api/api/openapi.yaml` directly.
+2. `npm run gen:api` regenerates `src/api/schema.d.ts`. Then run `npm run build` and fix any
+   type errors it reports.
+3. `npm run mock` rebuilds the mock spec. If an operation in `mock/examples.yaml` was renamed
+   or removed, the build tells you which one.
+
+## Scripts (`frontend/`)
+
+| Script | What it does |
+|---|---|
+| `npm run dev` | Vite dev server against the Prism mock (`/v1` is proxied to `:4010`) |
+| `npm run dev:phone` | Same as `dev`, over HTTPS and reachable from other devices on your network |
+| `npm run dev:api` | Vite dev server against the Go bridge (`API_TARGET`, default `:8080`) |
+| `npm run mock` | Builds `mock/openapi.mock.yaml` (PT2 contract + demo examples) and starts Prism |
+| `npm run gen:api` | Regenerates the TypeScript types from `pt2-dpp-api/api/openapi.yaml` |
+| `npm run lint:api` | Lints the contract (Redocly) |
+| `npm test` | Unit tests (Vitest) |
+| `npm run build` | Typecheck + production build into `dist/` |
+
+## Notes and assumptions
+
+- **Token units:** `tokenBalance` and reward amounts are minimal units with **18 decimals**,
+  and the app calls the token `ECO`. Both are set in `src/lib/tokens.ts`.
+- **Recycling point QR codes:** the contract doesn't fix their format. The app takes the first
+  UUID in the QR text, so a bare id, a URL or the point's `did:web` all work.
+- **Map:** the contract has no endpoint that lists recycling points with coordinates, so the map
+  uses local mock data (`src/features/points/points.ts`).
+- **Not in the contract:** change email, change password, and logout (the app logs out by
+  deleting its tokens on the device).
+- **Login limit behind the bridge:** PT2 allows 5 logins per minute per IP. Every request reaches
+  PT2 from the bridge, so the limit is shared by all users until PT2 trusts `X-Forwarded-For`
+  (see `backend/README.md`).
+
+## Changing the logo
+
+Replace `frontend/public/logo.svg` (and `favicon.svg`) and keep the same names.
+
+## Project layout
+
+```
+deploy.sh               runs everything locally with Docker
+docker-compose.yml      PT2 (included from pt2-dpp-api) + bridge + web app
+pt2-api.override.yml    startup fixes applied on top of PT2's compose file
+backend/                Go bridge to pt2-dpp-api (see backend/README.md), with its Dockerfile
+frontend/               with its Dockerfile and nginx.conf (serves the app, forwards /v1)
+  mock/examples.yaml    demo data for the Prism mock
+  scripts/              builds the mock spec from the PT2 contract + examples
+  src/api/              generated types, HTTP client (tokens, refresh, errors), endpoints
+  src/auth/             session state
+  src/components/       top bar, wallet, account menu, deposit rows
+  src/features/scan/    camera, QR scanner, session countdown
+  src/features/points/  recycling points map (Leaflet + OpenStreetMap)
+  src/pages/            login, register, dashboard, scan, history
+docs/                   design specs, plans, architecture diagram, demo QR
+```

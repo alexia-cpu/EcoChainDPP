@@ -1,0 +1,9 @@
+# Applied on top of pt2-dpp-api/backend/docker-compose.yml (see docker-compose.yml), without
+# changing PT2's file. On a first start the database can take longer to initialise than PT2's
+# healthcheck allows, and the API can start before the database accepts connections.
+services:
+  db:
+    healthcheck:
+      start_period: 90s
+  api:
+    restart: on-failure
