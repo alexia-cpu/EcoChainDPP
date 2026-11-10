@@ -103,11 +103,30 @@ jobs:
     runs-on: [self-hosted, linux, vm1]
     steps:
       - name: Deploy image on VM2
-        uses: appleboy/ssh-action@v1.0.0
-        with:
-          host: ${{ secrets.VM2_HOST }}
-          username: ${{ secrets.VM2_USER }}
-          key: ${{ secrets.VM2_SSH_KEY }}
-          script: |
-            export IMAGE_TAG=${{ github.sha }}
-            /opt/ecochain/scripts/deploy.sh
+        env:
+          VM2_HOST: ${{ secrets.VM2_HOST }}
+          VM2_USER: ${{ secrets.VM2_USER }}
+          VM2_SSH_KEY: ${{ secrets.VM2_SSH_KEY }}
+          VM2_HOST_KEY: ${{ secrets.VM2_HOST_KEY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM2_SSH_KEY" > ~/.ssh/vm2_deploy
+          chmod 600 ~/.ssh/vm2_deploy
+
+          # Optional but recommended: verify host key from a secret
+          if [ -n "${VM2_HOST_KEY:-}" ]; then
+            printf '%s\n' "$VM2_HOST_KEY" >> ~/.ssh/known_hosts
+            chmod 600 ~/.ssh/known_hosts
+          fi
+
+          ssh -i ~/.ssh/vm2_deploy \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "$VM2_USER@$VM2_HOST" \
+            "IMAGE_TAG='${IMAGE_TAG}' /opt/ecochain/scripts/deploy.sh"
+
+          rm -f ~/.ssh/vm2_deploy
