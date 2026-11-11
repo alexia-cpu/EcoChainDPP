@@ -23,7 +23,7 @@ backend/
 ├── app/security/        PT6: passwords.py (argon2id), tokens.py (JWT + refresh),
 │                        ratelimit.py (429 en el login), deps.py (rol → 403, token → 401),
 │                        credentials.py (verificación de firmas: reutiliza ../tools/dpp_vc.py)
-├── migrations/          Alembic. 0001 aplica ../db/schema.sql tal cual (una sola fuente del esquema)
+├── migrations/          Alembic. 0001 aplica ../db/schema.sql tal cual (una sola fuente del esquema); 0002 crea los usuarios de la demo
 ├── tests/               pytest
 ├── Dockerfile           Imagen ecochain-api (contexto: pt2-dpp-api/)
 └── docker-compose.yml   Desarrollo local: PostgreSQL 16 + API
@@ -42,6 +42,7 @@ backend/
 | `RECYCLING_SESSION_TTL` | `300` | Duración de una sesión de reciclaje (s) |
 | `ML_CONFIDENCE_THRESHOLD` | `0.80` | Confianza mínima de la clasificación para aceptar un depósito |
 | `CORS_ALLOWED_ORIGINS` | — (sin CORS) | Orígenes de la web app que pueden llamar a la API desde el navegador, separados por comas (`https://host[:puerto]`, sin barra final). `*` no se acepta; un origen mal escrito impide arrancar |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Proxies de confianza (IPs o redes CIDR, separadas por comas). La lee **uvicorn**: si la petición llega de uno de ellos, toma la IP real del cliente de `X-Forwarded-For`; si no, ignora la cabecera. Detrás del puente de la web app en Docker: `172.16.0.0/12`. `*` no se acepta (cualquiera falsificaría su IP) |
 | `PORT` | `8000` | Puerto de la API (solo en la imagen) |
 
 Generar un secreto: `head -c 32 /dev/urandom | base64`.
@@ -54,8 +55,13 @@ Generar un secreto: `head -c 32 /dev/urandom | base64`.
 - **Refresh token** opaco (256 bits), 7 días, de un solo uso (rota). En la BD solo su sha256.
   Si se reutiliza uno ya rotado, se revocan todas las sesiones del usuario.
 - **Límite de intentos** en el login: 5/min por IP y por email → `429` con `Retry-After`. Está en memoria:
-  vale para una réplica. Detrás del Ingress la IP que ve la API es la del proxy, así que el límite por IP
-  necesita que PT3 confirme la cabecera `X-Forwarded-For` de confianza (pendiente); el límite por email funciona igual.
+  vale para una réplica. Detrás de un proxy (Ingress, puente de la web app) la API ve la IP del proxy, y
+  todos los usuarios compartirían el límite: por eso hay que poner el proxy en `FORWARDED_ALLOW_IPS`.
+  uvicorn lee `X-Forwarded-For` de derecha a izquierda y se salta los proxies de confianza, así que las
+  IPs que un cliente añada por su cuenta no cuentan (`tests/test_proxy_headers.py`). Ojo: el
+  `docker-compose.yml` publica el puerto 8000; si se confía en toda la red de Docker, quien llame
+  directamente a ese puerto llega desde la puerta de enlace de Docker y podría falsificar la cabecera.
+  En local no importa; en producción, el puerto de la API no se publica. El límite por email no depende de esto.
 - Autorización: `require_roles(...)` en `app/security/deps.py` (alguno de los roles del token, si no `403`).
   La propiedad del recurso la comprueba cada endpoint (ajeno → `404`).
 - Entradas con campos fuera del contrato → `422` (no se puede colar `accountType` ni `roles`).
@@ -105,6 +111,27 @@ docker compose -f pt2-dpp-api/backend/docker-compose.yml up --build
 Al arrancar, el contenedor ejecuta `alembic upgrade head` (crea o actualiza el esquema) y después la API.
 Para deshacer: `alembic downgrade base`.
 
+Los datos de PostgreSQL viven en el volumen `pgdata`: **se conservan** al reiniciar la API y con
+`docker compose down`. Solo se borran con `docker compose down -v` (empezar de cero a propósito).
+
+### Usuarios de prueba
+
+El contrato no permite crear el primer ADMIN ni usuarios de entidad (`POST /auth/register` solo
+crea ciudadanos), así que los crea la migración `0002` (`migrations/versions/0002_usuarios_demo.py`):
+**aparecen solos en cualquier BD** donde arranque la API (cada uno en local, VM2), sin hacer nada.
+Si ya existen, no se tocan. **Credenciales solo de prueba**, no las uséis en nada real:
+
+| Usuario (`displayName`) | Email | Contraseña | Cuenta | Roles |
+|---|---|---|---|---|
+| La_Coordi | `coordi@ecochain.local` | `LaCoordi-Demo-2026` | `ADMIN` | `ADMIN` |
+| Hacendado | `fabricante@ecochain.local` | `Fabricante-Demo-2026` | `ENTITY` | `MANUFACTURER`, `LOGISTICS` |
+| CalvoCalvet | `calvocalvet@ecochain.local` | `CalvoCalvet-Demo-2026` | `CITIZEN` | `CITIZEN` |
+
+- El fabricante pertenece a la entidad **Hacendado** (`0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5`),
+  con la clave pública de `examples/demo-keys/`: puede subir tal cual los DPP de `examples/`
+  (`POST /v1/dpp` con `Content-Type: application/vc+jwt` y `examples/dpp-example.vc.jwt` → `201`).
+- Más ciudadanos: `POST /v1/auth/register` (contraseña de 10 caracteres o más).
+
 ## Tests
 
 ```bash
@@ -115,13 +142,22 @@ docker run -d --rm --name ecochain-test-db -e POSTGRES_USER=ecochain -e POSTGRES
 TEST_DATABASE_URL=postgresql+psycopg://ecochain:ecochain@localhost:55432/ecochain_test pytest pt2-dpp-api/backend/tests
 ```
 
-Sin `TEST_DATABASE_URL`, los tests que necesitan BD se saltan (no fallan).
+Sin `TEST_DATABASE_URL`, los tests que necesitan BD se saltan (no fallan). El nombre de la BD tiene que
+acabar en `_test` (p. ej. `ecochain_test`): si no, los tests se paran sin tocarla, para no vaciar por
+despiste la de desarrollo (`ecochain`) ni la de VM2.
 
 Los tests de `backend/` y de `resolver/` se ejecutan **por separado**: los dos tienen un módulo `app`
 y pytest no puede cargarlos en la misma sesión.
 
-## Kubernetes (PT3)
+## Despliegue (PT3)
 
-- `livenessProbe` y `readinessProbe` sobre `GET /health`, puerto 8000.
-- `DATABASE_URL`, `JWT_SECRET` y `PLATFORM_PRIVATE_JWK` desde un Secret; la imagen no lleva ningún secreto.
+- En VM2, con **Podman**: `docker-compose.yml` y `scripts/deploy.sh` de la raíz del repo (los mantiene
+  Alèxia). El CI construye `ghcr.io/alexia-cpu/ecochaindpp-api:<sha>` y la despliega por SSH.
+- Variables en `.env.production` (no se suben al repo): `DATABASE_URL`, `JWT_SECRET`,
+  `PLATFORM_PRIVATE_JWK`, `CORS_ALLOWED_ORIGINS` y `FORWARDED_ALLOW_IPS` (tabla de arriba). La imagen no
+  lleva ningún secreto.
+- La API solo escucha en `127.0.0.1:8000` de VM2: se entra por el proxy. `FORWARDED_ALLOW_IPS` tiene que
+  ser la IP con la que ese proxy llega al contenedor (con Podman puede no ser `127.0.0.1`).
+- Al arrancar, `alembic upgrade head` crea el esquema y los usuarios de la demo (`0002`).
+- Healthcheck sobre `GET /health`, puerto 8000.
 - La imagen corre como usuario sin privilegios (`appuser`, uid 10001).

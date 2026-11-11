@@ -49,7 +49,8 @@ def register(body: RegisterRequest, session: Session = Depends(get_session)) -> 
 def login(body: LoginRequest, request: Request,
           session: Session = Depends(get_session)) -> TokenPair:
     # Límite por IP y por email, cuente o no el intento como fallido (fuerza bruta y
-    # password spraying). Detrás del Ingress la IP será la del proxy: ver backend/README.md.
+    # password spraying). Detrás de un proxy, uvicorn ya pone aquí la IP real del cliente si el
+    # proxy está en FORWARDED_ALLOW_IPS (config.py); si no, es la del proxy.
     ip = request.client.host if request.client else "?"
     wait = login_limiter.hit(f"ip:{ip}", f"email:{body.email}")
     if wait:

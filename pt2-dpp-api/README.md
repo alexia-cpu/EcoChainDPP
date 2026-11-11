@@ -164,13 +164,13 @@ Plan detallado, con la matriz de permisos por rol, en **`docs/seguridad.md`**.
 
 - **PT1 (Jordi):** clases cerradas (`plastic, glass, cardboard, metal, battery, clothes`), sin clase "Altres", y umbral 0.80. Su app, en el móvil del punto limpio, llama a `POST /recycling/deposits` con el contenido del QR sin transformar + objeto `MLClassification` (formato en `docs/interfaces.md` §1). Ya no envía `sessionId`.
 - **PT5 (Lucas):** contrato `EcoChainRegistry` hecho (`pt5-blockchain/`): anclaje con `ecrecover`, una cuenta on-chain por empresa, ERC-20 `ECO` y 10 por reciclaje. Integración en `docs/interfaces.md` §2. Pendiente: qué es `version` y qué valores tiene `stepType`, ciudadano sin wallet, y red de la demo (ahora Hardhat local; el DID document dice Sepolia, chainId 11155111).
-- **PT3 (Alèxia):** desplegar la API (`ecochain-api`) y PostgreSQL en el clúster; Secrets `JWT_SECRET` y `PLATFORM_PRIVATE_JWK`; variable `CORS_ALLOWED_ORIGINS` con el dominio de la web app; dependencias del backend en el `requirements.txt` raíz; cabecera `X-Forwarded-For` de confianza para el límite de intentos por IP; el Identity Resolver es un servicio aparte (otro Deployment); dominios definitivos.
+- **PT3 (Alèxia):** la API (`ghcr.io/alexia-cpu/ecochaindpp-api`) y PostgreSQL 16 ya se despliegan en VM2 con Podman (`docker-compose.yml` y `scripts/deploy.sh` de la raíz). En su `.env.production`: `DATABASE_URL`, `JWT_SECRET`, `PLATFORM_PRIVATE_JWK`, `CORS_ALLOWED_ORIGINS` con el dominio de la web app y `FORWARDED_ALLOW_IPS` con la IP o red del proxy que hay delante de la API (límite de intentos por IP). Pendiente: comprobar qué IP ve la API detrás del proxy, desplegar el Identity Resolver (servicio aparte) y los dominios definitivos.
 - **PT4 (Cristian):** generar el cliente de la web app (TypeScript) desde `dist/openapi.bundled.yaml` (comando en `mock/README.md` §4) e ir pasando del mock a la API real; mostrar el DPP a partir de `decoded`. Pantallas según `roles` del usuario (ciudadano / entidad), con un botón para terminar la sesión de reciclaje (`docs/seguridad.md` §4). Pendiente de confirmar quién firma en la demo: la propuesta es que firme el script `tools/dpp_vc.py` y la web app suba el `.vc.jwt`.
-- **Todos:** cómo se crean el primer ADMIN y los usuarios de entidad, que el contrato no contempla. Propuesta: un script `seed_demo.py`.
+- **Todos:** el contrato no permite crear el primer ADMIN ni usuarios de entidad. Resuelto con la migración `0002`, que crea los usuarios de la demo en cualquier BD donde arranque la API (credenciales de prueba en `backend/README.md`).
 
 ## 11. Próximos pasos
 
-Hecho: esqueleto FastAPI + Alembic, autenticación y roles, entidades + `did.json`, DPP, Identity Resolver, flujo de reciclaje con la blockchain simulada, y tests de cada regla de rechazo y de verificación.
+Hecho: esqueleto FastAPI + Alembic, autenticación y roles, entidades + `did.json`, DPP, Identity Resolver, flujo de reciclaje con la blockchain simulada, historial público de eventos, CORS, IP real detrás del proxy (`FORWARDED_ALLOW_IPS`), usuarios de la demo (migración `0002`) y tests de cada regla de rechazo y de verificación.
 
 1. Eventos de la cadena de suministro: `POST /dpp/{id}/events` (DTE firmados, con la máquina de estados). `GET /dpp/{id}/events` ya está (historial público).
 2. `PATCH /entities/{id}`.

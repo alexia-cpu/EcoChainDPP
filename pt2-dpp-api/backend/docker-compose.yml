@@ -9,6 +9,10 @@ services:
       POSTGRES_PASSWORD: ecochain
       POSTGRES_DB: ecochain
     ports: ["5432:5432"]
+    # Volumen con nombre: los datos sobreviven a reiniciar la API y a `docker compose down`.
+    # Solo se borran con `docker compose down -v` (o `docker volume rm`).
+    volumes:
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ecochain -d ecochain"]
       interval: 2s
@@ -30,3 +34,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+volumes:
+  pgdata:

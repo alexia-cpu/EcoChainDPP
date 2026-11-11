@@ -91,6 +91,7 @@ o quitar roles con `PATCH /entities/{id}`.
 | Renovación | *Refresh token* opaco y aleatorio, validez 7 días, **rotación** en cada uso. En la BD solo se guarda su sha256 (`refresh_tokens`); si se reutiliza uno ya rotado, se revocan todos los del usuario |
 | Transporte | Solo **HTTPS** (TLS termina en el Ingress de Kubernetes, con PT3) |
 | Fuerza bruta | Límite de intentos en `/auth/login` (p. ej. 5/min por IP y por email) → `429` |
+| IP real detrás de un proxy | La API solo acepta `X-Forwarded-For` de los proxies de `FORWARDED_ALLOW_IPS` (uvicorn), leyendo de derecha a izquierda; de cualquier otro origen, la ignora. Así el límite por IP no se comparte entre todos los usuarios del proxy, y un cliente no puede inventarse una IP para saltárselo. `*` no se acepta |
 | Entidades | Las cuentas de entidades (fabricante, punto limpio…) las crea un ADMIN. El registro público solo crea ciudadanos |
 
 ### 2.2 Autorización: rol + propiedad

@@ -1,7 +1,8 @@
 """Configuración común de los tests.
 
 Los tests que usan la BD necesitan TEST_DATABASE_URL apuntando a un PostgreSQL de pruebas
-(¡se borra entero al empezar!). Si no está definida, esos tests se saltan.
+(¡se borra entero al empezar!). Si no está definida, esos tests se saltan. El nombre de la BD
+tiene que acabar en _test; si no, los tests no arrancan (para no borrar la de desarrollo).
 
     docker run -d --rm --name ecochain-test-db -e POSTGRES_USER=ecochain \
         -e POSTGRES_PASSWORD=ecochain -e POSTGRES_DB=ecochain_test -p 55432:5432 postgres:16
@@ -42,6 +43,12 @@ def database():
     if not TEST_DATABASE_URL:
         pytest.skip("TEST_DATABASE_URL no definida")
     from app.db import engine
+
+    # Los tests borran la BD entera: solo se permite una cuyo nombre acabe en _test, para no
+    # vaciar por despiste la de desarrollo (ecochain) o una de verdad.
+    if not (engine.url.database or "").endswith("_test"):
+        pytest.exit(f"TEST_DATABASE_URL apunta a la BD '{engine.url.database}': los tests la borrarían. "
+                    "Usa una cuyo nombre acabe en _test (p. ej. ecochain_test).", returncode=1)
 
     with engine.begin() as conn:
         with conn.connection.dbapi_connection.cursor() as cur:

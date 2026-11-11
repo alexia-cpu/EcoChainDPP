@@ -15,6 +15,12 @@
                        por comas, p. ej. "https://app.ecochain.local,http://localhost:5173".
                        Vacía (por defecto): sin CORS, ningún navegador de otro origen puede leer
                        las respuestas. "*" no se acepta: la lista tiene que ser explícita
+  FORWARDED_ALLOW_IPS  proxies de confianza (IPs o redes CIDR, separadas por comas), p. ej. "172.16.0.0/12".
+                       La lee uvicorn, no la app: si la petición llega desde uno de ellos, toma la IP
+                       real del cliente de X-Forwarded-For (de derecha a izquierda, saltando los proxies
+                       de confianza); si no, ignora la cabecera. Por defecto "127.0.0.1". Sirve para el
+                       límite de intentos por IP detrás del Ingress o del puente de la web app.
+                       "*" no se acepta: cualquiera podría inventarse la IP y saltarse el límite
 """
 from __future__ import annotations
 
@@ -36,6 +42,8 @@ MAX_CREDENTIAL_BYTES = 256 * 1024  # los DPP de ejemplo ocupan ~5 KB
 RECYCLING_SESSION_TTL = int(os.getenv("RECYCLING_SESSION_TTL", "300"))
 ML_CONFIDENCE_THRESHOLD = float(os.getenv("ML_CONFIDENCE_THRESHOLD", "0.80"))
 CORS_ALLOWED_ORIGINS = [o.strip() for o in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()]
+# Solo para comprobarla al arrancar: quien la aplica es uvicorn (ProxyHeadersMiddleware).
+FORWARDED_ALLOW_IPS = [h.strip() for h in os.getenv("FORWARDED_ALLOW_IPS", "127.0.0.1").split(",") if h.strip()]
 RECYCLING_REWARD = 10  # tokens ECO por reciclaje: lo que usa recordRecycling (docs/interfaces.md §2.3)
 
 
@@ -49,3 +57,6 @@ def check() -> None:
         if not re.fullmatch(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?", origin):
             raise RuntimeError(f"CORS_ALLOWED_ORIGINS: origen no válido {origin!r} "
                                "(formato https://host[:puerto], sin barra final; '*' no se acepta)")
+    if "*" in FORWARDED_ALLOW_IPS:
+        # Confiar en cualquiera = cualquier cliente puede poner la IP que quiera en X-Forwarded-For.
+        raise RuntimeError("FORWARDED_ALLOW_IPS: '*' no se acepta; indica las IPs o redes de los proxies")
