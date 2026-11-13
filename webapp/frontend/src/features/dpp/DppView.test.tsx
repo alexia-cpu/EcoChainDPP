@@ -57,6 +57,21 @@ describe('DppView', () => {
     expect(text).not.toMatch(/undefined|null|NaN/)
   })
 
+  it('leaves no stray commas or empty links when names are missing', async () => {
+    const decoded = structuredClone(DEMO_DPP.decoded) as unknown as { credentialSubject: Record<string, any> }
+    const subject = decoded.credentialSubject
+    subject.productCategory = [{ code: '2441' }, { code: '9999' }]
+    const claim = subject.performanceClaim[0]
+    subject.performanceClaim = [{ ...claim, id: undefined }, { ...claim, id: undefined, name: 'Second claim' }]
+    subject.performanceClaim[0].referenceCriteria = [{ ...claim.referenceCriteria[0], name: undefined }]
+    const el = await render(<DppView dpp={{ ...DEMO_DPP, decoded } as unknown as DppRecord} events={null} />)
+    const product = [...el.querySelectorAll('section')].find((s) => s.querySelector('h2')?.textContent === 'Product')!
+    expect(product.textContent).not.toContain('Category')
+    expect(el.textContent).toContain('Second claim')
+    const link = el.querySelector('a[href="https://www.iso.org/standard/71206.html"]')!
+    expect(link.textContent).toBe('https://www.iso.org/standard/71206.html')
+  })
+
   it('shows the journey from the events', async () => {
     const events = [
       { eventId: 'e1', dppId: DEMO_DPP.dppId, newStatus: 'MANUFACTURED', recordedAt: '2026-10-10T08:00:00Z' },

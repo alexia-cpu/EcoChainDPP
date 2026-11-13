@@ -117,10 +117,10 @@ function FootprintSection({ p }: { p: Product | undefined }) {
   return (
     <Section title="Carbon footprint">
       <ul className="space-y-3">
-        {claims.map((c) => {
+        {claims.map((c, i) => {
           const standard = c.referenceCriteria?.[0]
           return (
-            <li key={c.id}>
+            <li key={c.id ?? i}>
               <p className="text-sm font-medium text-slate-900">{c.name}</p>
               <KeyValueTable rows={rows([
                 ...(c.claimedPerformance ?? []).map((perf): [string, unknown] => [perf.metric?.name ?? 'Value', measure(perf.measure)]),
@@ -128,7 +128,7 @@ function FootprintSection({ p }: { p: Product | undefined }) {
               ])} />
               {standard && (
                 <a href={standard.id} target="_blank" rel="noreferrer" className="text-xs font-medium text-brand-700 hover:underline">
-                  {standard.name}
+                  {standard.name || standard.id}
                 </a>
               )}
             </li>
@@ -214,7 +214,7 @@ export function DppView({ dpp, events, action }: { dpp: DppRecord; events: DppEv
         <Section title="Product">
           <KeyValueTable rows={rows([
             ['Name', p?.name],
-            ['Category', p?.productCategory?.map((c) => c.name).join(', ')],
+            ['Category', p?.productCategory?.map((c) => c.name).filter(Boolean).join(', ')],
             ['Production date', formatDate(p?.productionDate)],
             ['Country', p?.countryOfProduction?.countryName ?? p?.countryOfProduction?.countryCode],
             ['Facility', p?.producedAtFacility?.name],
