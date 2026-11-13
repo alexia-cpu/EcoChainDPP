@@ -72,6 +72,19 @@ describe('DppView', () => {
     expect(link.textContent).toBe('https://www.iso.org/standard/71206.html')
   })
 
+  it('only links standards with an http(s) address', async () => {
+    const decoded = structuredClone(DEMO_DPP.decoded) as unknown as { credentialSubject: Record<string, any> }
+    const claim = decoded.credentialSubject.performanceClaim[0]
+    decoded.credentialSubject.performanceClaim = [
+      { ...claim, id: 'c1', referenceCriteria: [{ ...claim.referenceCriteria[0], id: 'javascript:alert(1)', name: 'Bad standard' }] },
+      claim,
+    ]
+    const el = await render(<DppView dpp={{ ...DEMO_DPP, decoded } as unknown as DppRecord} events={null} />)
+    expect(el.textContent).toContain('Bad standard')
+    expect([...el.querySelectorAll('a')].some((a) => a.getAttribute('href')?.startsWith('javascript'))).toBe(false)
+    expect(el.querySelector('a[href="https://www.iso.org/standard/71206.html"]')).not.toBeNull()
+  })
+
   it('shows the journey from the events', async () => {
     const events = [
       { eventId: 'e1', dppId: DEMO_DPP.dppId, newStatus: 'MANUFACTURED', recordedAt: '2026-10-10T08:00:00Z' },

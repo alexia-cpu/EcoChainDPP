@@ -36,6 +36,16 @@ function measure(m: { value?: number; unit?: string } | undefined): string | und
   return m?.value === undefined ? undefined : `${m.value} ${unitLabel(m.unit ?? '')}`.trim()
 }
 
+// The DPP's author chooses this address: only http(s) becomes a link (no javascript:, data:…).
+function isWebAddress(value: string | undefined): boolean {
+  try {
+    const { protocol } = new URL(value ?? '')
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 function manufacturerOf(p: Product | undefined) {
   return p?.relatedParty?.find((r) => r.role === 'manufacturer')?.party
 }
@@ -126,11 +136,13 @@ function FootprintSection({ p }: { p: Product | undefined }) {
                 ...(c.claimedPerformance ?? []).map((perf): [string, unknown] => [perf.metric?.name ?? 'Value', measure(perf.measure)]),
                 ['Date', formatDate(c.claimDate)],
               ])} />
-              {standard && (
+              {standard && (isWebAddress(standard.id) ? (
                 <a href={standard.id} target="_blank" rel="noreferrer" className="text-xs font-medium text-brand-700 hover:underline">
                   {standard.name || standard.id}
                 </a>
-              )}
+              ) : (
+                <span className="text-xs font-medium text-slate-600">{standard.name || standard.id}</span>
+              ))}
             </li>
           )
         })}
