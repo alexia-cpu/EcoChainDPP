@@ -13,8 +13,11 @@ import (
 type Deps struct {
 	PT2 *url.URL // pt2-dpp-api
 	Log *slog.Logger
-	// UpstreamTimeout bounds the wait for an upstream's response headers. Zero means 5s.
+	// UpstreamTimeout bounds the wait for PT2's response headers. Zero means 5s.
 	UpstreamTimeout time.Duration
+	ML              *url.URL // ML service (PT1); nil until it exists
+	// MLTimeout bounds the wait for ML's response headers. Zero means 15s.
+	MLTimeout time.Duration
 }
 
 type Server struct {
@@ -28,6 +31,9 @@ func New(d Deps) *Server {
 	}
 	if d.UpstreamTimeout == 0 {
 		d.UpstreamTimeout = 5 * time.Second
+	}
+	if d.MLTimeout == 0 {
+		d.MLTimeout = 15 * time.Second
 	}
 	s := &Server{Deps: d, mux: http.NewServeMux()}
 	s.routes()
@@ -51,6 +57,15 @@ func (s *Server) routes() {
 	}
 	for _, pattern := range pt2Routes {
 		s.mux.Handle(pattern, pt2)
+	}
+
+	// ML (PT1): the photo of a product → its DPP id and material classification.
+	if s.ML != nil {
+		s.mux.Handle("POST /v1/ml/identify", newProxy(s.ML, s.MLTimeout, s.Log))
+	} else {
+		s.mux.HandleFunc("POST /v1/ml/identify", func(w http.ResponseWriter, r *http.Request) {
+			writeProblem(w, http.StatusServiceUnavailable, "Service Unavailable", "ML not available")
+		})
 	}
 
 	s.mux.HandleFunc("GET /v1/healthz", func(w http.ResponseWriter, r *http.Request) {

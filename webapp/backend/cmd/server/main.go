@@ -24,7 +24,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	srv := api.New(api.Deps{PT2: cfg.PT2URL, Log: log, UpstreamTimeout: cfg.UpstreamTimeout})
+	srv := api.New(api.Deps{
+		PT2: cfg.PT2URL, Log: log, UpstreamTimeout: cfg.UpstreamTimeout,
+		ML: cfg.MLURL, MLTimeout: cfg.MLTimeout,
+	})
 	httpSrv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           srv.Handler(),
@@ -34,7 +37,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
-		log.Info("listening", "addr", httpSrv.Addr, "pt2", cfg.PT2URL.String())
+		ml := "not configured"
+		if cfg.MLURL != nil {
+			ml = cfg.MLURL.String()
+		}
+		log.Info("listening", "addr", httpSrv.Addr, "pt2", cfg.PT2URL.String(), "ml", ml)
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("listen", "err", err)
 			os.Exit(1)

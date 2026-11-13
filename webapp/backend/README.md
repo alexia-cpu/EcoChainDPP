@@ -7,6 +7,10 @@ The citizen web app talks only to this server. It sits between the app and
   `GET /v1/users/me/deposits`, `/v1/entities*`, `/v1/platform/*`, `/v1/dpp*` and
   `/v1/recycling/*`. The method, path, query, headers (including the user's `Authorization`),
   body, status and response pass through as they are. Login, roles and validation are PT2's.
+- **Forwarded to ML (PT1), unchanged:** `POST /v1/ml/identify`, the photo of a product
+  (multipart, field `image`). ML answers `{ "dppId", "classification": { "materialCategory",
+  "confidence", "modelVersion" } }` or a problem. Without `ML_API_URL` the bridge answers `503`
+  "ML not available". The ML service doesn't exist yet: this is the contract proposed to PT1.
 - **PT2 not reachable:** `503` `application/problem+json`.
 - **Anything else:** `404`.
 
@@ -24,6 +28,8 @@ go test ./...
 | `PORT` | `8080` | |
 | `PT2_API_URL` | `http://localhost:8000` | pt2-dpp-api: scheme and host only, without `/v1` |
 | `UPSTREAM_TIMEOUT` | `5s` | How long to wait for PT2 to start answering |
+| `ML_API_URL` | (unset) | ML service: scheme and host only. Unset: `/v1/ml/identify` answers 503 |
+| `ML_TIMEOUT` | `15s` | How long to wait for ML to start answering |
 
 ## PT2's login limit and `FORWARDED_ALLOW_IPS`
 
@@ -39,11 +45,7 @@ gets `429`.
 The route table is `routes()` in `internal/api/server.go`.
 
 - **When the app needs another PT2 operation,** add its pattern to `pt2Routes`.
-- **To add the ML module:**
-  1. Add its URL to `internal/config`.
-  2. Create a proxy for it with `newProxy`, as for PT2.
-  3. Give it its own list of routes in `routes()`.
-
+- **ML** has its own upstream (`ML_API_URL`) and route in `routes()`. Add more ML routes there.
   If the bridge has to combine answers from PT2 and ML, write a handler for that route instead.
 
 ```
