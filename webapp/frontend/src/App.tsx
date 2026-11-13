@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import { AppLayout } from './components/AppLayout'
 import { PublicLayout } from './components/PublicLayout'
+import { ClosePage } from './pages/ClosePage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DppPage } from './pages/DppPage'
 import { HistoryPage } from './pages/HistoryPage'
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="/scan" element={<ScanPage />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/identify" element={<IdentifyPage />} />
+        <Route path="/dpp/:dppId/close" element={<ClosePage />} />
       </Route>
       <Route element={<PublicLayout />}>
         <Route path="/dpp/:dppId" element={<DppPage />} />
