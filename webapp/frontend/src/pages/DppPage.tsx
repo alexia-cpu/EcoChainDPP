@@ -1,28 +1,22 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
-import { ApiError } from '../api/client'
 import { getDpp, listDppEvents, type DppEvent, type DppRecord } from '../api/endpoints'
 import { useAuth } from '../auth/AuthContext'
 import { DppView } from '../features/dpp/DppView'
+import { dppLoadError } from '../features/dpp/loadError'
 import { RecyclePanel } from '../features/dpp/RecyclePanel'
 
+// Each result remembers which id it is for, so a new id shows "loading" instead of the old passport.
 type State =
-  | { kind: 'loading' }
-  | { kind: 'error'; message: string }
-  | { kind: 'ready'; dpp: DppRecord; events: DppEvent[] | null }
-
-function loadError(err: unknown): string {
-  // PT2 answers 422 for an id that isn't a UUID: for a reader that's the same as not found.
-  if (err instanceof ApiError && (err.status === 404 || err.status === 422)) return 'No passport with this id.'
-  if (err instanceof ApiError) return err.message
-  return 'Could not reach the server. Check your connection and try again.'
-}
+  | { kind: 'error'; id: string; message: string }
+  | { kind: 'ready'; id: string; dpp: DppRecord; events: DppEvent[] | null }
 
 /** Public page of a product passport: where the ML flow (and later the QR resolver) lands. */
 export function DppPage() {
   const { dppId = '' } = useParams()
   const { user } = useAuth()
-  const [state, setState] = useState<State>({ kind: 'loading' })
+  const [result, setResult] = useState<State | null>(null)
+  const state = result?.id === dppId ? result : null
 
   useEffect(() => {
     let live = true
@@ -31,17 +25,17 @@ export function DppPage() {
     getDpp(dppId)
       .then(async (dpp) => {
         const ev = await events
-        if (live) setState({ kind: 'ready', dpp, events: ev })
+        if (live) setResult({ kind: 'ready', id: dppId, dpp, events: ev })
       })
       .catch((err: unknown) => {
-        if (live) setState({ kind: 'error', message: loadError(err) })
+        if (live) setResult({ kind: 'error', id: dppId, message: dppLoadError(err) })
       })
     return () => {
       live = false
     }
   }, [dppId])
 
-  if (state.kind === 'loading') return <p className="py-12 text-center text-slate-500">Loading passport…</p>
+  if (!state) return <p className="py-12 text-center text-slate-500">Loading passport…</p>
   if (state.kind === 'error') {
     return (
       <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">

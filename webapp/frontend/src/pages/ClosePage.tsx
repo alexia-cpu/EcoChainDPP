@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { CATEGORY_STYLES } from '../components/CategoryBadge'
 import { closeOutcome, type CloseOutcome } from '../features/dpp/closeOutcome'
 import { DppHeader } from '../features/dpp/DppView'
+import { dppLoadError } from '../features/dpp/loadError'
 import { KeyValueTable } from '../features/dpp/KeyValueTable'
 import { WASTE_STREAMS, percent, rows } from '../lib/dpp'
 
@@ -26,15 +27,26 @@ export function ClosePage() {
   // The key is created with the photo (/identify) and kept in the router state, which survives a
   // reload: a retry or a reload never registers a second deposit for the same photo.
   const [idempotencyKey] = useState(() => state?.idempotencyKey ?? crypto.randomUUID())
-  const [dpp, setDpp] = useState<DppRecord | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  // Each result remembers which id it is for, so a new id never shows the previous passport.
+  const [loaded, setLoaded] = useState<{ id: string; dpp?: DppRecord; error?: string } | null>(null)
+  const current = loaded?.id === dppId ? loaded : null
+  const dpp = current?.dpp ?? null
+  const loadError = current?.error ?? null
+  const setDpp = (d: DppRecord) => setLoaded({ id: dppId, dpp: d })
   const [sending, setSending] = useState(false)
   const [outcome, setOutcome] = useState<CloseOutcome | null>(null)
   const isPoint = user?.roles.includes('RECYCLING_POINT') ?? false
 
   useEffect(() => {
     if (!isPoint) return
-    getDpp(dppId).then(setDpp, () => setLoadError('No passport with this id.'))
+    let live = true
+    getDpp(dppId).then(
+      (d) => live && setLoaded({ id: dppId, dpp: d }),
+      (err: unknown) => live && setLoaded({ id: dppId, error: dppLoadError(err) }),
+    )
+    return () => {
+      live = false
+    }
   }, [dppId, isPoint])
 
   if (loading) return <p className="py-8 text-center text-slate-500">Loading…</p>
@@ -57,6 +69,8 @@ export function ClosePage() {
 
   const stream = dpp ? WASTE_STREAMS[dpp.decoded?.credentialSubject?.characteristics?.wasteStream] : undefined
   const recycledNow = outcome?.tone === 'ok'
+  // A rejection is final for this photo: sending it again only replays the same answer.
+  const rejected = outcome?.tone === 'warn'
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -91,10 +105,14 @@ export function ClosePage() {
 
           {dpp.status === 'RECYCLED' && !recycledNow ? (
             <p className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center font-semibold text-slate-700">Already recycled</p>
-          ) : !classification ? (
+          ) : !classification || rejected ? (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
               <p className="font-semibold">Take the photo again</p>
-              <p className="mt-1 text-sm">The material detected in the photo is needed to register the item.</p>
+              <p className="mt-1 text-sm">
+                {rejected
+                  ? 'A new photo, with the item and its QR code clearly in view, gets a new check.'
+                  : 'The material detected in the photo is needed to register the item.'}
+              </p>
               <Link to="/identify" className="mt-3 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
                 Identify the product
               </Link>

@@ -109,6 +109,32 @@ describe('ClosePage', () => {
     expect(body).toEqual({ productId: DEMO_DPP.productId, classification })
   })
 
+  it('after a rejection, offers a new photo instead of sending the same deposit again', async () => {
+    stub(async () => json(201, { result: 'REJECTED', reasons: ['LOW_CONFIDENCE'] }))
+    const el = await render({ classification, idempotencyKey: 'k' })
+    await act(async () => button(el)!.click())
+    expect(el.textContent).toContain('Not accepted')
+    expect(button(el)).toBeUndefined()
+    expect(el.textContent).toContain('Take the photo again')
+    expect(el.querySelector('a[href="/identify"]')).not.toBeNull()
+  })
+
+  it('keeps the button after a session conflict, so staff can retry once the citizen scans', async () => {
+    stub(async () => json(409, { title: 'Conflict', status: 409, detail: 'x', code: 'NO_OPEN_SESSION' }))
+    const el = await render({ classification, idempotencyKey: 'k' })
+    await act(async () => button(el)!.click())
+    expect(el.textContent).toContain('No citizen has a session at this point')
+    expect(button(el)).toBeDefined()
+  })
+
+  it('does not call a server error "no passport"', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
+      String(input) === '/v1/users/me' ? json(200, POINT_USER) : json(500, { title: 'Internal Server Error', status: 500 })))
+    const el = await render({ classification })
+    expect(el.textContent).toContain('The server had a problem loading this passport')
+    expect(el.textContent).not.toContain('No passport')
+  })
+
   it('says the item is already recycled', async () => {
     stub(async () => json(201, {}), { ...DEMO_DPP, status: 'RECYCLED' })
     const el = await render({ classification })

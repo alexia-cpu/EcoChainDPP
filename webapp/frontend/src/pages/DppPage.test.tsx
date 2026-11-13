@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setTokens } from '../api/client'
 import { AuthProvider } from '../auth/AuthContext'
@@ -56,6 +56,29 @@ describe('DppPage', () => {
     const el = await renderAt(`/dpp/${DEMO_DPP.dppId}`)
     expect(el.textContent).toContain('Agua mineral 500 ml')
     expect(el.textContent).not.toContain('Journey')
+  })
+
+  it('shows "loading" instead of the previous passport when the id changes', async () => {
+    const other = '11111111-2222-4333-8444-555555555555'
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) =>
+      String(input).includes(other) ? new Promise<Response>(() => {}) : Promise.resolve(
+        String(input).endsWith('/events') ? json(200, []) : json(200, DEMO_DPP))))
+    container = document.createElement('div')
+    document.body.append(container)
+    await act(async () =>
+      createRoot(container).render(
+        <AuthProvider>
+          <MemoryRouter initialEntries={[`/dpp/${DEMO_DPP.dppId}`]}>
+            <Link to={`/dpp/${other}`}>next</Link>
+            <Routes><Route path="/dpp/:dppId" element={<DppPage />} /></Routes>
+          </MemoryRouter>
+        </AuthProvider>,
+      ),
+    )
+    expect(container.textContent).toContain('Agua mineral 500 ml')
+    await act(async () => container.querySelector('a')!.click())
+    expect(container.textContent).toContain('Loading passport')
+    expect(container.textContent).not.toContain('Agua mineral 500 ml')
   })
 
   it('says there is no passport for an unknown or invalid id', async () => {
