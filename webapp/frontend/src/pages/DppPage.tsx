@@ -51,9 +51,6 @@ export function DppPage() {
     )
   }
   return (
-    <div className="space-y-4">
-      <RecyclePanel dpp={state.dpp} user={user} />
-      <DppView dpp={state.dpp} events={state.events} />
-    </div>
+    <DppView dpp={state.dpp} events={state.events} action={<RecyclePanel dpp={state.dpp} user={user} />} />
   )
 }

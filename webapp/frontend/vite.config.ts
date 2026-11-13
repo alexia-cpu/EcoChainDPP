@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { defineConfig, type ProxyOptions } from 'vite'
+import { defineConfig, type Plugin, type ProxyOptions } from 'vite'
 
 // `npm run dev` (MOCK=1): Prism mock on :4010, which serves the contract's paths without /v1.
 // `npm run dev:api`: the Go bridge (webapp/backend) on :8080, which forwards /v1 to pt2-dpp-api.
@@ -35,6 +35,28 @@ function mockResponses(proxyRes: IncomingMessage, req: IncomingMessage, res: Ser
   })
 }
 
+// The ML service isn't in PT2's contract, so Prism can't answer it. In mock mode this plugin does,
+// with the demo product and a fixed classification (the shape agreed for ML, see the bridge README).
+const MOCK_IDENTIFY = {
+  dppId: '6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12',
+  classification: { materialCategory: 'plastic', confidence: 0.93, modelVersion: 'mock' },
+}
+function mockML(): Plugin {
+  return {
+    name: 'mock-ml',
+    configureServer(server) {
+      server.middlewares.use('/v1/ml/identify', (req, res, next) => {
+        if (req.method !== 'POST') return next()
+        req.resume()
+        req.on('end', () => {
+          res.setHeader('Content-Type', 'application/json')
+          res.end(JSON.stringify(MOCK_IDENTIFY))
+        })
+      })
+    },
+  }
+}
+
 const apiProxy: ProxyOptions = mock
   ? {
       target,
@@ -46,7 +68,7 @@ const apiProxy: ProxyOptions = mock
   : { target, changeOrigin: true }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), ...(https ? [basicSsl()] : [])],
+  plugins: [react(), tailwindcss(), ...(https ? [basicSsl()] : []), ...(mock ? [mockML()] : [])],
   server: {
     proxy: { '/v1': apiProxy },
   },

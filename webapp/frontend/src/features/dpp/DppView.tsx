@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { DppEvent, DppRecord, LifecycleStatus } from '../../api/endpoints'
 import { CopyIcon } from '../../components/icons'
 import { WASTE_STREAMS, flattenLeaves, percent, rows, statusLabel, unitLabel, type Row } from '../../lib/dpp'
@@ -197,14 +197,18 @@ function allData(dpp: DppRecord): Row[] {
   ]
 }
 
-/** The whole passport, readable: sections with two-column tables, the journey and all data. */
-export function DppView({ dpp, events }: { dpp: DppRecord; events: DppEvent[] | null }) {
+/**
+ * The whole passport, readable: sections with two-column tables, the journey and all data.
+ * `action` (e.g. the Recycle panel) goes right under the header.
+ */
+export function DppView({ dpp, events, action }: { dpp: DppRecord; events: DppEvent[] | null; action?: ReactNode }) {
   const p = dpp.decoded?.credentialSubject
   const maker = manufacturerOf(p)
   const pack = p?.packaging
   return (
     <div className="space-y-4">
       <DppHeader dpp={dpp} />
+      {action}
       <div className="grid gap-4 md:grid-cols-2">
         <RecyclingSection p={p} />
         <Section title="Product">
@@ -238,10 +242,10 @@ export function DppView({ dpp, events }: { dpp: DppRecord; events: DppEvent[] | 
         <VerificationSection dpp={dpp} />
       </div>
       {events && <Journey events={events} />}
-      <details className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <details className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <summary className="cursor-pointer text-base font-bold text-slate-900">All data</summary>
         <div className="mt-3">
-          <KeyValueTable rows={allData(dpp)} mono />
+          <KeyValueTable rows={allData(dpp)} paths />
         </div>
       </details>
     </div>

@@ -95,6 +95,30 @@ Log in with PT2's demo citizen (see above) or register a user in the app. See
 
 Use `API_TARGET=http://host:port npm run dev:api` to point the app at another address.
 
+## Products and passports
+
+- **`/identify`** (signed in): take a photo of a product, or upload one. The app shrinks it to
+  1280 px JPEG and sends it to `POST /v1/ml/identify`. ML answers with the product's DPP id.
+  - Citizens go to the passport page.
+  - Recycling point staff (`RECYCLING_POINT` role) go to the close screen.
+- **`/dpp/:dppId`** (public, no sign-in): the passport, readable. It shows recycling, product,
+  manufacturer, packaging and materials, carbon footprint, verification, the journey (lifecycle
+  events) and every field under "All data". **Recycle** says which container the item goes in
+  and sends the citizen to scan a recycling point's QR to earn ECO. PT2's resolver can send
+  browsers here: `https://<web app>/dpp/<dppId>`.
+- **`/dpp/:dppId/close`** (recycling point staff): **Mark as recycled** registers the deposit
+  with PT2 (`POST /v1/recycling/deposits`) and uses the ML classification. PT2 sets the DPP to
+  `RECYCLED` and rewards the citizen who has a session open at that point.
+
+**ML is not built yet (PT1).** Without `ML_API_URL` the bridge answers `503` and the app says
+"Product recognition isn't available yet". Run `ML_API_URL=http://host:port ./deploy.sh` to use
+it. The proposed contract is in [`backend/README.md`](backend/README.md). With the mock
+(`npm run dev`), the dev server answers ML itself with the demo product.
+
+**Recycling point user:** PT2's API only registers citizens, and its demo data has no recycling
+point. Add the `RECYCLING_POINT` entity (`POST /v1/entities` as La_Coordi) and its user to the
+database by hand.
+
 ## Updating the contract
 
 1. Pull the branch with PT2's change. The webapp reads `pt2-dpp-api/api/openapi.yaml` directly.
