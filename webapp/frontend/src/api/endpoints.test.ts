@@ -21,7 +21,7 @@ describe('endpoints', () => {
     expect(url).toBe('/v1/ml/identify')
     expect(init?.method).toBe('POST')
     expect(init?.body).toBeInstanceOf(FormData)
-    expect((init?.body as FormData).get('image')).toBeInstanceOf(Blob)
+    expect((init!.body as FormData).get('image')).toBeInstanceOf(Blob)
   })
 
   it('rejects an ML answer without a product', async () => {
