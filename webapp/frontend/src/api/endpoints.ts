@@ -1,4 +1,4 @@
-import { request, setTokens, type Tokens } from './client'
+import { ApiError, request, setTokens, type Tokens } from './client'
 import type { components } from './schema'
 
 type Schemas = components['schemas']
@@ -9,6 +9,18 @@ export type MaterialCategory = Schemas['MaterialCategory']
 export type RecyclingSession = Schemas['RecyclingSession']
 export type Entity = Schemas['Entity']
 export type TokenPair = Schemas['TokenPair']
+export type DppRecord = Schemas['DPPRecord']
+export type DppEvent = Schemas['LifecycleEvent']
+export type DepositCreate = Schemas['DepositCreate']
+export type LifecycleStatus = Schemas['LifecycleStatus']
+export type WasteStream = Schemas['WasteStream']
+export type Classification = Schemas['MLClassification']
+
+/** What the ML service answers for a photo (not in PT2's contract: see the bridge README). */
+export interface IdentifyResult {
+  dppId: string
+  classification: Classification
+}
 
 export interface DepositPage {
   items: Deposit[]
@@ -43,3 +55,23 @@ export const closeRecyclingSession = (sessionId: string) =>
   request<void>(`/recycling/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' })
 
 export const getEntity = (entityId: string) => request<Entity>(`/entities/${encodeURIComponent(entityId)}`)
+
+const id = encodeURIComponent
+
+export const getDpp = (dppId: string) =>
+  request<DppRecord>(`/dpp/${id(dppId)}`, { headers: { Accept: 'application/json' } })
+
+export const listDppEvents = (dppId: string) => request<DppEvent[]>(`/dpp/${id(dppId)}/events`)
+
+export const createDeposit = (body: DepositCreate, idempotencyKey: string) =>
+  request<Deposit>('/recycling/deposits', { ...json('POST', body), headers: { 'Idempotency-Key': idempotencyKey } })
+
+export async function identifyProduct(image: Blob): Promise<IdentifyResult> {
+  const form = new FormData()
+  form.append('image', image, 'photo.jpg')
+  const result = await request<Partial<IdentifyResult> | undefined>('/ml/identify', { method: 'POST', body: form })
+  if (typeof result?.dppId !== 'string' || typeof result.classification !== 'object' || result.classification === null) {
+    throw new ApiError(502, 'Bad Gateway', 'ML returned no product')
+  }
+  return result as IdentifyResult
+}
