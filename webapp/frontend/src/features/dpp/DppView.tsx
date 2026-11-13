@@ -100,8 +100,8 @@ function MaterialsTable({ materials }: { materials: NonNullable<Product['packagi
                 {m.materialType?.name ?? '—'}
                 {m.materialType?.code && <span className="ml-1 text-xs text-slate-400">({m.materialType.code})</span>}
               </td>
-              <td className="py-2 pr-3 text-right tabular-nums">{typeof m.massFraction === 'number' ? percent(m.massFraction) : '—'}</td>
-              <td className="py-2 pr-3 text-right tabular-nums">{typeof m.recycledMassFraction === 'number' ? percent(m.recycledMassFraction) : '—'}</td>
+              <td className="py-2 pr-3 text-right whitespace-nowrap tabular-nums">{typeof m.massFraction === 'number' ? percent(m.massFraction) : '—'}</td>
+              <td className="py-2 pr-3 text-right whitespace-nowrap tabular-nums">{typeof m.recycledMassFraction === 'number' ? percent(m.recycledMassFraction) : '—'}</td>
               <td className="py-2 text-right">{m.hazardous === undefined ? '—' : m.hazardous ? 'Yes' : 'No'}</td>
             </tr>
           ))}
