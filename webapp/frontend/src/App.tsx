@@ -5,6 +5,7 @@ import { PublicLayout } from './components/PublicLayout'
 import { DashboardPage } from './pages/DashboardPage'
 import { DppPage } from './pages/DppPage'
 import { HistoryPage } from './pages/HistoryPage'
+import { IdentifyPage } from './pages/IdentifyPage'
 import { LoginPage } from './pages/LoginPage'
 import { ScanPage } from './pages/ScanPage'
 import { RegisterPage } from './pages/RegisterPage'
@@ -18,6 +19,7 @@ export default function App() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/scan" element={<ScanPage />} />
         <Route path="/history" element={<HistoryPage />} />
+        <Route path="/identify" element={<IdentifyPage />} />
       </Route>
       <Route element={<PublicLayout />}>
         <Route path="/dpp/:dppId" element={<DppPage />} />

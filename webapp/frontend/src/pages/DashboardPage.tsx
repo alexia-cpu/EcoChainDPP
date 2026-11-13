@@ -3,13 +3,14 @@ import { Link } from 'react-router'
 import { listMyDeposits, type Deposit } from '../api/endpoints'
 import { useAuth } from '../auth/AuthContext'
 import { DepositSummaryRow } from '../components/DepositRow'
-import { ArrowRightIcon, HistoryIcon, QrIcon } from '../components/icons'
+import { ArrowRightIcon, CameraIcon, HistoryIcon, QrIcon } from '../components/icons'
 import { RecyclingPointsSection } from '../features/points/RecyclingPointsSection'
 
 export function DashboardPage() {
   const { user } = useAuth()
   const [recent, setRecent] = useState<Deposit[] | null>(null)
   const isCitizen = user?.roles.includes('CITIZEN') ?? false
+  const isPoint = user?.roles.includes('RECYCLING_POINT') ?? false
 
   useEffect(() => {
     if (!isCitizen) return
@@ -25,7 +26,7 @@ export function DashboardPage() {
         <p className="mt-1 text-slate-600">What are you recycling today?</p>
       </div>
 
-      {!isCitizen && (
+      {!isCitizen && !isPoint && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           You're signed in with a {user?.accountType.toLowerCase()} account. Recycling and rewards are available to citizen accounts.
         </p>
@@ -68,6 +69,24 @@ export function DashboardPage() {
           </ul>
         </div>
       </div>}
+
+      {(isCitizen || isPoint) && (
+        <Link to="/identify"
+          className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100">
+            <CameraIcon className="h-7 w-7" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xl font-bold text-slate-900">Identify a product</span>
+            <span className="block text-sm text-slate-500">
+              {isPoint
+                ? 'Photograph an item a citizen hands in and mark it as recycled.'
+                : 'Take a photo of a product to see its passport and how to recycle it.'}
+            </span>
+          </span>
+          <ArrowRightIcon className="h-5 w-5 shrink-0 text-brand-700 transition group-hover:translate-x-0.5" />
+        </Link>
+      )}
 
       <RecyclingPointsSection />
     </div>
