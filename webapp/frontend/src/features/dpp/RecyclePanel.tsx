@@ -35,7 +35,9 @@ export function RecyclePanel({ dpp, user }: { dpp: DppRecord; user: User | null 
       {recyclable && (
         <div className="mt-4 border-t border-brand-200 pt-4 text-sm text-slate-700">
           <p>Take it to a recycling point and scan the point's QR to earn ECO.</p>
-          {user ? (
+          {user && !user.roles.includes('CITIZEN') ? (
+            <p className="mt-2 text-slate-500">ECO rewards are for citizen accounts.</p>
+          ) : user ? (
             <Link to="/scan" className="mt-3 inline-block rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700">
               Scan a recycling point
             </Link>

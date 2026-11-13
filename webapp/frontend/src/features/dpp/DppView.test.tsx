@@ -91,6 +91,14 @@ describe('RecyclePanel', () => {
     expect(el.querySelector('a[href="/scan"]')).not.toBeNull()
   })
 
+  it('does not send non-citizen accounts to open a recycling session', async () => {
+    const point = { ...citizen, accountType: 'ENTITY', roles: ['RECYCLING_POINT'] } as unknown as User
+    const el = await render(<RecyclePanel dpp={DEMO_DPP} user={point} />)
+    await act(async () => el.querySelector('button')!.click())
+    expect(el.querySelector('a[href="/scan"]')).toBeNull()
+    expect(el.textContent).toContain('ECO rewards are for citizen accounts.')
+  })
+
   it('asks a visitor to sign in to earn ECO', async () => {
     const el = await render(<RecyclePanel dpp={DEMO_DPP} user={null} />)
     await act(async () => el.querySelector('button')!.click())
