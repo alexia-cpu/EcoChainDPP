@@ -13,12 +13,15 @@ export interface Tokens {
 export class ApiError extends Error {
   status: number
   title: string
+  /** The whole problem body, with any extra fields (e.g. `sessionId`, `code`). */
+  problem: Record<string, unknown>
 
-  constructor(status: number, title: string, message: string) {
+  constructor(status: number, title: string, message: string, problem: Record<string, unknown> = {}) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.title = title
+    this.problem = problem
   }
 }
 
@@ -95,7 +98,7 @@ async function renewAccess(failed: string | undefined): Promise<boolean> {
 async function toError(res: Response): Promise<ApiError> {
   const body = (await res.json().catch(() => null)) as { title?: string; detail?: string } | null
   const title = body?.title ?? `Request failed (${res.status})`
-  return new ApiError(res.status, title, body?.detail ?? title)
+  return new ApiError(res.status, title, body?.detail ?? title, body ?? {})
 }
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

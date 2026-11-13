@@ -22,7 +22,3 @@ func writeProblem(w http.ResponseWriter, status int, title, detail string) {
 func notFound(w http.ResponseWriter) {
 	writeProblem(w, http.StatusNotFound, "Not Found", "")
 }
-
-func invalid(w http.ResponseWriter, detail string) {
-	writeProblem(w, http.StatusUnprocessableEntity, "Validation error", detail)
-}

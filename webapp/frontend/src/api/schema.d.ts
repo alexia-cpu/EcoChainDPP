@@ -328,12 +328,16 @@ export interface paths {
          *     de UNTP: una credencial firmada por la entidad que actúa (`schemas/dte.schema.json`).
          *     El servidor:
          *     1. Verifica la credencial (cabecera, DID, firma, esquema, validez), igual que un DPP.
-         *     2. Comprueba que el emisor es la entidad del usuario autenticado.
-         *     3. Comprueba que hay **un** `ObjectEvent` y que su `epcList` contiene el `productId` de este DPP.
-         *     4. Deduce el tipo de evento de `bizStep` + `disposition` (tabla del README) y comprueba que
-         *        alguno de los roles de la entidad lo permite.
-         *     5. Comprueba la transición de estado (inválida → 409) y guarda el JWT tal cual.
-         *     El evento `RECYCLED` NO se puede registrar aquí: solo lo genera /recycling/deposits.
+         *     2. Comprueba que el emisor es la entidad del usuario autenticado (activa, roles leídos de la BD).
+         *     3. Comprueba que hay **un** `ObjectEvent` y que su `epcList` es **solo** el `productId` de este DPP
+         *        (un evento por envase).
+         *     4. Deduce el tipo de evento de `bizStep` + `disposition` (tabla del README; combinación desconocida → 400)
+         *        y comprueba que alguno de los roles de la entidad lo permite (→ 403). Si solo lo permite el rol
+         *        MANUFACTURER, el DPP tiene que ser suyo (ajeno → 404).
+         *     5. Comprueba la transición de estado (inválida → 409) y que `eventTime` no está en el futuro ni es
+         *        anterior al último evento del DPP (→ 400). Guarda el JWT tal cual; el mismo DTE o el mismo
+         *        `eventID` dos veces → 409.
+         *     El evento `RECYCLED` NO se puede registrar aquí (→ 403): solo lo genera /recycling/deposits.
          */
         post: operations["addDppEvent"];
         delete?: never;
@@ -355,6 +359,8 @@ export interface paths {
          * Abrir sesión de reciclaje en un punto limpio
          * @description Rol: CITIZEN. `pointId` debe ser una entidad con rol RECYCLING_POINT. La app escanea el QR del punto limpio y abre una sesión corta
          *     (p. ej. 5 min). Los depósitos que haga el punto durante la sesión se asocian al ciudadano.
+         *     Conviene cerrarla al terminar: mientras siga abierta, otro ciudadano que abra una sesión en el mismo
+         *     punto bloquea los depósitos (`MULTIPLE_OPEN_SESSIONS`).
          */
         post: operations["openRecyclingSession"];
         delete?: never;
@@ -394,10 +400,11 @@ export interface paths {
         put?: never;
         /**
          * Registrar un depósito (validación cruzada DPP + ML)
-         * @description Rol: RECYCLING_POINT (el punto debe ser el de la sesión). `productId` es el contenido
-         *     del QR tal cual (no se extrae nada de la URL: UNTP prohíbe suponer patrones de URL).
+         * @description Rol: RECYCLING_POINT. `productId` es el contenido del QR tal cual (no se extrae nada de la
+         *     URL: UNTP prohíbe suponer patrones de URL).
+         *     El ciudadano sale de la sesión abierta en este punto (el punto se deduce del token); no se
+         *     envía ningún id de sesión. Si no hay exactamente una abierta, 409 y no se registra nada.
          *     Reglas de aceptación:
-         *     - Sesión abierta y no expirada.
          *     - Existe un DPP con ese `credentialSubject.id` y su credencial verifica.
          *     - Fabricante activo.
          *     - DPP no está ya en estado `RECYCLED` (anti-doble reciclaje).
@@ -411,7 +418,7 @@ export interface paths {
          *
          *     Si se acepta: estado → `RECYCLED`, la plataforma emite y firma el DTE de reciclaje, y se pide a PT5
          *     registrar el reciclaje y emitir la recompensa (asíncrono, `reward.status = PENDING`).
-         *     Un rechazo NO es un error HTTP: devuelve 201 con `result = REJECTED` y los motivos.
+         *     Un rechazo NO es un error HTTP: devuelve 201 con `result = REJECTED` y todos los motivos.
          */
         post: operations["createDeposit"];
         delete?: never;
@@ -733,8 +740,6 @@ export interface components {
             modelVersion: string;
         };
         DepositCreate: {
-            /** Format: uuid */
-            sessionId: string;
             /**
              * Format: uri
              * @description Contenido del QR leído por PT1, sin transformar
@@ -745,7 +750,7 @@ export interface components {
             imageRef?: string;
         };
         /** @enum {string} */
-        RejectionReason: "SESSION_INVALID" | "DPP_NOT_FOUND" | "CREDENTIAL_INVALID" | "MANUFACTURER_INACTIVE" | "ALREADY_RECYCLED" | "TYPE_MISMATCH" | "LOW_CONFIDENCE" | "NOT_RECYCLABLE";
+        RejectionReason: "DPP_NOT_FOUND" | "CREDENTIAL_INVALID" | "MANUFACTURER_INACTIVE" | "ALREADY_RECYCLED" | "TYPE_MISMATCH" | "LOW_CONFIDENCE" | "NOT_RECYCLABLE";
         Deposit: {
             /** Format: uuid */
             depositId: string;
@@ -1229,6 +1234,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     createEntity: {
@@ -1675,8 +1681,17 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
+            /** @description El ciudadano ya tiene una sesión abierta. El campo `sessionId` del problema indica cuál, para poder cerrarla. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     closeRecyclingSession: {
@@ -1690,7 +1705,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sesión cerrada */
+            /** @description Sesión cerrada (también si ya lo estaba) */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -1698,6 +1713,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -1705,7 +1721,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Evita duplicar depósitos si el nodo reintenta la petición. */
+                /** @description Evita duplicar depósitos si el nodo reintenta la petición. Reutilizarla con otros datos da 422. */
                 "Idempotency-Key": string;
             };
             path?: never;
@@ -1728,7 +1744,29 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            /**
+             * @description No hay exactamente una sesión abierta en este punto, así que no se sabe de qué ciudadano es
+             *     el envase. No se registra nada. El campo `code` del problema indica el caso:
+             *     `NO_OPEN_SESSION` o `MULTIPLE_OPEN_SESSIONS`.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["ValidationError"];
+            /** @description La plataforma no tiene clave para firmar el DTE de reciclaje. No se registra nada; se puede reintentar. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getDeposit: {

@@ -50,7 +50,17 @@ export function ScanPage() {
     setError(null)
     setStep('opening')
     try {
-      const s = await openRecyclingSession(pointId)
+      let s: RecyclingSession
+      try {
+        s = await openRecyclingSession(pointId)
+      } catch (err) {
+        // A session left open (e.g. the page was reloaded) blocks a new one. PT2 says which
+        // one it is: close it and try once more.
+        const stale = err instanceof ApiError && err.status === 409 ? err.problem.sessionId : undefined
+        if (typeof stale !== 'string') throw err
+        await closeRecyclingSession(stale)
+        s = await openRecyclingSession(pointId)
+      }
       setSession(s)
       setPoint(await getEntity(s.pointId).catch(() => null))
       setStep('session')

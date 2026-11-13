@@ -8,14 +8,16 @@ The app also shows the citizen's deposit history and the nearest recycling point
   team's *EcoChain DPP API* (OpenAPI 3.1, aligned with UNTP). The webapp reads it in place and
   keeps no copy.
 - **Backend:** a Go bridge (`backend/`) between the app and
-  [`pt2-dpp-api`](../pt2-dpp-api/backend). It forwards what PT2 implements and answers the
-  operations PT2 doesn't have yet itself. The ML module will plug in here later.
+  [`pt2-dpp-api`](../pt2-dpp-api/backend). It forwards every operation the app uses to PT2,
+  unchanged. The ML module will plug in here later.
 - **Frontend:** React + TypeScript + Vite + Tailwind CSS (`frontend/`). The API types are
   generated from the contract.
 - **Mock API:** [Stoplight Prism](https://stoplight.io/open-source/prism) serves the contract
   with the demo data in [`frontend/mock/examples.yaml`](frontend/mock/examples.yaml).
 
-Demo login: **`demo@upc.edu` / `demo`** with `./deploy.sh`. With the mock, any credentials work.
+Demo login: **`calvocalvet@ecochain.local` / `CalvoCalvet-Demo-2026`** with `./deploy.sh` (PT2's
+demo citizen; all demo users are in [PT2's README](../pt2-dpp-api/backend/README.md#usuarios-de-prueba)).
+With the mock, any credentials work.
 
 ## Run everything with Docker (one command)
 
@@ -23,23 +25,24 @@ Requires Docker. From `webapp/`:
 
 ```bash
 ./deploy.sh          # builds and starts PT2 (database + API), the bridge and the app
-                     # → http://localhost:8081, demo user demo@upc.edu / demo
+                     # → http://localhost:8081
 ./deploy.sh logs     # follow the logs (or: ./deploy.sh logs api)
 ./deploy.sh status   # list the containers
-./deploy.sh down     # stop everything (PT2's database is not kept)
+./deploy.sh down     # stop everything (PT2's database stays in the pgdata volume)
 ```
 
 It uses PT2's own `pt2-dpp-api/backend/docker-compose.yml` unchanged. `pt2-api.override.yml`
-only gives their database more time to start and restarts their API if it starts too early. It
-also publishes PT2's ports 5432 and 8000, so stop anything else using them first.
+gives their database more time to start, restarts their API if it starts too early, and sets
+`FORWARDED_ALLOW_IPS` so PT2 sees each citizen's IP behind the bridge. It also publishes PT2's
+ports 5432 and 8000, so stop anything else using them first.
 
-The demo user is written straight into PT2's database, because registering through the app
-requires a password of 10+ characters. Logging in is still checked by PT2. Running
-`./deploy.sh` again rebuilds what changed and keeps the user.
+PT2's migrations create the demo users, and the database is kept between runs (volume
+`pgdata`). To start from an empty database: `docker compose -f docker-compose.yml down -v`.
 
-What works today: register, log in, profile and wallet (PT2), scanning a point and its
-countdown. The history stays empty and the balance shows "—" until PT2 implements deposits
-and PT5 the rewards.
+Everything goes to PT2: register, log in, profile and wallet, recycling sessions and the deposit
+history. To open a session you need an entity with the `RECYCLING_POINT` role; PT2's demo data
+doesn't create one, so an admin (La_Coordi) has to register it with `POST /v1/entities`. The
+balance shows "—" until PT5 issues the rewards.
 
 ## Run locally (for development)
 
@@ -87,9 +90,8 @@ cd webapp/backend && go run ./cmd/server                              # terminal
 cd webapp/frontend && npm run dev:api                                 # terminal 3: app on :5173
 ```
 
-Register a user in the app first: logins are PT2's, with real passwords. Until PT2 adds
-deposits and recycling sessions, the bridge answers those itself. The history is empty, and a
-session opens but isn't stored. See [`backend/README.md`](backend/README.md).
+Log in with PT2's demo citizen (see above) or register a user in the app. See
+[`backend/README.md`](backend/README.md).
 
 Use `API_TARGET=http://host:port npm run dev:api` to point the app at another address.
 
@@ -125,8 +127,8 @@ Use `API_TARGET=http://host:port npm run dev:api` to point the app at another ad
 - **Not in the contract:** change email, change password, and logout (the app logs out by
   deleting its tokens on the device).
 - **Login limit behind the bridge:** PT2 allows 5 logins per minute per IP. Every request reaches
-  PT2 from the bridge, so the limit is shared by all users until PT2 trusts `X-Forwarded-For`
-  (see `backend/README.md`).
+  PT2 from the bridge, so PT2 has to trust the bridge's `X-Forwarded-For`
+  (`FORWARDED_ALLOW_IPS`, see `backend/README.md`) or the limit is shared by all users.
 
 ## Changing the logo
 

@@ -3,15 +3,12 @@
 The citizen web app talks only to this server. It sits between the app and
 [`pt2-dpp-api`](../../pt2-dpp-api/backend) and serves `/v1` on port 8080:
 
-- **Forwarded to PT2, unchanged:** `/v1/auth/*`, `GET`/`PATCH /v1/users/me`, `/v1/entities*`,
-  `/v1/platform/*`, `/v1/dpp*`. The method, path, query, headers (including the user's
-  `Authorization`), body, status and response pass through as they are. Login, roles and
-  validation are PT2's.
-- **Answered here, because PT2 doesn't have them yet:**
-  - `GET /v1/users/me/deposits` returns an empty page.
-  - `POST /v1/recycling/sessions` hands out a 5-minute session, which isn't stored anywhere.
-  - `DELETE /v1/recycling/sessions/{id}` returns 204.
+- **Forwarded to PT2, unchanged:** `/v1/auth/*`, `GET`/`PATCH /v1/users/me`,
+  `GET /v1/users/me/deposits`, `/v1/entities*`, `/v1/platform/*`, `/v1/dpp*` and
+  `/v1/recycling/*`. The method, path, query, headers (including the user's `Authorization`),
+  body, status and response pass through as they are. Login, roles and validation are PT2's.
 - **PT2 not reachable:** `503` `application/problem+json`.
+- **Anything else:** `404`.
 
 ## Run
 
@@ -28,20 +25,20 @@ go test ./...
 | `PT2_API_URL` | `http://localhost:8000` | pt2-dpp-api: scheme and host only, without `/v1` |
 | `UPSTREAM_TIMEOUT` | `5s` | How long to wait for PT2 to start answering |
 
-## Known issue: PT2's login limit
+## PT2's login limit and `FORWARDED_ALLOW_IPS`
 
 PT2 limits logins to 5 per minute per IP address. Behind the bridge, every request reaches PT2
-from the bridge's address, so that limit applies to all citizens together: the 6th login in a
-minute from anyone gets `429`. The bridge sends the citizen's address in `X-Forwarded-For`, but
-PT2 only uses it if uvicorn trusts the bridge (`--forwarded-allow-ips`). PT2's README already
-lists that as pending. Raise it with PT2; don't change their code from here.
+from the bridge's address. The bridge sends the citizen's address in `X-Forwarded-For`, and PT2
+uses it only if uvicorn trusts the bridge: set `FORWARDED_ALLOW_IPS` on PT2's API to the
+bridge's network. `../pt2-api.override.yml` sets it to `172.16.0.0/12` (Docker's networks).
+Without it, the limit applies to all citizens together: the 6th login in a minute from anyone
+gets `429`.
 
 ## Changing what goes where
 
 The route table is `routes()` in `internal/api/server.go`.
 
-- **When PT2 implements an operation,** for example recycling sessions, move its pattern from
-  the local list to `pt2Routes`, then delete the local handler.
+- **When the app needs another PT2 operation,** add its pattern to `pt2Routes`.
 - **To add the ML module:**
   1. Add its URL to `internal/config`.
   2. Create a proxy for it with `newProxy`, as for PT2.
@@ -51,7 +48,6 @@ The route table is `routes()` in `internal/api/server.go`.
 
 ```
 cmd/server/        main: config → bridge → HTTP server
-internal/api/      route table, PT2 proxy, local handlers (deposits, recycling sessions)
+internal/api/      route table, PT2 proxy
 internal/config/   environment variables
-internal/model/    JSON shapes of the operations answered here
 ```
