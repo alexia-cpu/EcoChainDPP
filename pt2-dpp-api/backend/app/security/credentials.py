@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
 import dpp_vc  # noqa: E402
 
 DPP_SCHEMA = json.loads(dpp_vc.DEFAULT_SCHEMA.read_text(encoding="utf-8"))
+DTE_SCHEMA = json.loads(dpp_vc.DTE_SCHEMA.read_text(encoding="utf-8"))
 _ENTITY_DID_PREFIX = dpp_vc.did_for_entity("")
 _MAX_ERROR_LENGTH = 300  # los mensajes de jsonschema copian el valor recibido
 
@@ -102,7 +103,7 @@ def _entity_id_from_did(did: str) -> str | None:
         return None
 
 
-def verify_dpp(session: Session, jwt: str, expected_issuer: str | None):
+def _verify(session: Session, jwt: str, expected_issuer: str | None, verifier, schema: dict, checks_cls):
     """Devuelve (checks, vc | None, errores). Una credencial mala nunca lanza excepción.
 
     Un fallo de la BD sí se propaga (→ 500): no es lo mismo "el DID no existe" que "no lo he
@@ -124,13 +125,27 @@ def verify_dpp(session: Session, jwt: str, expected_issuer: str | None):
         return entity_did_document(entity)
 
     try:
-        checks, vc, errors = dpp_vc.verify_vc_jwt(jwt, resolve, DPP_SCHEMA, expected_issuer)
+        checks, vc, errors = verifier(jwt, resolve, schema, expected_issuer)
     except Exception:
         # dpp_vc da por hecho que el JSON tiene la forma esperada, y aquí llega lo que mande
         # cualquiera: {"credentialSubject": "x"}, massFraction de texto, kid numérico...
         if db_failure:
             raise db_failure[0] from None
-        return dpp_vc.Checks(), None, ["La credencial no tiene la estructura esperada"]
+        return checks_cls(), None, ["La credencial no tiene la estructura esperada"]
     if db_failure:
         raise db_failure[0]
     return checks, vc, [e[:_MAX_ERROR_LENGTH] for e in errors]
+
+
+def verify_dpp(session: Session, jwt: str, expected_issuer: str | None):
+    """Verifica un DPP (seguridad.md §1.2). Ver _verify."""
+    return _verify(session, jwt, expected_issuer, dpp_vc.verify_vc_jwt, DPP_SCHEMA, dpp_vc.Checks)
+
+
+def verify_dte(session: Session, jwt: str, expected_issuer: str):
+    """Verifica un evento de trazabilidad (DTE) que sube una entidad. Ver _verify.
+
+    Solo se resuelven DID de entidad: un DTE firmado por la plataforma (reciclaje) no se puede
+    subir desde fuera, porque _entity_id_from_did no reconoce su DID.
+    """
+    return _verify(session, jwt, expected_issuer, dpp_vc.verify_dte_jwt, DTE_SCHEMA, dpp_vc.DteChecks)

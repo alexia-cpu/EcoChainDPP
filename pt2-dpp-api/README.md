@@ -3,7 +3,7 @@
 Diseño **v0.4.0** del Digital Product Passport y de la API REST, alineado con
 **UN Transparency Protocol (UNTP) v0.8.0** — https://untp.unece.org/docs/specification/ —
 y con los requisitos del reglamento europeo **ESPR** (ver `docs/espr-mapping.md`).
-Responsable: Gabriel Calvo. Estado: **API implementada** (autenticación, entidades, DPP y reciclaje; ver `backend/README.md`), con la blockchain simulada. Faltan los eventos de la cadena de suministro y la integración con PT5 (sección 11).
+Responsable: Gabriel Calvo. Estado: **API implementada** (autenticación, entidades, DPP, eventos del ciclo de vida y reciclaje; ver `backend/README.md`), con la blockchain simulada. Falta `PATCH /entities/{id}` y la integración con PT5 (sección 11).
 
 ## Objetivos de la semana (planificación PT7) → dónde está cada cosa
 
@@ -34,7 +34,7 @@ pt2-dpp-api/
 ├── tools/build_api.py                Genera dist/ (empaqueta, añade ejemplos, valida)
 ├── docs/espr-mapping.md              Requisitos del ESPR (UE) → campos del modelo
 ├── docs/seguridad.md                 Plan de seguridad: firmas, autenticación, matriz de permisos
-└── examples/                         DPP v1 y v2 y eventos DTE (envío y reciclaje), en JSON y firmados; claves de demo
+└── examples/                         DPP v1 y v2 y eventos DTE (envío, recepción, venta y reciclaje), en JSON y firmados; claves de demo
 ```
 
 ## 1. Qué hemos tomado de UNTP
@@ -96,8 +96,8 @@ y que la transición de estado es válida.
 | `REUSED` | `SOLD` | `REUSED` | `https://api.ecochain.local/voc/bizstep/refilling` | `active` | MANUFACTURER |
 | `RECYCLED` | cualquiera excepto `RECYCLED` | `RECYCLED` (final) | `collecting` | `recycled` | Solo vía `/recycling/deposits` |
 
-`bizStep`/`disposition` vienen del GS1 CBV; `recycled` es una extensión que UNTP menciona para resultados de recuperación. **Mapeo provisional:** revisarlo contra el CBV antes de implementar.
-Ejemplos firmados: `examples/dte-shipped-example.vc.jwt` (lo firma el fabricante, que también tiene rol LOGISTICS) y `examples/dte-recycled-example.vc.jwt` (lo firma la plataforma).
+`bizStep`/`disposition` vienen del GS1 CBV; `recycled` es una extensión que UNTP menciona para resultados de recuperación. Implementado así en `backend/app/routers/lifecycle.py`: se comparan los nombres cortos (`shipping`, no la URI completa del CBV); otra combinación → 400. Además, un fabricante solo registra eventos sobre sus DPP (salvo que su entidad también tenga el rol que permite el evento) y `eventTime` no puede ser anterior al último evento del DPP.
+Ejemplos firmados, todos del mismo envase (`6f1c2b8e-…`): `dte-shipped-example` (envío, 14/10; lo firma el fabricante Hacendado, que también tiene rol LOGISTICS), `dte-received-example` (recepción, 15/10) y `dte-sold-example` (venta, 16/10), los dos firmados por la tienda Supermercats Cal Jordi, y `dte-recycled-example` (lo firma la plataforma). **Para la demo, súbelos en este orden**, después de `dpp-example.vc.jwt`: envío → recepción → venta. Desordenados, la API responde `409` (transición inválida), y es lo correcto.
 
 ## 6. Flujo de reciclaje (validación cruzada)
 
@@ -127,7 +127,7 @@ python3 tools/dpp_vc.py issue --key mis-claves/<uuid>.private.jwk --vc mi-dpp.vc
 
 Comprobado:
 - El DPP de ejemplo verifica (cabecera, DID, firma, esquema, emisor = fabricante, fracciones de masa, validez).
-- Los dos DTE de ejemplo verifican; si se cambia el `bizStep` falla la firma, y si el emisor no es la entidad que lo sube falla `issuerIsActor`.
+- Los cuatro DTE de ejemplo verifican, y la API acepta la cadena completa tal cual (`test_example_chain_is_accepted_byte_by_byte`); si se cambia el `bizStep` falla la firma, y si el emisor no es la entidad que lo sube falla `issuerIsActor`.
 - Cambiar un solo campo del payload, o verificar con otra clave, hace fallar la firma.
 - La firma ES256K es recuperable con `ecrecover` sobre `sha256(cabecera.payload)` probando `v = 27/28`: devuelve la dirección del DID document. **PT5 puede verificar DPP on-chain con esto.**
 - `schema.sql` carga en PostgreSQL 16; los triggers impiden modificar o borrar versiones de una credencial, tener dos versiones vigentes, borrar eventos y aceptar dos veces el mismo envase. También rechaza entidades sin roles o con roles repetidos, un DPP de una entidad que no es fabricante, una sesión en una entidad que no es punto limpio y un evento cuyo emisor no es quien actúa.
@@ -155,7 +155,7 @@ Plan detallado, con la matriz de permisos por rol, en **`docs/seguridad.md`**.
 
 - **Perfil más estricto:** exigimos campos que en UNTP son opcionales (`itemNumber`, `batchNumber`, `packaging`, `relatedParty` con fabricante, `characteristics`). Un DPP nuestro sigue siendo válido para UNTP.
 - **DID alojado por la plataforma** en lugar de en el dominio de cada fabricante (UNTP lo permite, pero recomienda dominio propio).
-- **Un evento por DTE:** UNTP permite agrupar varios eventos en una credencial; la API acepta uno para simplificar.
+- **Un evento por DTE y un envase por evento:** UNTP permite agrupar varios eventos en una credencial y varios envases en un evento; la API acepta uno de cada para simplificar (y porque el digest de cada DTE es único en la BD).
 - **DTE de reciclaje firmado por la plataforma** y no por el punto limpio, porque es la API quien valida el depósito.
 - **Códigos de material propios** (`api.ecochain.local/voc/material`); UNTP sugiere clasificaciones reconocidas.
 - **Hosts `.local`**: provisionales hasta tener los dominios del despliegue en la FIB.
@@ -166,13 +166,12 @@ Plan detallado, con la matriz de permisos por rol, en **`docs/seguridad.md`**.
 - **PT5 (Lucas):** contrato `EcoChainRegistry` hecho (`pt5-blockchain/`): anclaje con `ecrecover`, una cuenta on-chain por empresa, ERC-20 `ECO` y 10 por reciclaje. Integración en `docs/interfaces.md` §2. Pendiente: qué es `version` y qué valores tiene `stepType`, ciudadano sin wallet, y red de la demo (ahora Hardhat local; el DID document dice Sepolia, chainId 11155111).
 - **PT3 (Alèxia):** la API (`ghcr.io/alexia-cpu/ecochaindpp-api`) y PostgreSQL 16 ya se despliegan en VM2 con Podman (`docker-compose.yml` y `scripts/deploy.sh` de la raíz). En su `.env.production`: `DATABASE_URL`, `JWT_SECRET`, `PLATFORM_PRIVATE_JWK`, `CORS_ALLOWED_ORIGINS` con el dominio de la web app y `FORWARDED_ALLOW_IPS` con la IP o red del proxy que hay delante de la API (límite de intentos por IP). Pendiente: comprobar qué IP ve la API detrás del proxy, desplegar el Identity Resolver (servicio aparte) y los dominios definitivos.
 - **PT4 (Cristian):** generar el cliente de la web app (TypeScript) desde `dist/openapi.bundled.yaml` (comando en `mock/README.md` §4) e ir pasando del mock a la API real; mostrar el DPP a partir de `decoded`. Pantallas según `roles` del usuario (ciudadano / entidad), con un botón para terminar la sesión de reciclaje (`docs/seguridad.md` §4). Pendiente de confirmar quién firma en la demo: la propuesta es que firme el script `tools/dpp_vc.py` y la web app suba el `.vc.jwt`.
-- **Todos:** el contrato no permite crear el primer ADMIN ni usuarios de entidad. Resuelto con la migración `0002`, que crea los usuarios de la demo en cualquier BD donde arranque la API (credenciales de prueba en `backend/README.md`).
+- **Todos:** el contrato no permite crear el primer ADMIN ni usuarios de entidad. Resuelto con las migraciones `0002` y `0003` (la tienda Supermercats Cal Jordi), que crean los usuarios de la demo en cualquier BD donde arranque la API (credenciales de prueba en `backend/README.md`).
 
 ## 11. Próximos pasos
 
-Hecho: esqueleto FastAPI + Alembic, autenticación y roles, entidades + `did.json`, DPP, Identity Resolver, flujo de reciclaje con la blockchain simulada, historial público de eventos, CORS, IP real detrás del proxy (`FORWARDED_ALLOW_IPS`), usuarios de la demo (migración `0002`) y tests de cada regla de rechazo y de verificación.
+Hecho: esqueleto FastAPI + Alembic, autenticación y roles, entidades + `did.json`, DPP, Identity Resolver, flujo de reciclaje con la blockchain simulada, eventos de la cadena de suministro (`POST /dpp/{id}/events`) e historial público, CORS, IP real detrás del proxy (`FORWARDED_ALLOW_IPS`), usuarios de la demo (migraciones `0002` y `0003`) y tests de cada regla de rechazo y de verificación.
 
-1. Eventos de la cadena de suministro: `POST /dpp/{id}/events` (DTE firmados, con la máquina de estados). `GET /dpp/{id}/events` ya está (historial público).
-2. `PATCH /entities/{id}`.
-3. `BlockchainGateway` (`web3.py`) contra el contrato de Lucas, cuando esté desplegado en una red compartida. Hasta entonces, la recompensa se queda en `PENDING`.
-4. Conectar el Identity Resolver con la API.
+1. `PATCH /entities/{id}`.
+2. `BlockchainGateway` (`web3.py`) contra el contrato de Lucas, cuando esté desplegado en una red compartida. Hasta entonces, la recompensa se queda en `PENDING`.
+3. Conectar el Identity Resolver con la API.

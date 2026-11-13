@@ -330,20 +330,36 @@ def create_deposit(session: Session, idempotency_key: str, session_id: str, prod
            "reward_amount": reward_amount}).scalar_one()
 
 
-def record_recycling(session: Session, event_id: str, dpp_id: str, point_id: str, issuer_did: str,
-                     previous_status: str, jwt: str, digest: str, epcis_event: dict, occurred_at,
-                     read_point: str) -> None:
-    """Evento RECYCLED (append-only) y estado del DPP. El llamante tiene el DPP bloqueado."""
+def record_lifecycle_event(session: Session, event_id: str, dpp_id: str, event_type: str, actor_id: str,
+                           issuer_did: str, previous_status: str, new_status: str, jwt: str, digest: str,
+                           epcis_event: dict, occurred_at, read_point: str) -> None:
+    """Evento del ciclo de vida (append-only) y nuevo estado del DPP. El llamante tiene el DPP bloqueado."""
     session.execute(text("""
         INSERT INTO lifecycle_events (event_id, dpp_id, type, actor_entity_id, issuer_did, previous_status,
                                       new_status, credential_jwt, credential_digest, epcis_event,
                                       occurred_at, read_point)
-        VALUES (CAST(:event AS uuid), CAST(:dpp AS uuid), 'RECYCLED', CAST(:actor AS uuid), :issuer,
-                CAST(:previous AS lifecycle_status), 'RECYCLED', :jwt, :digest,
+        VALUES (CAST(:event AS uuid), CAST(:dpp AS uuid), CAST(:type AS lifecycle_event), CAST(:actor AS uuid),
+                :issuer, CAST(:previous AS lifecycle_status), CAST(:new AS lifecycle_status), :jwt, :digest,
                 CAST(:epcis AS jsonb), :occurred_at, :read_point)
-    """), {"event": event_id, "dpp": dpp_id, "actor": point_id, "issuer": issuer_did,
-           "previous": previous_status, "jwt": jwt, "digest": digest,
+    """), {"event": event_id, "dpp": dpp_id, "type": event_type, "actor": actor_id, "issuer": issuer_did,
+           "previous": previous_status, "new": new_status, "jwt": jwt, "digest": digest,
            "epcis": json.dumps(epcis_event), "occurred_at": occurred_at, "read_point": read_point})
     session.execute(text("""
-        UPDATE dpps SET status = 'RECYCLED', updated_at = now() WHERE dpp_id = CAST(:id AS uuid)
-    """), {"id": dpp_id})
+        UPDATE dpps SET status = CAST(:status AS lifecycle_status), updated_at = now()
+        WHERE dpp_id = CAST(:id AS uuid)
+    """), {"id": dpp_id, "status": new_status})
+
+
+def record_recycling(session: Session, event_id: str, dpp_id: str, point_id: str, issuer_did: str,
+                     previous_status: str, jwt: str, digest: str, epcis_event: dict, occurred_at,
+                     read_point: str) -> None:
+    """Evento RECYCLED y estado del DPP. El llamante tiene el DPP bloqueado."""
+    record_lifecycle_event(session, event_id, dpp_id, "RECYCLED", point_id, issuer_did, previous_status,
+                           "RECYCLED", jwt, digest, epcis_event, occurred_at, read_point)
+
+
+def last_event_time(session: Session, dpp_id: str):
+    """eventTime del último evento del DPP (None si no tiene)."""
+    return session.execute(text("SELECT max(occurred_at) FROM lifecycle_events WHERE dpp_id = CAST(:id AS uuid)"),
+                           {"id": dpp_id}).scalar_one()
+

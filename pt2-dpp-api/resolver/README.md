@@ -10,7 +10,7 @@ Servicio al que apunta el QR de cada envase (`https://id.ecochain.local/dpp/{ite
 | `GET /health` | `200 {"status":"ok"}` (para Kubernetes) |
 | Id que no es un UUID, o `linkType` desconocido | `404` |
 
-El resolver **no verifica nada**: solo indica dónde están las credenciales. De momento construye los enlaces a partir del id. Cuando exista la API, comprobará que el envase existe.
+El resolver **no verifica nada**: solo indica dónde están las credenciales. De momento construye los enlaces a partir del id, sin consultar la API (ya implementada): conectarlo para que compruebe que el envase existe está pendiente.
 
 ## Docker
 

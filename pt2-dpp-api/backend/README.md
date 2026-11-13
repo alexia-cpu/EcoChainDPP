@@ -1,15 +1,15 @@
 # EcoChain DPP API (PT2 + PT6)
 
 Implementación de la API REST definida en `../api/openapi.yaml`, con FastAPI + PostgreSQL.
-Estado: `GET /health`, base de datos con migraciones, **autenticación** (issue 8, PT6), **entidades + DPP** (issue 9) y **reciclaje** (issue 11):
+Estado: `GET /health`, base de datos con migraciones, **autenticación** (issue 8, PT6), **entidades + DPP** (issue 9), **ciclo de vida** (issue 10) y **reciclaje** (issue 11):
 
 - `POST /v1/auth/register`, `/v1/auth/login`, `/v1/auth/refresh`, `GET/PATCH /v1/users/me`
 - `POST /v1/entities`, `GET /v1/entities/{id}`, `GET /v1/entities/{id}/did.json`, `GET /v1/platform/did.json`
 - `POST/GET /v1/dpp`, `GET /v1/dpp/{id}`, `POST/GET /v1/dpp/{id}/versions`, `GET /v1/dpp/{id}/versions/{v}`, `POST /v1/dpp/{id}/verify`
 - `POST /v1/recycling/sessions`, `DELETE /v1/recycling/sessions/{id}`, `POST /v1/recycling/deposits`, `GET /v1/recycling/deposits/{id}`, `GET /v1/users/me/deposits`
-- `GET /v1/dpp/{id}/events`: historial público del ciclo de vida (DTE firmados; de momento, el de reciclaje)
+- `GET /v1/dpp/{id}/events` (historial público) y `POST /v1/dpp/{id}/events` (eventos de la cadena de suministro: DTE firmados por la entidad que actúa, con la máquina de estados de `../README.md` §5)
 
-Aún no están `PATCH /v1/entities/{id}` ni el registro de eventos de la cadena de suministro, `POST /v1/dpp/{id}/events` (los números de issue son los de `../docs/issues-github.md`, no los de GitHub).
+Aún no está `PATCH /v1/entities/{id}` (los números de issue son los de `../docs/issues-github.md`, no los de GitHub).
 
 ```
 backend/
@@ -19,12 +19,12 @@ backend/
 ├── app/errors.py        Errores RFC 9457 (application/problem+json), sin trazas
 ├── app/schemas.py       Modelos de entrada/salida (copian el contrato; extra = 422)
 ├── app/repository.py    Consultas SQL (parametrizadas)
-├── app/routers/         Un router por tag del contrato: auth, users, entities, platform, dpp, recycling
+├── app/routers/         Un router por tag del contrato: auth, users, entities, platform, dpp, lifecycle, recycling
 ├── app/security/        PT6: passwords.py (argon2id), tokens.py (JWT + refresh),
 │                        ratelimit.py (429 en el login), deps.py (rol → 403, token → 401),
 │                        credentials.py (verificación de firmas: reutiliza ../tools/dpp_vc.py)
-├── migrations/          Alembic. 0001 aplica ../db/schema.sql tal cual (una sola fuente del esquema); 0002 crea los usuarios de la demo
-├── tests/               pytest
+├── migrations/          Alembic. 0001 aplica ../db/schema.sql tal cual (una sola fuente del esquema); 0002 y 0003 crean los usuarios de la demo
+├── tests/               pytest (uno por regla: test_auth, test_entities_dpp, test_supply_chain, test_recycling…)
 ├── Dockerfile           Imagen ecochain-api (contexto: pt2-dpp-api/)
 └── docker-compose.yml   Desarrollo local: PostgreSQL 16 + API
 ```
@@ -83,6 +83,29 @@ curl -X POST http://localhost:8000/v1/dpp -H "Authorization: Bearer $TOKEN" \
 - `GET /v1/dpp`: un fabricante puro solo ve sus DPP; una entidad con otro rol además, todos (`seguridad.md` §2.3).
 - Blockchain aún sin integrar: `anchorTxHash` y `onChainAnchorMatches` son `null`.
 
+## Ciclo de vida: eventos DTE (resumen; detalle en `../README.md` §5 y `../api/openapi.yaml`)
+
+El estado del envase (enviado, recibido, vendido, rellenado) cambia con **eventos firmados**: la entidad que
+actúa firma un DTE (un `ObjectEvent` de EPCIS 2.0 dentro de una credencial) y lo sube **ya firmado** a
+`POST /v1/dpp/{id}/events` (`Content-Type: application/vc+jwt`), igual que un DPP.
+
+```bash
+python3 pt2-dpp-api/tools/dpp_vc.py issue --key <clave>.private.jwk --vc evento.vc.json --out evento.vc.jwt
+curl -X POST http://localhost:8000/v1/dpp/$DPP_ID/events -H "Authorization: Bearer $TOKEN" \
+     -H "Content-Type: application/vc+jwt" --data-binary @evento.vc.jwt
+curl http://localhost:8000/v1/dpp/$DPP_ID/events        # historial, público
+```
+
+- El tipo de evento sale de `bizStep` + `disposition` (tabla del README §5); otra combinación → `400`.
+- Credencial inválida o firmada por otra entidad → `400` con `checks`. Un evento por credencial, y su
+  `epcList` solo puede contener este envase.
+- Roles leídos de la BD: si ninguno permite el evento → `403`. Un fabricante puro solo actúa sobre sus DPP
+  (ajeno → `404`); una entidad que también es LOGISTICS puede enviar los de cualquiera.
+- Transición inválida (p. ej. vender algo que está en camino, o cualquier evento tras `RECYCLED`) → `409`.
+- `eventTime` en el futuro o anterior al último evento del DPP → `400`. El mismo DTE o el mismo `eventID` dos veces → `409`.
+- El reciclaje (`collecting` / `recycled`) no se puede subir aquí (`403`): lo genera la plataforma en `POST /v1/recycling/deposits`.
+- Se bloquea la fila del DPP mientras se evalúa: dos eventos simultáneos no pueden partir del mismo estado.
+
 ## Reciclaje (resumen; detalle en `../docs/interfaces.md` §1 y `../api/openapi.yaml`)
 
 1. El ciudadano abre una sesión en el punto limpio (`POST /v1/recycling/sessions {pointId}`): 5 min y solo una abierta.
@@ -117,7 +140,7 @@ Los datos de PostgreSQL viven en el volumen `pgdata`: **se conservan** al reinic
 ### Usuarios de prueba
 
 El contrato no permite crear el primer ADMIN ni usuarios de entidad (`POST /auth/register` solo
-crea ciudadanos), así que los crea la migración `0002` (`migrations/versions/0002_usuarios_demo.py`):
+crea ciudadanos), así que los crean las migraciones `0002` (`migrations/versions/0002_usuarios_demo.py`) y `0003` (la tienda, `0003_tienda_demo.py`):
 **aparecen solos en cualquier BD** donde arranque la API (cada uno en local, VM2), sin hacer nada.
 Si ya existen, no se tocan. **Credenciales solo de prueba**, no las uséis en nada real:
 
@@ -126,10 +149,19 @@ Si ya existen, no se tocan. **Credenciales solo de prueba**, no las uséis en na
 | La_Coordi | `coordi@ecochain.local` | `LaCoordi-Demo-2026` | `ADMIN` | `ADMIN` |
 | Hacendado | `fabricante@ecochain.local` | `Fabricante-Demo-2026` | `ENTITY` | `MANUFACTURER`, `LOGISTICS` |
 | CalvoCalvet | `calvocalvet@ecochain.local` | `CalvoCalvet-Demo-2026` | `CITIZEN` | `CITIZEN` |
+| CalJordi | `caljordi@ecochain.local` | `CalJordi-Demo-2026` | `ENTITY` | `RETAILER` |
 
 - El fabricante pertenece a la entidad **Hacendado** (`0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5`),
   con la clave pública de `examples/demo-keys/`: puede subir tal cual los DPP de `examples/`
-  (`POST /v1/dpp` con `Content-Type: application/vc+jwt` y `examples/dpp-example.vc.jwt` → `201`).
+  (`POST /v1/dpp` con `Content-Type: application/vc+jwt` y `examples/dpp-example.vc.jwt` → `201`), y
+  después el envío de ejemplo (`POST /v1/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12/events` con
+  `examples/dte-shipped-example.vc.jwt` → `201`, el DPP pasa a `IN_TRANSIT`). Como también es LOGISTICS,
+  puede registrar la recepción (`RECEIVED`).
+- La tienda es la entidad **Supermercats Cal Jordi** (`31c3ba83-5a6c-4083-9a37-d9a60bd266ed`, rol
+  `RETAILER`), con su clave en `examples/demo-keys/`: firma y sube la recepción (`RECEIVED`) y la venta
+  (`SOLD`). Cadena completa: Hacendado crea y envía → Cal Jordi recibe y vende → el punto limpio recicla.
+  Ya firmados en `examples/`: `dte-received-example.vc.jwt` y `dte-sold-example.vc.jwt` (con el token de CalJordi,
+  y después del envío).
 - Más ciudadanos: `POST /v1/auth/register` (contraseña de 10 caracteres o más).
 
 ## Tests

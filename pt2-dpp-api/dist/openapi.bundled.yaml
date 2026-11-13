@@ -711,10 +711,13 @@ paths:
       description: "Roles: MANUFACTURER, LOGISTICS, RETAILER. El cuerpo es un **Digital Traceability Event**\nde UNTP: una\
         \ credencial firmada por la entidad que actúa (`schemas/dte.schema.json`).\nEl servidor:\n1. Verifica la credencial\
         \ (cabecera, DID, firma, esquema, validez), igual que un DPP.\n2. Comprueba que el emisor es la entidad del usuario\
-        \ autenticado.\n3. Comprueba que hay **un** `ObjectEvent` y que su `epcList` contiene el `productId` de este DPP.\n\
-        4. Deduce el tipo de evento de `bizStep` + `disposition` (tabla del README) y comprueba que\n   alguno de los roles\
-        \ de la entidad lo permite.\n5. Comprueba la transición de estado (inválida → 409) y guarda el JWT tal cual.\nEl evento\
-        \ `RECYCLED` NO se puede registrar aquí: solo lo genera /recycling/deposits.\n"
+        \ autenticado (activa, roles leídos de la BD).\n3. Comprueba que hay **un** `ObjectEvent` y que su `epcList` es **solo**\
+        \ el `productId` de este DPP\n   (un evento por envase).\n4. Deduce el tipo de evento de `bizStep` + `disposition`\
+        \ (tabla del README; combinación desconocida → 400)\n   y comprueba que alguno de los roles de la entidad lo permite\
+        \ (→ 403). Si solo lo permite el rol\n   MANUFACTURER, el DPP tiene que ser suyo (ajeno → 404).\n5. Comprueba la transición\
+        \ de estado (inválida → 409) y que `eventTime` no está en el futuro ni es\n   anterior al último evento del DPP (→\
+        \ 400). Guarda el JWT tal cual; el mismo DTE o el mismo\n   `eventID` dos veces → 409.\nEl evento `RECYCLED` NO se\
+        \ puede registrar aquí (→ 403): solo lo genera /recycling/deposits.\n"
       parameters:
       - $ref: '#/components/parameters/DppId'
       requestBody:

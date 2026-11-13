@@ -494,12 +494,16 @@ paths:
         de UNTP: una credencial firmada por la entidad que actúa (`schemas/dte.schema.json`).
         El servidor:
         1. Verifica la credencial (cabecera, DID, firma, esquema, validez), igual que un DPP.
-        2. Comprueba que el emisor es la entidad del usuario autenticado.
-        3. Comprueba que hay **un** `ObjectEvent` y que su `epcList` contiene el `productId` de este DPP.
-        4. Deduce el tipo de evento de `bizStep` + `disposition` (tabla del README) y comprueba que
-           alguno de los roles de la entidad lo permite.
-        5. Comprueba la transición de estado (inválida → 409) y guarda el JWT tal cual.
-        El evento `RECYCLED` NO se puede registrar aquí: solo lo genera /recycling/deposits.
+        2. Comprueba que el emisor es la entidad del usuario autenticado (activa, roles leídos de la BD).
+        3. Comprueba que hay **un** `ObjectEvent` y que su `epcList` es **solo** el `productId` de este DPP
+           (un evento por envase).
+        4. Deduce el tipo de evento de `bizStep` + `disposition` (tabla del README; combinación desconocida → 400)
+           y comprueba que alguno de los roles de la entidad lo permite (→ 403). Si solo lo permite el rol
+           MANUFACTURER, el DPP tiene que ser suyo (ajeno → 404).
+        5. Comprueba la transición de estado (inválida → 409) y que `eventTime` no está en el futuro ni es
+           anterior al último evento del DPP (→ 400). Guarda el JWT tal cual; el mismo DTE o el mismo
+           `eventID` dos veces → 409.
+        El evento `RECYCLED` NO se puede registrar aquí (→ 403): solo lo genera /recycling/deposits.
       parameters:
         - $ref: '#/components/parameters/DppId'
       requestBody:

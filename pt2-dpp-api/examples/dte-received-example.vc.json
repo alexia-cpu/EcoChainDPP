@@ -1,0 +1,47 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://vocabulary.uncefact.org/untp/0.8.0/context/",
+    "https://ref.gs1.org/standards/epcis/2.0.0/epcis-context.jsonld"
+  ],
+  "type": [
+    "DigitalTraceabilityEvent",
+    "VerifiableCredential"
+  ],
+  "id": "https://api.ecochain.local/v1/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12/events/c4d5e6f7-1a2b-4c3d-8e4f-5a6b7c8d9e01",
+  "name": "Recepción — Agua mineral 500 ml (unidad 6f1c2b8e) llega a Supermercats Cal Jordi",
+  "issuer": {
+    "type": [
+      "Party"
+    ],
+    "id": "did:web:api.ecochain.local:v1:entities:31c3ba83-5a6c-4083-9a37-d9a60bd266ed",
+    "name": "Supermercats Cal Jordi"
+  },
+  "validFrom": "2026-10-15T08:00:00Z",
+  "credentialSubject": [
+    {
+      "type": "ObjectEvent",
+      "eventID": "urn:uuid:c4d5e6f7-1a2b-4c3d-8e4f-5a6b7c8d9e01",
+      "eventTime": "2026-10-15T10:00:00+02:00",
+      "eventTimeZoneOffset": "+02:00",
+      "epcList": [
+        "https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12"
+      ],
+      "action": "OBSERVE",
+      "bizStep": "receiving",
+      "disposition": "sellable_accessible",
+      "readPoint": {
+        "id": "https://id.ecochain.local/facility/cal-jordi-barcelona"
+      },
+      "bizLocation": {
+        "id": "https://id.ecochain.local/facility/cal-jordi-barcelona"
+      },
+      "sourceList": [
+        {
+          "type": "possessing_party",
+          "source": "did:web:api.ecochain.local:v1:entities:31c3ba83-5a6c-4083-9a37-d9a60bd266ed"
+        }
+      ]
+    }
+  ]
+}
