@@ -107,7 +107,7 @@ export function IdentifyPage() {
               className="flex-1 rounded-lg border border-slate-300 px-4 py-2.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
               Upload a photo instead
             </button>
-            <input ref={fileInput} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFile} />
+            <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={onFile} />
           </div>
         </div>
       </div>

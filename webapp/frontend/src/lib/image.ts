@@ -1,3 +1,11 @@
+/** The photo couldn't be drawn or encoded on this device (nothing was sent). */
+export class PhotoError extends Error {
+  constructor(message = 'Could not prepare the photo') {
+    super(message)
+    this.name = 'PhotoError'
+  }
+}
+
 const MAX_SIDE = 1280
 const JPEG_QUALITY = 0.85
 
@@ -12,8 +20,14 @@ export function toJpeg(source: CanvasImageSource, w: number, h: number): Promise
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
-  canvas.getContext('2d')!.drawImage(source, 0, 0, w, h)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return Promise.reject(new PhotoError())
+  try {
+    ctx.drawImage(source, 0, 0, w, h)
+  } catch {
+    return Promise.reject(new PhotoError())
+  }
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not encode the photo'))), 'image/jpeg', JPEG_QUALITY),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new PhotoError())), 'image/jpeg', JPEG_QUALITY),
   )
 }
