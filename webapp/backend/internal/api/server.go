@@ -61,7 +61,12 @@ func (s *Server) routes() {
 
 	// ML (PT1): the photo of a product → its DPP id and material classification.
 	if s.ML != nil {
-		s.mux.Handle("POST /v1/ml/identify", newProxy(s.ML, s.MLTimeout, s.Log))
+		ml := newProxy(s.ML, s.MLTimeout, s.Log)
+		s.mux.HandleFunc("POST /v1/ml/identify", func(w http.ResponseWriter, r *http.Request) {
+			// The user's PT2 token stays here: ML doesn't need it and must not be able to replay it.
+			r.Header.Del("Authorization")
+			ml.ServeHTTP(w, r)
+		})
 	} else {
 		s.mux.HandleFunc("POST /v1/ml/identify", func(w http.ResponseWriter, r *http.Request) {
 			writeProblem(w, http.StatusServiceUnavailable, "Service Unavailable", "ML not available")

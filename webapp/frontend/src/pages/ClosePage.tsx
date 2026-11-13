@@ -21,9 +21,11 @@ export function ClosePage() {
   const location = useLocation()
   // The ML classification comes from /identify. PT2 needs it, so without it (page reloaded or
   // opened directly) the photo has to be taken again.
-  const classification = (location.state as { classification?: Classification } | null)?.classification
-  // One key per screen: a retry after a network error must not register the deposit twice.
-  const [idempotencyKey] = useState(() => crypto.randomUUID())
+  const state = location.state as { classification?: Classification; idempotencyKey?: string } | null
+  const classification = state?.classification
+  // The key is created with the photo (/identify) and kept in the router state, which survives a
+  // reload: a retry or a reload never registers a second deposit for the same photo.
+  const [idempotencyKey] = useState(() => state?.idempotencyKey ?? crypto.randomUUID())
   const [dpp, setDpp] = useState<DppRecord | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)

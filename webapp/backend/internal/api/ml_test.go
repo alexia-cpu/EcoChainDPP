@@ -57,7 +57,8 @@ func TestMLIdentifyForwarded(t *testing.T) {
 	if rec.Body.String() != `{"dppId":"x"}` {
 		t.Fatalf("body %q", rec.Body.String())
 	}
-	if gotPath != "POST /v1/ml/identify" || gotType != ctype || gotAuth != "Bearer tok" || gotBody != sent {
+	// The user's PT2 token stays in the bridge: ML doesn't need it and must not be able to replay it.
+	if gotPath != "POST /v1/ml/identify" || gotType != ctype || gotAuth != "" || gotBody != sent {
 		t.Fatalf("ML saw %q %q %q (body equal: %v)", gotPath, gotType, gotAuth, gotBody == sent)
 	}
 }

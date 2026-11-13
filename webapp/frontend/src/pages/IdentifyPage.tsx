@@ -33,7 +33,9 @@ export function IdentifyPage() {
       const size = fitWithin(width, height)
       const photo = await toJpeg(source, size.width, size.height)
       const { dppId, classification } = await identifyProduct(photo)
-      if (isPoint) navigate(`/dpp/${encodeURIComponent(dppId)}/close`, { state: { classification } })
+      if (isPoint) navigate(`/dpp/${encodeURIComponent(dppId)}/close`, {
+        state: { classification, idempotencyKey: crypto.randomUUID() },
+      })
       else navigate(`/dpp/${encodeURIComponent(dppId)}`)
     } catch (err) {
       setError(identifyErrorMessage(err))

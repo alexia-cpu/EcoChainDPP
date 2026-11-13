@@ -87,7 +87,7 @@ treatment. Closing must be `createDeposit`, because it is the only way PT2 reach
 ```
 POST /v1/ml/identify        (on the ML service: same path the bridge receives)
 Content-Type: multipart/form-data, field "image" (JPEG)
-Authorization: the user's bearer token, forwarded as is (ML may ignore it)
+Authorization: not sent (the bridge drops the user's PT2 token)
 
 200 { "dppId": "<uuid>",
       "classification": { "materialCategory": "plastic", "confidence": 0.93, "modelVersion": "v1.1" } }

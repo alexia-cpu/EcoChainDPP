@@ -9,7 +9,7 @@ The citizen web app talks only to this server. It sits between the app and
   body, status and response pass through as they are. Login, roles and validation are PT2's.
 - **Forwarded to ML (PT1), unchanged:** `POST /v1/ml/identify`, the photo of a product
   (multipart, field `image`). ML answers `{ "dppId", "classification": { "materialCategory",
-  "confidence", "modelVersion" } }` or a problem. Without `ML_API_URL` the bridge answers `503`
+  "confidence", "modelVersion" } }` or a problem. The user's `Authorization` is **not** sent to ML. Without `ML_API_URL` the bridge answers `503`
   "ML not available". The ML service doesn't exist yet: this is the contract proposed to PT1.
 - **PT2 not reachable:** `503` `application/problem+json`.
 - **Anything else:** `404`.

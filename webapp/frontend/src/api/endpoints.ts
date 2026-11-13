@@ -69,9 +69,20 @@ export const createDeposit = (body: DepositCreate, idempotencyKey: string) =>
 export async function identifyProduct(image: Blob): Promise<IdentifyResult> {
   const form = new FormData()
   form.append('image', image, 'photo.jpg')
-  const result = await request<Partial<IdentifyResult> | undefined>('/ml/identify', { method: 'POST', body: form })
-  if (typeof result?.dppId !== 'string' || typeof result.classification !== 'object' || result.classification === null) {
+  const result = await request<{ dppId?: unknown; classification?: Record<string, unknown> | null } | undefined>(
+    '/ml/identify', { method: 'POST', body: form })
+  const c = result?.classification
+  if (typeof result?.dppId !== 'string' || !c || typeof c.materialCategory !== 'string'
+    || typeof c.confidence !== 'number' || typeof c.modelVersion !== 'string') {
     throw new ApiError(502, 'Bad Gateway', 'ML returned no product')
   }
-  return result as IdentifyResult
+  // PT2 rejects any extra field in the classification, so only these three go on.
+  return {
+    dppId: result.dppId,
+    classification: {
+      materialCategory: c.materialCategory as Classification['materialCategory'],
+      confidence: c.confidence,
+      modelVersion: c.modelVersion,
+    },
+  }
 }

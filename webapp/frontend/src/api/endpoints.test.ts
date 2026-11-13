@@ -32,6 +32,26 @@ describe('endpoints', () => {
     expect(err.message).toBe('ML returned no product')
   })
 
+  it('keeps only the three classification fields PT2 accepts', async () => {
+    stubFetch({ dppId: 'd1', classification: { materialCategory: 'plastic', confidence: 0.9, modelVersion: 'v1', top5: [], label: 'x' }, extra: 1 })
+    await expect(identifyProduct(new Blob(['x']))).resolves.toEqual({
+      dppId: 'd1', classification: { materialCategory: 'plastic', confidence: 0.9, modelVersion: 'v1' },
+    })
+  })
+
+  it('rejects a classification with the wrong types', async () => {
+    for (const classification of [
+      { materialCategory: 'plastic', confidence: '0.9', modelVersion: 'v1' },
+      { materialCategory: 7, confidence: 0.9, modelVersion: 'v1' },
+      { materialCategory: 'plastic', confidence: 0.9 },
+    ]) {
+      stubFetch({ dppId: 'd1', classification })
+      const err = (await identifyProduct(new Blob(['x'])).catch((e: unknown) => e)) as ApiError
+      expect(err).toBeInstanceOf(ApiError)
+      expect(err.status).toBe(502)
+    }
+  })
+
   it('sends the Idempotency-Key with a deposit', async () => {
     const fetchMock = stubFetch({}, 201)
     await createDeposit({ productId: 'https://x', classification: { materialCategory: 'plastic', confidence: 0.9, modelVersion: 'v1' } }, 'k1')

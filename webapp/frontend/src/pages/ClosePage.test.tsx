@@ -87,6 +87,17 @@ describe('ClosePage', () => {
     expect(el.textContent).toContain('Recycled. The citizen gets their ECO')
   })
 
+  it('uses the Idempotency-Key created with the photo, so a reload cannot register a second deposit', async () => {
+    let key: string | null = null
+    stub(async (init) => {
+      key = new Headers(init.headers).get('Idempotency-Key')
+      return json(201, { result: 'REJECTED', reasons: ['LOW_CONFIDENCE'] })
+    })
+    const el = await render({ classification, idempotencyKey: 'key-from-identify' })
+    await act(async () => button(el)!.click())
+    expect(key).toBe('key-from-identify')
+  })
+
   it('sends the productId of the DPP and the ML classification', async () => {
     let body: unknown
     stub(async (init) => {
