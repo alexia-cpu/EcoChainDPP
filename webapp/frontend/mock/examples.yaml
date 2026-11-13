@@ -1,6 +1,6 @@
 # Demo data for the Prism mock (operationId -> HTTP status -> example).
 # Merged into a copy of api/openapi.yaml by scripts/build-mock-spec.mjs; the contract is untouched.
-# Token amounts are strings in minimal units (18 decimals): 10 ECO = "10000000000000000000".
+# Token amounts are strings in minimal units. ECO has 0 decimals (PT5): 10 ECO = "10".
 
 login:
   '200': &tokens
@@ -32,7 +32,7 @@ getMe:
     roles: [CITIZEN]
     entityId: null
     walletAddress: '0xee371cd9eb2a3d0ce3a5599ba11d141388dcdabc'
-    tokenBalance: '65000000000000000000'
+    tokenBalance: '65'
 
 updateMe:
   '200': *demoUser
@@ -49,7 +49,7 @@ listMyDeposits:
         result: ACCEPTED
         reasons: []
         classification: { materialCategory: plastic, confidence: 0.94, modelVersion: ecochain-vision-0.3.1 }
-        reward: { status: PENDING, amount: '10000000000000000000', txHash: null }
+        reward: { status: PENDING, amount: '10', txHash: null }
         createdAt: '2026-10-25T18:42:00Z'
       - depositId: fae88742-9fd5-4327-a920-470f2b1262d4
         productId: https://id.ecochain.local/dpp/0a3148b1-e294-411b-9fbb-c4086ec45331
@@ -59,7 +59,7 @@ listMyDeposits:
         result: ACCEPTED
         reasons: []
         classification: { materialCategory: glass, confidence: 0.97, modelVersion: ecochain-vision-0.3.1 }
-        reward: { status: CONFIRMED, amount: '12000000000000000000', txHash: '0x530d010f55cc2bc09c3d35a5174d3b068218fe86367fb3cde129f7d05f62b3bb' }
+        reward: { status: CONFIRMED, amount: '12', txHash: '0x530d010f55cc2bc09c3d35a5174d3b068218fe86367fb3cde129f7d05f62b3bb' }
         createdAt: '2026-10-24T13:05:00Z'
       - depositId: 528744b5-bc22-4916-bad2-9b54bf27fa33
         productId: https://id.ecochain.local/dpp/d69997cd-74a2-4c2c-aafe-0c101c589641
@@ -79,7 +79,7 @@ listMyDeposits:
         result: ACCEPTED
         reasons: []
         classification: { materialCategory: metal, confidence: 0.91, modelVersion: ecochain-vision-0.3.1 }
-        reward: { status: CONFIRMED, amount: '15000000000000000000', txHash: '0x29238e2ff415e2744b1fcbea6c5869010531ef5d7c7730f136cb7fb3cfad8634' }
+        reward: { status: CONFIRMED, amount: '15', txHash: '0x29238e2ff415e2744b1fcbea6c5869010531ef5d7c7730f136cb7fb3cfad8634' }
         createdAt: '2026-10-20T16:30:00Z'
       - depositId: a0364521-49fd-48ad-819b-6dee96b5f52d
         productId: https://id.ecochain.local/dpp/21006237-824f-4aee-9b10-ce6a36201c6b
@@ -89,7 +89,7 @@ listMyDeposits:
         result: ACCEPTED
         reasons: []
         classification: { materialCategory: plastic, confidence: 0.89, modelVersion: ecochain-vision-0.3.1 }
-        reward: { status: CONFIRMED, amount: '10000000000000000000', txHash: '0xbd67dcc17cb3a8300f6f43aecd01d8392d04d0f34d0930c4ce4c9ff0bf4d6bb2' }
+        reward: { status: CONFIRMED, amount: '10', txHash: '0xbd67dcc17cb3a8300f6f43aecd01d8392d04d0f34d0930c4ce4c9ff0bf4d6bb2' }
         createdAt: '2026-10-17T12:48:00Z'
       - depositId: 1f80b8b5-264e-48d9-9948-463c9c17f91a
         productId: https://id.ecochain.local/dpp/3c7b35c1-21b6-419e-81b9-c4bccaaaa15e
@@ -99,7 +99,7 @@ listMyDeposits:
         result: ACCEPTED
         reasons: []
         classification: { materialCategory: battery, confidence: 0.96, modelVersion: ecochain-vision-0.3.1 }
-        reward: { status: CONFIRMED, amount: '20000000000000000000', txHash: '0x14f8f7112aa45ad8dbd497f4583c090a6381951f8ae5419c7ca813d1787e9c89' }
+        reward: { status: CONFIRMED, amount: '20', txHash: '0x14f8f7112aa45ad8dbd497f4583c090a6381951f8ae5419c7ca813d1787e9c89' }
         createdAt: '2026-10-14T09:22:00Z'
       - depositId: 667d662d-5d1f-4fdf-bb88-eac1cd053b0a
         productId: https://id.ecochain.local/dpp/b7124fd8-c348-4d6d-b8bb-cf2e080bbf0e
@@ -119,7 +119,7 @@ listMyDeposits:
         result: ACCEPTED
         reasons: []
         classification: { materialCategory: clothes, confidence: 0.86, modelVersion: ecochain-vision-0.3.1 }
-        reward: { status: CONFIRMED, amount: '8000000000000000000', txHash: '0x4146e085be6d60734f6a556c9837f25f4ad73448e4121811c166a1ee69acda01' }
+        reward: { status: CONFIRMED, amount: '8', txHash: '0x4146e085be6d60734f6a556c9837f25f4ad73448e4121811c166a1ee69acda01' }
         createdAt: '2026-10-06T11:03:00Z'
 
 getEntity:

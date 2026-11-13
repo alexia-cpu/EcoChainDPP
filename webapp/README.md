@@ -142,8 +142,8 @@ database by hand.
 
 ## Notes and assumptions
 
-- **Token units:** `tokenBalance` and reward amounts are minimal units with **18 decimals**,
-  and the app calls the token `ECO`. Both are set in `src/lib/tokens.ts`.
+- **Token units:** `tokenBalance` and reward amounts are minimal units. The `ECO` token has
+  **0 decimals** (PT5's `EcoChainRegistry`), so `"10"` is 10 ECO. Both are set in `src/lib/tokens.ts`.
 - **Recycling point QR codes:** the contract doesn't fix their format. The app takes the first
   UUID in the QR text, so a bare id, a URL or the point's `did:web` all work.
 - **Map:** the contract has no endpoint that lists recycling points with coordinates, so the map
