@@ -1,7 +1,6 @@
 import type { Deposit, RejectionReason } from '../api/endpoints'
 
 const REASONS: Record<RejectionReason, string> = {
-  SESSION_INVALID: 'The recycling session had expired',
   DPP_NOT_FOUND: 'No product passport found for this item',
   CREDENTIAL_INVALID: "The product passport couldn't be verified",
   MANUFACTURER_INACTIVE: 'The manufacturer is no longer active',

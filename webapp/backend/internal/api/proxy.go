@@ -17,6 +17,9 @@ func newProxy(target *url.URL, timeout time.Duration, log *slog.Logger) http.Han
 	return &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
+			// Keep the chain from the web app's nginx (the citizen's IP) and append ours: PT2
+			// limits logins per citizen IP. Rewrite drops the inbound header otherwise.
+			pr.Out.Header["X-Forwarded-For"] = pr.In.Header["X-Forwarded-For"]
 			pr.SetXForwarded()
 		},
 		Transport: transport,

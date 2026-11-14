@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -47,15 +46,6 @@ func req(method, path, body string) *http.Request {
 		q.Header.Set("Content-Type", "application/json")
 	}
 	return q
-}
-
-func decode[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
-	t.Helper()
-	var v T
-	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
-		t.Fatalf("decode %q: %v", rec.Body.String(), err)
-	}
-	return v
 }
 
 func wantStatus(t *testing.T, rec *httptest.ResponseRecorder, code int) {

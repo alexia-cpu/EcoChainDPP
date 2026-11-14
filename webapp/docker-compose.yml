@@ -3,8 +3,9 @@
 name: ecochain-webapp
 
 include:
-  # Services db (:5432) and api (:8000). pt2-api.override.yml only adds a restart, because the
-  # API can start before the database accepts connections.
+  # Services db (:5432, data kept in the pgdata volume) and api (:8000). pt2-api.override.yml
+  # adds a restart, because the API can start before the database accepts connections, and
+  # trusts the bridge's X-Forwarded-For.
   - path: [../pt2-dpp-api/backend/docker-compose.yml, pt2-api.override.yml]
 
 services:
@@ -13,6 +14,8 @@ services:
     image: ecochain-webapp-bridge:latest
     environment:
       PT2_API_URL: http://api:8000
+      # The ML service (PT1), once it exists. Empty: POST /v1/ml/identify answers 503.
+      ML_API_URL: ${ML_API_URL:-}
     depends_on: [api]
 
   web:

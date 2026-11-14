@@ -1,6 +1,7 @@
-// Token amounts arrive as strings in minimal units (like wei). The ECO token uses 18 decimals.
+// Token amounts arrive as strings in minimal units. The ECO token (PT5's EcoChainRegistry) has
+// 0 decimals, so a unit is one whole ECO; `decimals` stays a parameter in case that changes.
 export const TOKEN_SYMBOL = 'ECO'
-export const TOKEN_DECIMALS = 18
+export const TOKEN_DECIMALS = 0
 
 const DISPLAY_DECIMALS = 2
 

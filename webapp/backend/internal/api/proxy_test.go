@@ -35,6 +35,24 @@ func TestProxyForwardsRequest(t *testing.T) {
 	}
 }
 
+// The web app's nginx puts the citizen's IP in X-Forwarded-For; PT2 needs it (login limit per IP).
+func TestProxyKeepsForwardedFor(t *testing.T) {
+	var got string
+	pt2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get("X-Forwarded-For")
+	}))
+	defer pt2.Close()
+
+	r := req("POST", "/v1/auth/login", "")
+	r.RemoteAddr = "172.19.0.5:4000" // nginx
+	r.Header.Set("X-Forwarded-For", "203.0.113.7")
+	do(t, newTest(t, pt2.URL), r)
+
+	if got != "203.0.113.7, 172.19.0.5" {
+		t.Fatalf("PT2 saw X-Forwarded-For %q", got)
+	}
+}
+
 func TestProxiedRoutes(t *testing.T) {
 	var seen []string
 	pt2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -46,6 +64,8 @@ func TestProxiedRoutes(t *testing.T) {
 		"POST /v1/auth/login", "POST /v1/auth/refresh", "GET /v1/users/me", "PATCH /v1/users/me",
 		"GET /v1/entities/abc", "POST /v1/entities", "GET /v1/entities/abc/did.json", "GET /v1/platform/did.json",
 		"GET /v1/dpp", "POST /v1/dpp", "GET /v1/dpp/abc", "POST /v1/dpp/abc/versions", "POST /v1/dpp/abc/verify",
+		"GET /v1/users/me/deposits", "POST /v1/recycling/sessions", "DELETE /v1/recycling/sessions/abc",
+		"POST /v1/recycling/deposits", "GET /v1/recycling/deposits/abc",
 	}
 	for _, mp := range want {
 		var m, p string

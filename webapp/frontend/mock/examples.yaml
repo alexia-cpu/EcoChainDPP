@@ -1,6 +1,6 @@
 # Demo data for the Prism mock (operationId -> HTTP status -> example).
 # Merged into a copy of api/openapi.yaml by scripts/build-mock-spec.mjs; the contract is untouched.
-# Token amounts are strings in minimal units (18 decimals): 10 ECO = "10000000000000000000".
+# Token amounts are strings in minimal units. ECO has 0 decimals (PT5): 10 ECO = "10".
 
 login:
   '200': &tokens
@@ -32,7 +32,7 @@ getMe:
     roles: [CITIZEN]
     entityId: null
     walletAddress: '0xee371cd9eb2a3d0ce3a5599ba11d141388dcdabc'
-    tokenBalance: '65000000000000000000'
+    tokenBalance: '65'
 
 updateMe:
   '200': *demoUser
@@ -49,7 +49,7 @@ listMyDeposits:
         result: ACCEPTED
         reasons: []
         classification: { materialCategory: plastic, confidence: 0.94, modelVersion: ecochain-vision-0.3.1 }
-        reward: { status: PENDING, amount: '10000000000000000000', txHash: null }
+        reward: { status: PENDING, amount: '10', txHash: null }
         createdAt: '2026-10-25T18:42:00Z'
       - depositId: fae88742-9fd5-4327-a920-470f2b1262d4
         productId: https://id.ecochain.local/dpp/0a3148b1-e294-411b-9fbb-c4086ec45331
@@ -59,7 +59,7 @@ listMyDeposits:
         result: ACCEPTED
         reasons: []
         classification: { materialCategory: glass, confidence: 0.97, modelVersion: ecochain-vision-0.3.1 }
-        reward: { status: CONFIRMED, amount: '12000000000000000000', txHash: '0x530d010f55cc2bc09c3d35a5174d3b068218fe86367fb3cde129f7d05f62b3bb' }
+        reward: { status: CONFIRMED, amount: '12', txHash: '0x530d010f55cc2bc09c3d35a5174d3b068218fe86367fb3cde129f7d05f62b3bb' }
         createdAt: '2026-10-24T13:05:00Z'
       - depositId: 528744b5-bc22-4916-bad2-9b54bf27fa33
         productId: https://id.ecochain.local/dpp/d69997cd-74a2-4c2c-aafe-0c101c589641
@@ -79,7 +79,7 @@ listMyDeposits:
         result: ACCEPTED
         reasons: []
         classification: { materialCategory: metal, confidence: 0.91, modelVersion: ecochain-vision-0.3.1 }
-        reward: { status: CONFIRMED, amount: '15000000000000000000', txHash: '0x29238e2ff415e2744b1fcbea6c5869010531ef5d7c7730f136cb7fb3cfad8634' }
+        reward: { status: CONFIRMED, amount: '15', txHash: '0x29238e2ff415e2744b1fcbea6c5869010531ef5d7c7730f136cb7fb3cfad8634' }
         createdAt: '2026-10-20T16:30:00Z'
       - depositId: a0364521-49fd-48ad-819b-6dee96b5f52d
         productId: https://id.ecochain.local/dpp/21006237-824f-4aee-9b10-ce6a36201c6b
@@ -89,7 +89,7 @@ listMyDeposits:
         result: ACCEPTED
         reasons: []
         classification: { materialCategory: plastic, confidence: 0.89, modelVersion: ecochain-vision-0.3.1 }
-        reward: { status: CONFIRMED, amount: '10000000000000000000', txHash: '0xbd67dcc17cb3a8300f6f43aecd01d8392d04d0f34d0930c4ce4c9ff0bf4d6bb2' }
+        reward: { status: CONFIRMED, amount: '10', txHash: '0xbd67dcc17cb3a8300f6f43aecd01d8392d04d0f34d0930c4ce4c9ff0bf4d6bb2' }
         createdAt: '2026-10-17T12:48:00Z'
       - depositId: 1f80b8b5-264e-48d9-9948-463c9c17f91a
         productId: https://id.ecochain.local/dpp/3c7b35c1-21b6-419e-81b9-c4bccaaaa15e
@@ -99,7 +99,7 @@ listMyDeposits:
         result: ACCEPTED
         reasons: []
         classification: { materialCategory: battery, confidence: 0.96, modelVersion: ecochain-vision-0.3.1 }
-        reward: { status: CONFIRMED, amount: '20000000000000000000', txHash: '0x14f8f7112aa45ad8dbd497f4583c090a6381951f8ae5419c7ca813d1787e9c89' }
+        reward: { status: CONFIRMED, amount: '20', txHash: '0x14f8f7112aa45ad8dbd497f4583c090a6381951f8ae5419c7ca813d1787e9c89' }
         createdAt: '2026-10-14T09:22:00Z'
       - depositId: 667d662d-5d1f-4fdf-bb88-eac1cd053b0a
         productId: https://id.ecochain.local/dpp/b7124fd8-c348-4d6d-b8bb-cf2e080bbf0e
@@ -119,7 +119,7 @@ listMyDeposits:
         result: ACCEPTED
         reasons: []
         classification: { materialCategory: clothes, confidence: 0.86, modelVersion: ecochain-vision-0.3.1 }
-        reward: { status: CONFIRMED, amount: '8000000000000000000', txHash: '0x4146e085be6d60734f6a556c9837f25f4ad73448e4121811c166a1ee69acda01' }
+        reward: { status: CONFIRMED, amount: '8', txHash: '0x4146e085be6d60734f6a556c9837f25f4ad73448e4121811c166a1ee69acda01' }
         createdAt: '2026-10-06T11:03:00Z'
 
 getEntity:
@@ -140,3 +140,173 @@ openRecyclingSession:
     sessionId: 16649b67-cffa-4c23-9a13-85b701808037
     pointId: 731721ef-ec73-4ade-b48d-74f8afa4a6af
     expiresAt: '2026-10-26T10:35:00Z'
+
+# The demo product passport (pt2-dpp-api/examples/dpp-example.vc.json), for /dpp/:dppId.
+getDpp:
+  '200':
+    dppId: 6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
+    productId: https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
+    version: 1
+    credential: eyJhbGciOiJFUzI1NksiLCJ0eXAiOiJ2Yytqd3QifQ.eyJkZW1vIjp0cnVlfQ.c2lnbmF0dXJl
+    credentialDigest: 9f2c4e1ab37d5c8e0f6a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e2f4a6b8c0d2e4f
+    decoded:
+      '@context':
+      - https://www.w3.org/ns/credentials/v2
+      - https://vocabulary.uncefact.org/untp/0.8.0/context/
+      - https://api.ecochain.local/contexts/ecochain/0.2.0/context.jsonld
+      type:
+      - DigitalProductPassport
+      - VerifiableCredential
+      id: https://api.ecochain.local/v1/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
+      name: Digital Product Passport — Agua mineral 500 ml (unidad 6f1c2b8e)
+      issuer:
+        type:
+        - Party
+        id: did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5
+        name: Fabricante Demo S.L.
+      validFrom: '2026-10-13T10:00:00Z'
+      credentialSubject:
+        type:
+        - Product
+        id: https://id.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
+        name: Agua mineral 500 ml
+        idScheme:
+          type:
+          - IdentifierScheme
+          id: https://id.ecochain.local/dpp
+          name: EcoChain item identifier
+        idGranularity: item
+        itemNumber: 6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
+        batchNumber: L2026-10-A17
+        productionDate: '2026-10-10'
+        productCategory:
+        - type:
+          - Classification
+          code: '2441'
+          name: Aguas minerales y aguas gaseadas, sin azúcar ni aromatizar
+          idScheme:
+            type:
+            - IdentifierScheme
+            id: https://unstats.un.org/unsd/classifications/Econ/cpc
+            name: UN Central Product Classification (CPC) v2.1
+        producedAtFacility:
+          type:
+          - Facility
+          id: https://id.ecochain.local/facility/fabricante-demo-barcelona
+          name: Planta demo, Barcelona
+        countryOfProduction:
+          countryCode: ES
+          countryName: Spain
+        relatedParty:
+        - role: manufacturer
+          party:
+            type:
+            - Party
+            id: did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5
+            name: Fabricante Demo S.L.
+            registeredId: B00000000
+            idScheme:
+              type:
+              - IdentifierScheme
+              id: https://sede.agenciatributaria.gob.es/nif
+              name: NIF (Agencia Tributaria)
+            registrationCountry:
+              countryCode: ES
+        packaging:
+          description: Botella PET transparente con tapón HDPE y etiqueta PP
+          dimensions:
+            weight:
+              value: 18.5
+              unit: GRM
+            volume:
+              value: 500
+              unit: MLT
+          materialUsed:
+          - name: Cuerpo
+            originCountry:
+              countryCode: ES
+            materialType:
+              code: PET
+              name: Polietileno tereftalato
+              idScheme:
+                id: https://api.ecochain.local/voc/material
+                name: EcoChain material codes
+            massFraction: 0.9
+            recycledMassFraction: 0.25
+            hazardous: false
+          - name: Tapón
+            originCountry:
+              countryCode: ES
+            materialType:
+              code: HDPE
+              name: Polietileno de alta densidad
+              idScheme:
+                id: https://api.ecochain.local/voc/material
+                name: EcoChain material codes
+            massFraction: 0.08
+            hazardous: false
+          - name: Etiqueta
+            originCountry:
+              countryCode: ES
+            materialType:
+              code: PP
+              name: Polipropileno
+              idScheme:
+                id: https://api.ecochain.local/voc/material
+                name: EcoChain material codes
+            massFraction: 0.02
+            hazardous: false
+        characteristics:
+          packagingType: PET_BOTTLE_CLEAR
+          wasteStream: YELLOW
+          recyclable: true
+          recyclingInstructions: Vaciar y depositar con el tapón puesto.
+        performanceClaim:
+        - type:
+          - Claim
+          id: https://api.ecochain.local/v1/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12#claim-ghg
+          name: Huella de carbono del producto (cuna a puerta)
+          claimDate: '2026-10-10'
+          referenceCriteria:
+          - type:
+            - Criterion
+            criteriaType: published-standard
+            id: https://www.iso.org/standard/71206.html
+            name: ISO 14067:2018 Carbon footprint of products
+            conformityTopic:
+            - type:
+              - ConformityTopic
+              id: https://test.uncefact.org/vocabulary/conformity-topics/greenhouse-gas-emissions
+              name: Greenhouse Gas Emissions
+          claimedPerformance:
+          - metric:
+              type:
+              - PerformanceMetric
+              id: https://api.ecochain.local/voc/metric/pcf-kgco2e
+              name: Product carbon footprint (kg CO2e por unidad)
+            measure:
+              value: 0.082
+              unit: KGM
+    status: SOLD
+    anchorTxHash: null
+    createdAt: '2026-10-13T10:00:00Z'
+    updatedAt: '2026-10-13T10:00:00Z'
+listDppEvents:
+  '200':
+  - eventId: 0c1d2e3f-0000-4000-8000-000000000001
+    dppId: 6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
+    newStatus: MANUFACTURED
+    recordedAt: '2026-10-10T08:00:00Z'
+    issuerDid: did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5
+    actorEntityId: 0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5
+    credentialDigest: '1111111111111111111111111111111111111111111111111111111111111111'
+    credential: eyJhbGciOiJFUzI1NksifQ.eyJkZW1vIjp0cnVlfQ.c2ln
+  - eventId: 0c1d2e3f-0000-4000-8000-000000000002
+    dppId: 6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
+    newStatus: SOLD
+    recordedAt: '2026-10-12T17:30:00Z'
+    issuerDid: did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5
+    actorEntityId: 0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5
+    credentialDigest: '2222222222222222222222222222222222222222222222222222222222222222'
+    credential: eyJhbGciOiJFUzI1NksifQ.eyJkZW1vIjp0cnVlfQ.c2ln
+    previousStatus: MANUFACTURED

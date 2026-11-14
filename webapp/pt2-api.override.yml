@@ -7,3 +7,8 @@ services:
       start_period: 90s
   api:
     restart: on-failure
+    environment:
+      # Every request reaches PT2 through the bridge. Trusting Docker's networks lets uvicorn
+      # take the citizen's IP from X-Forwarded-For, so the 5 logins/min limit is per citizen
+      # and not shared by everyone behind the bridge.
+      FORWARDED_ALLOW_IPS: 172.16.0.0/12

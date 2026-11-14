@@ -116,6 +116,12 @@ describe('request', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
+  it('keeps the extra fields of a problem', async () => {
+    stubFetch(() => json(409, { title: 'Conflict', status: 409, detail: 'Open session', sessionId: 'abc' }, 'application/problem+json'))
+    const err = (await request('/recycling/sessions', { method: 'POST' }).catch((e: unknown) => e)) as ApiError
+    expect(err.problem.sessionId).toBe('abc')
+  })
+
   it('returns undefined on 204', async () => {
     stubFetch(() => new Response(null, { status: 204 }))
     await expect(request('/recycling/sessions/x', { method: 'DELETE' })).resolves.toBeUndefined()
