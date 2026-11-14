@@ -83,7 +83,7 @@ export function DashboardPage() {
             <span className="block text-xl font-bold text-slate-900">Identify a product</span>
             <span className="block text-sm text-slate-500">
               {isPoint
-                ? 'Photograph an item a citizen hands in and mark it as recycled.'
+                ? "Scan the QR code of an item a citizen hands in and mark it as recycled."
                 : 'Take a photo of a product to see its passport and how to recycle it.'}
             </span>
           </span>

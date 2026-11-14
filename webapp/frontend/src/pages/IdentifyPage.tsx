@@ -4,22 +4,39 @@ import { identifyProduct } from '../api/endpoints'
 import { useAuth } from '../auth/AuthContext'
 import { CameraIcon } from '../components/icons'
 import { identifyErrorMessage } from '../features/identify/identifyError'
+import { PointScanner } from '../features/identify/PointScanner'
 import { useCamera } from '../features/scan/useCamera'
 import { fitWithin, toJpeg } from '../lib/image'
 
 /**
- * Photo of a product → ML → its passport. Recycling point staff go on to close it as recycled;
- * everyone else reads it.
+ * Recycling point staff scan the item's QR (the model classifies the same frame) and register it in
+ * /recycle. Everyone else: photo of a product → ML → its passport (on hold until the team decides).
  */
 export function IdentifyPage() {
+  const { user } = useAuth()
+  if (!user?.roles.includes('RECYCLING_POINT')) return <PhotoIdentify />
+  return (
+    <div className="mx-auto max-w-2xl">
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Scan an item</h1>
+          <p className="text-slate-600">Point the camera at the QR code of the item the citizen hands in.</p>
+        </div>
+        <Link to="/" className="shrink-0 text-sm font-medium text-slate-600 hover:underline">Back</Link>
+      </div>
+      <PointScanner />
+    </div>
+  )
+}
+
+/** The citizen's path, unchanged: a photo goes to the bridge's ML route and opens the passport. */
+function PhotoIdentify() {
   const camera = useCamera()
   const { start, stop, videoRef } = camera
-  const { user } = useAuth()
   const navigate = useNavigate()
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
-  const isPoint = user?.roles.includes('RECYCLING_POINT') ?? false
 
   useEffect(() => {
     start()
@@ -32,11 +49,8 @@ export function IdentifyPage() {
     try {
       const size = fitWithin(width, height)
       const photo = await toJpeg(source, size.width, size.height)
-      const { dppId, classification } = await identifyProduct(photo)
-      if (isPoint) navigate(`/dpp/${encodeURIComponent(dppId)}/close`, {
-        state: { classification, idempotencyKey: crypto.randomUUID() },
-      })
-      else navigate(`/dpp/${encodeURIComponent(dppId)}`)
+      const { dppId } = await identifyProduct(photo)
+      navigate(`/dpp/${encodeURIComponent(dppId)}`)
     } catch (err) {
       setError(identifyErrorMessage(err))
       setSending(false)
@@ -67,11 +81,7 @@ export function IdentifyPage() {
       <div className="mb-5 flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Identify a product</h1>
-          <p className="text-slate-600">
-            {isPoint
-              ? 'Take a photo of the item the citizen hands in, with its QR code in view.'
-              : 'Take a photo of the product with its QR code in view to see its passport.'}
-          </p>
+          <p className="text-slate-600">Take a photo of the product with its QR code in view to see its passport.</p>
         </div>
         <Link to="/" className="shrink-0 text-sm font-medium text-slate-600 hover:underline">Back</Link>
       </div>
