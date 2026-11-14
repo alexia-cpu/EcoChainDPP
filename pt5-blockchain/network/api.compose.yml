@@ -1,0 +1,22 @@
+# Engancha el contenedor de la API (pt2-dpp-api/backend/docker-compose.yml) a la blockchain local,
+# sin tocar el compose de PT2. Antes: pt5-blockchain/ecochain.sh up. Desde la raíz del repo:
+#
+#   docker compose -f pt2-dpp-api/backend/docker-compose.yml -f pt5-blockchain/network/api.compose.yml up --build
+#
+# - Une la API a la red de Docker de los nodos (llega al nodo RPC como http://rpcnode:8545).
+# - Le pasa la configuración de network/data/api.env como variables de entorno (ECOCHAIN_*).
+# - Monta pt5-blockchain/ en /pt5 (solo lectura): el gateway está en /pt5/clients/python.
+# Las rutas relativas se resuelven desde pt2-dpp-api/backend/ (el directorio del primer -f).
+services:
+  api:
+    networks: [default, ecochain]
+    env_file:
+      - path: ../../pt5-blockchain/network/data/api.env
+        required: false
+    volumes:
+      - ../../pt5-blockchain:/pt5:ro
+
+networks:
+  ecochain:
+    external: true
+    name: ecochain-network_ecochain

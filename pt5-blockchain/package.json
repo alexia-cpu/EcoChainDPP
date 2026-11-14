@@ -1,16 +1,21 @@
 {
   "name": "pt5-blockchain",
   "version": "1.0.0",
-  "description": "",
+  "description": "EcoChain DPP - PT5: token ECO y red privada EVM (Besu + QBFT)",
   "main": "index.js",
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
     "vector": "python3 tools/make_vector.py",
-    "node": "hardhat node",
-    "deploy:local": "hardhat run scripts/deploy-local.js --network localhost",
-    "interact:local": "hardhat run scripts/interact-local.js --network localhost",
-    "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia"
+    "network:generate": "network/generate.sh",
+    "network:start": "network/local.sh start",
+    "network:stop": "network/local.sh stop",
+    "network:status": "network/local.sh status",
+    "network:reset": "network/local.sh reset",
+    "network:check": "hardhat run scripts/check-network.js --network ecochain",
+    "deploy:ecochain": "hardhat run scripts/deploy.js --network ecochain",
+    "entities:ecochain": "hardhat run scripts/entities.js --network ecochain",
+    "interact:ecochain": "hardhat run scripts/interact.js --network ecochain"
   },
   "keywords": [],
   "author": "",

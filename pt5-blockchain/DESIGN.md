@@ -18,8 +18,7 @@ Esas responsabilidades pertenecen principalmente a PT6, PT1, PT2 y PT4.
 
 | Elemento | Estado actual |
 | --- | --- |
-| Red de desarrollo | Hardhat local, JSON-RPC en `http://127.0.0.1:8545` |
-| Red futura | Sepolia, todavía sin dirección desplegada |
+| Red | Red privada propia: Besu + QBFT, 4 validadores + nodo RPC, chainId `202611`, JSON-RPC en `http://127.0.0.1:8545` (ver `RED_PRIVADA.md`) |
 | Solidity | `0.8.24` |
 | Contrato | `EcoChainRegistry` |
 | Token | ERC-20 `ECO`, 0 decimales |
@@ -27,10 +26,10 @@ Esas responsabilidades pertenecen principalmente a PT6, PT1, PT2 y PT4.
 | Firma de credenciales | `ecrecover` con emisores autorizados |
 | Recompensa | Mint una vez por `dppKey`; la demo usa 10 ECO |
 | ABI para backend | `abi/EcoChainRegistry.json` |
-| Deploy local | `scripts/deploy-local.js` |
-| Configuración generada | `deployments/localhost.json`, no versionada |
+| Deploy | `scripts/deploy.js` (`npm run deploy:ecochain`) |
+| Configuración generada | `deployments/ecochain.json`, no versionada |
 
-La red Hardhat se reinicia al detener el proceso. Al reiniciarla hay que desplegar el contrato otra vez.
+La red privada conserva la cadena entre reinicios; `npm run network:reset` la borra y obliga a desplegar de nuevo.
 
 ## 3. Modelo de datos
 
@@ -70,7 +69,7 @@ Significado:
 
 - `version`: número de orden técnico de la etapa.
 - `companyId`: identificador estable de la empresa responsable.
-- `stepType`: categoría de etapa, por ejemplo `MANUFACTURE`, `TRANSPORT`, `SALE` o `RECYCLE`.
+- `stepType`: categoría de etapa: `DPP_ISSUED`, `DPP_VERSION`, `SHIPPED`, `RECEIVED`, `SOLD`, `REUSED` o `RECYCLED` (catálogo acordado con PT2).
 - `dataDigest`: hash de los datos detallados almacenados fuera de la cadena.
 - `recordedAt`: timestamp del bloque que incluyó la transacción.
 - `recordedBy`: cuenta Ethereum que envió la transacción.
@@ -127,13 +126,15 @@ Durante el deploy:
 3. `relayer` recibe `RELAYER_ROLE`.
 4. Se inicializa el ERC-20 con nombre `EcoChain Token` y símbolo `ECO`.
 
-El deploy de desarrollo separa las cuentas:
+El despliegue usa la cuenta `admin` y registra las empresas de `config/entities.json`, cada una con
+su cuenta de transacciones y `companyId = keccak256(DID)`:
 
 ```text
-cuenta 0 -> admin
-cuenta 1 -> COMPANY_A
-cuenta 2 -> COMPANY_B
-cuenta 3 -> ciudadano de prueba
+admin      -> DEFAULT_ADMIN_ROLE
+platform   -> keccak256("did:web:api.ecochain.local:v1:platform")  (constructor; recordRecycling)
+hacendado  -> keccak256(DID de Hacendado)
+caljordi   -> keccak256(DID de Cal Jordi)
+puntverd   -> keccak256(DID del Punt Verd)
 ```
 
 ## 5. Permisos
@@ -273,7 +274,7 @@ PT2 recibe DPP
 
 ```text
 PT4 inicia depósito
-    -> PT1 clasifica imagen y envase
+    -> PT1 clasifica la imagen y envía el depósito a PT2 con materialCategory
     -> PT2 comprueba reglas de negocio
     -> PT2 comprueba que no esté reciclado
     -> cuenta de empresa llama recordRecycling
@@ -321,18 +322,18 @@ PT2 debe resolver fuera del contrato:
 - reintentos e idempotencia de transacciones;
 - qué información ve el ciudadano.
 
-El contrato actual recibe `amount`, por lo que el backend podría enviar un importe distinto de 10. La demo utiliza 10 ECO por depósito.
+El contrato actual recibe `amount`: la API lo calcula según el material (pila 20, ropa 15, metal 10, vidrio 10, plástico 5, cartón 3). Fijarlo en el contrato está propuesto (AMPLIACIONES.md §3.2).
 
 ## 11. Limitaciones y evolución futura
 
 - El contrato permite registrar reciclaje aunque no exista una etapa previa.
 - No existe todavía un catálogo on-chain de emisores DID (`didHash`, `registerIssuer`, `revokeIssuer`, `issuerOf`).
-- No existe una recompensa pendiente para ciudadanos sin wallet.
+- Todo ciudadano tiene wallet (la suya o una que genera la API), así que no hace falta recompensa pendiente.
 - El contrato no oculta datos públicos; la privacidad depende de guardar solo hashes.
 - `getStep` busca linealmente dentro del historial.
-- Hardhat local no es una red compartida entre ordenadores por defecto.
-- No hay dirección Sepolia versionada todavía.
-- `recordRecycling` no fija el importe a 10 dentro del contrato.
+- La red privada corre de momento en una sola máquina; repartirla entre las VMs está pendiente con PT3.
+- La dirección del contrato depende de cada despliegue (`deployments/ecochain.json`, no versionado).
+- `recordRecycling` no fija el importe por material dentro del contrato.
 
 La siguiente evolución puede añadir registro de emisores DID, una política explícita de wallet del ciudadano y un despliegue compartido en Sepolia o en una red privada.
 

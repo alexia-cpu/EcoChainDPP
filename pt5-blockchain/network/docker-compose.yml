@@ -1,0 +1,93 @@
+# Red privada EcoChain en Docker: 4 validadores QBFT + 1 nodo RPC (Hyperledger Besu).
+# Antes, una vez: ./generate.sh   (claves, genesis y permisos en ./data, no versionado)
+#
+#   HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up -d     arrancar (el usuario debe poder leer ./data)
+#   docker compose ps / logs -f validator1             estado y logs
+#   docker compose stop validator4                     demo de tolerancia a fallos
+#   docker compose down                                parar (la cadena se queda en ./data/run-docker)
+#
+# Cada contenedor ejecuta el mismo besu-node.sh que el modo local (./local.sh), con direcciones fijas
+# en la red 172.30.20.0/24. En el host solo se publican puertos en 127.0.0.1, con los mismos números
+# que el modo local: nodo RPC 8545, validadores 8546-8549 (para votar), métricas 9545-9549.
+# P2P (30303) no se publica: los nodos se hablan dentro de la red de Docker.
+name: ecochain-network
+
+x-besu-node: &besu-node
+  image: hyperledger/besu:26.10.2
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+  entrypoint: ["/bin/bash", "/network/besu-node.sh"]
+  volumes:
+    - ./:/network
+  restart: unless-stopped
+
+services:
+  validator1:
+    <<: *besu-node
+    command: ["validator1", "docker"]
+    networks: { ecochain: { ipv4_address: 172.30.20.11 } }
+    ports: ["127.0.0.1:8546:8545", "127.0.0.1:9545:9545"]
+
+  validator2:
+    <<: *besu-node
+    command: ["validator2", "docker"]
+    networks: { ecochain: { ipv4_address: 172.30.20.12 } }
+    ports: ["127.0.0.1:8547:8545", "127.0.0.1:9546:9545"]
+
+  validator3:
+    <<: *besu-node
+    command: ["validator3", "docker"]
+    networks: { ecochain: { ipv4_address: 172.30.20.13 } }
+    ports: ["127.0.0.1:8548:8545", "127.0.0.1:9547:9545"]
+
+  validator4:
+    <<: *besu-node
+    command: ["validator4", "docker"]
+    networks: { ecochain: { ipv4_address: 172.30.20.14 } }
+    ports: ["127.0.0.1:8549:8545", "127.0.0.1:9548:9545"]
+
+  # Puerta de entrada de la API (PT2), Hardhat y el futuro explorador. No vota.
+  rpcnode:
+    <<: *besu-node
+    command: ["rpcnode", "docker"]
+    networks: { ecochain: { ipv4_address: 172.30.20.15 } }
+    ports: ["127.0.0.1:8545:8545", "127.0.0.1:9549:9545"]
+    depends_on: [validator1]
+
+  # Despliegue del contrato desde un contenedor (no hace falta Node en el host). Lo lanza
+  # ../ecochain.sh up cuando no hay Node 22; a mano, con la red arrancada:
+  #   HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose run --rm deploy
+  # Escribe ../deployments/ecochain.json y data/api.env. Corre como root para instalar node_modules en
+  # su propio volumen (no se mezcla con el del host) y al acabar devuelve esos ficheros a tu usuario.
+  # SCRIPT: scripts/deploy.js (por defecto) o scripts/entities.js. API_RPC_URL: la URL que queda en api.env.
+  deploy:
+    image: node:22-bookworm-slim
+    profiles: ["deploy"]
+    user: "0:0"
+    working_dir: /pt5
+    volumes:
+      - ../:/pt5
+      - pt5_node_modules:/pt5/node_modules
+    environment:
+      HOME: /tmp
+      ECOCHAIN_RPC_URL: http://rpcnode:8545
+      API_RPC_URL: ${API_RPC_URL:-http://127.0.0.1:8545,http://rpcnode:8545}
+      SCRIPT: ${SCRIPT:-scripts/deploy.js}
+      OWNER: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    command:
+      - sh
+      - -c
+      - >-
+        ([ -f node_modules/.package-lock.json ] || npm ci --no-audit --no-fund)
+        && node scripts/wait-network.js && npx hardhat run "$$SCRIPT" --network ecochain;
+        status=$$?; chown -R "$$OWNER" deployments network/data/api.env 2>/dev/null; exit $$status
+    networks: [ecochain]
+    depends_on: [rpcnode]
+
+networks:
+  ecochain:
+    ipam:
+      config:
+        - subnet: 172.30.20.0/24
+
+volumes:
+  pt5_node_modules:

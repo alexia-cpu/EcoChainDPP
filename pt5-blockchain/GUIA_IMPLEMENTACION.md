@@ -1,5 +1,7 @@
 # Guía de implementación e integración de PT5
 
+> **Aviso (14/11/2026):** la red ya no es Hardhat local sino nuestra red privada Besu + QBFT (`network/`, chainId `202611`). Los comandos `npm run node`, `deploy:local` e `interact:local` se han sustituido por `network:start`, `deploy:ecochain` e `interact:ecochain`; ver [RED_PRIVADA.md](RED_PRIVADA.md). Esta guía se reescribirá con el nuevo contrato (AMPLIACIONES.md §1). Ya **no** valen las cuentas `COMPANY_A`/`COMPANY_B` de abajo: `companyId = keccak256(DID)` y las empresas salen de `config/entities.json`; la referencia actual para PT2 es el [README §2](README.md#2-integración-del-backend).
+
 Esta guía está dirigida al compañero que integra PT5 desde PT2. El README explica el proyecto completo; este documento se centra en qué necesita el backend, qué debe enviar y qué debe guardar.
 
 ## 1. Resultado que entrega PT5
@@ -148,33 +150,33 @@ No se debe calcular un `dppKey` distinto para cada empresa.
 
 ### 5.2 `companyId`
 
-Para la demo:
-
 ```js
-const companyId = ethers.encodeBytes32String("COMPANY_A");
+const companyId = ethers.keccak256(ethers.toUtf8Bytes(did)); // did:web de la entidad
 ```
 
-En el flujo real se debe usar el ID que PT2 tenga asociado a la empresa autenticada. No aceptar libremente un `companyId` enviado por el cliente móvil.
+Es el mismo valor que calcula PT2 (`interfaces.md` §2.1). En el flujo real se debe usar el ID que PT2 tenga asociado a la empresa autenticada. No aceptar libremente un `companyId` enviado por el cliente móvil.
 
 ### 5.3 `stepType`
 
 Ejemplo:
 
 ```js
-const stepType = ethers.encodeBytes32String("TRANSPORT");
+const stepType = ethers.encodeBytes32String("SHIPPED");
 ```
 
-Se recomienda mantener un catálogo común, por ejemplo:
+Catálogo acordado con PT2:
 
 ```text
-MANUFACTURE
-PACKAGING
-TRANSPORT
-DISTRIBUTION
-SALE
-COLLECTION
-RECYCLE
+DPP_ISSUED
+DPP_VERSION
+SHIPPED
+RECEIVED
+SOLD
+REUSED
+RECYCLED
 ```
+
+`version` es el contador de etapas por envase que lleva la API (versiones del DPP y eventos juntos).
 
 ### 5.4 `dataDigest`
 
@@ -322,8 +324,8 @@ POST /dpp
     -> PT2 guarda anchor_tx_hash
 
 POST /recycling/deposits
-    -> PT2 recibe productId y sesión
-    -> PT1 devuelve packagingType, confidence y modelVersion
+    -> PT1 (nodo del punto limpio) envía productId + materialCategory, confidence y modelVersion
+    -> PT2 deduce la sesión del token del punto limpio (la API no llama al ML)
     -> PT2 comprueba DPP, clasificación y reglas
     -> PT2 comprueba que no esté reciclado
     -> PT2 crea reward_status = PENDING

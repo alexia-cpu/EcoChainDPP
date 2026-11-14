@@ -1,0 +1,39 @@
+{
+  "_comment": [
+    "Empresas de la demo en el contrato. Fuente única: generate.sh crea una cuenta de transacciones",
+    "por cada 'account' (network/data/accounts/<account>.key, en la allowlist de la red) y",
+    "deploy.js / entities.js las registran con setCompany(keccak256(did), cuenta) y setIssuer(issuer).",
+    "did e issuer (eth_address de la clave de firma) salen de las migraciones de PT2 (0002-0004).",
+    "La plataforma es la cuenta del constructor; su issuer es la dirección de PLATFORM_PRIVATE_JWK",
+    "(alsoKnownAs de GET /v1/platform/did.json): null hasta que PT2 la pase, o PLATFORM_ISSUER_ADDRESS.",
+    "La plataforma es la cuenta del constructor; su issuer es la clave de demo de PT2",
+    "(examples/demo-keys/platform.did.json). Con otra PLATFORM_PRIVATE_JWK, el gateway registra la suya solo."
+  ],
+  "entities": [
+    {
+      "name": "EcoChain DPP (plataforma)",
+      "account": "platform",
+      "did": "did:web:api.ecochain.local:v1:platform",
+      "issuer": "0xde8e7db5ed3af9bfcb712fdb4591c495129315f9"
+    },
+    {
+      "name": "Hacendado",
+      "account": "hacendado",
+      "did": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5",
+      "issuer": "0xa17e753211146559fd95a0243107563c6b3a66e1"
+    },
+    {
+      "name": "Supermercats Cal Jordi",
+      "account": "caljordi",
+      "did": "did:web:api.ecochain.local:v1:entities:31c3ba83-5a6c-4083-9a37-d9a60bd266ed",
+      "issuer": "0x264b2fd8a1a1d6f6b7619eb5fd018d2bf4225c4e"
+    },
+    {
+      "name": "Punt Verd Demo",
+      "account": "puntverd",
+      "did": "did:web:api.ecochain.local:v1:entities:1b6f675f-765b-4971-b8d4-bc8fe279d84d",
+      "issuer": "0xaed656ba1812441004f3c9eccfcd3519dbe6506a"
+    }
+  ],
+  "spareAccounts": 8
+}
