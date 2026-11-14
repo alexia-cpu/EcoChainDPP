@@ -13,7 +13,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Registro de ciudadano */
+        /**
+         * Registro de ciudadano
+         * @description Crea una cuenta de ciudadano (las de entidad las crea un ADMIN). Si no se envía `walletAddress`,
+         *     la API genera una wallet para recibir los ECO del reciclaje y guarda solo su dirección: la clave
+         *     privada se descarta, así que esos ECO quedan registrados on-chain pero no se pueden transferir.
+         *     Para usarlos, el ciudadano puede poner su propia wallet con `PATCH /users/me`.
+         */
         post: operations["register"];
         delete?: never;
         options?: never;
@@ -417,7 +423,9 @@ export interface paths {
          *     - `characteristics.recyclable == true`.
          *
          *     Si se acepta: estado → `RECYCLED`, la plataforma emite y firma el DTE de reciclaje, y se pide a PT5
-         *     registrar el reciclaje y emitir la recompensa (asíncrono, `reward.status = PENDING`).
+         *     registrar el reciclaje y emitir la recompensa a la wallet del ciudadano (asíncrono,
+         *     `reward.status = PENDING`). La recompensa depende del material del envase según su DPP
+         *     (no según el ML): `battery` 20, `clothes` 15, `metal` 10, `glass` 10, `plastic` 5, `cardboard` 3 ECO.
          *     Un rechazo NO es un error HTTP: devuelve 201 con `result = REJECTED` y todos los motivos.
          */
         post: operations["createDeposit"];
@@ -556,6 +564,7 @@ export interface components {
             email: string;
             password: string;
             displayName: string;
+            /** @description Opcional. Wallet propia para recibir los ECO; si no se envía, la API genera una */
             walletAddress?: components["schemas"]["EthAddress"];
         };
         LoginRequest: {
@@ -585,6 +594,10 @@ export interface components {
              * @description Entidad a la que pertenece (null para ciudadanos)
              */
             entityId?: string | null;
+            /**
+             * @description Dirección a la que van los ECO del reciclaje. Los ciudadanos siempre tienen una (propia o
+             *     generada por la API al registrarse); null en cuentas de entidad y de administrador.
+             */
             walletAddress?: components["schemas"]["EthAddress"] | null;
             /** @description Saldo leído de la blockchain (PT5), en unidades mínimas como string */
             tokenBalance?: string | null;
@@ -773,7 +786,7 @@ export interface components {
             reward?: {
                 /** @enum {string} */
                 status?: "PENDING" | "CONFIRMED" | "FAILED";
-                /** @description Unidades mínimas del token, como string */
+                /** @description ECO, como string (el token no tiene decimales). Depende del material del DPP: ver createDeposit */
                 amount?: string;
                 txHash?: string | null;
             } | null;
