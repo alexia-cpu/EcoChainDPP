@@ -4,11 +4,18 @@ Servicio al que apunta el QR de cada envase (`https://id.ecochain.local/dpp/{ite
 
 | Petición | Respuesta |
 |---|---|
-| `GET /dpp/{itemId}` | `302` → el DPP en la API (enlace por defecto) |
+| `GET /dpp/{itemId}` | `302` → el DPP: un navegador va a la página de la web app (si hay `WEBAPP_URL`); un programa, al JSON de la API (enlace por defecto) |
 | `GET /dpp/{itemId}?linkType=linkset` (o `all`) | `200` con la lista de enlaces (RFC 9264) |
-| `GET /dpp/{itemId}?linkType=dpp` / `dte` | `302` → el DPP / el historial de eventos |
+| `GET /dpp/{itemId}?linkType=dpp` / `dte` | `302` → el DPP (con el mismo criterio) / el historial de eventos |
 | `GET /health` | `200 {"status":"ok"}` (para Kubernetes) |
 | Id que no es un UUID, o `linkType` desconocido | `404` |
+
+**Negociación de contenido:** el enlace `dpp` tiene dos formatos, el JSON de la API (`application/json`, el de por defecto) y la página de la web app (`text/html`). El resolver mira la cabecera `Accept`: un navegador pide `text/html` antes que nada, así que quien escanea el QR con la cámara del móvil llega a la página legible; `curl` o cualquier programa (`*/*` o `application/json`) recibe el JSON. Responde con `Vary: Accept`. Es lo que hace un resolver GS1 Digital Link / ISO 18975, en el que se basa UNTP, y evita que la web app tenga que sacar el id de la URL.
+
+```bash
+curl -i http://localhost:8000/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12                            # → API (JSON)
+curl -i -H "Accept: text/html" http://localhost:8000/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12     # → web app
+```
 
 El resolver **no verifica nada**: solo indica dónde están las credenciales. De momento construye los enlaces a partir del id, sin consultar la API (ya implementada): conectarlo para que compruebe que el envase existe está pendiente.
 
@@ -31,7 +38,8 @@ curl -i http://localhost:8000/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
 |---|---|
 | `PORT` | `8000` |
 | `API_BASE_URL` | `https://api.ecochain.local/v1` |
-| `ID_BASE_URL` | `https://id.ecochain.local` |
+| `ID_BASE_URL` | `https://id.ecochain.local` (lo que va en el QR; detrás de un proxy con prefijo, p. ej. `http://host:40410/id`) |
+| `WEBAPP_URL` | vacía: sin página, todo va al JSON. Con la URL base de la web app (p. ej. `https://app.ecochain.local`), los navegadores van a `{WEBAPP_URL}/dpp/{itemId}` |
 
 Para Kubernetes: `livenessProbe` y `readinessProbe` sobre `GET /health`, puerto 8000.
 

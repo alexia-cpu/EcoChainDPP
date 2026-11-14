@@ -64,11 +64,12 @@ pt2-dpp-api/
 
 - QR del envase: `https://id.ecochain.local/dpp/{itemNumber}` = `credentialSubject.id`.
 - El Identity Resolver (servicio aparte) responde:
-  - sin parámetros → `302` a la credencial DPP;
-  - `?linkType=linkset` → linkset con enlaces `dpp` (la VC) y `dte` (eventos EPCIS).
+  - sin parámetros → `302` al DPP, eligiendo el formato con `Accept` (negociación de contenido): un **navegador** (quien escanea el QR con la cámara del móvil) va a la página legible de la web app (`{WEBAPP_URL}/dpp/{id}`) y un **programa** recibe el JSON de la API;
+  - `?linkType=linkset` → linkset con enlaces `dpp` (JSON de la API y página de la web app) y `dte` (eventos EPCIS).
 - Los clientes **no deben extraer nada de la URL** (UNTP lo prohíbe): el punto limpio envía el contenido del QR tal cual en `productId` y la API lo busca.
 - El resolver no verifica nada; quien lee el DPP verifica la firma.
-- Si un usuario normal lee el QR del envase, la app (web app, PT4) le enseña la información del DPP en formato legible, a partir del campo `decoded` que devuelve la API. Leer un DPP es público: no hace falta iniciar sesión.
+- Si un ciudadano escanea el QR del envase con la cámara del móvil, el resolver lo lleva a la página pública `/dpp/:id` de la web app (PT4), que enseña el DPP en formato legible a partir del campo `decoded` de la API. Leer un DPP es público: no hace falta iniciar sesión. Así hay un único camino y nadie interpreta la URL del QR (acordado con Cristian el 14/11).
+- **Despliegue de la demo:** solo hay un puerto público (`nattech.fib.upc.edu:40410`), así que el proxy de VM2 separaría por ruta: `/v1` → API, `/id` → resolver (QR: `…/id/dpp/{id}`, con `ID_BASE_URL` acabado en `/id`) y el resto → web app. Los QR de la demo se generan cuando haya URL pública.
 
 ## 4. Actualizar un DPP
 
@@ -178,6 +179,6 @@ Hecho: esqueleto FastAPI + Alembic, autenticación y roles, entidades (alta, con
 
 1. **API pública en VM2** (con PT3): nginx delante de la API, `FORWARDED_ALLOW_IPS` y, si la FIB lo da, HTTPS. Después, `CORS_ALLOWED_ORIGINS` para la web app.
 2. **`BlockchainGateway`** (`web3.py`) contra el contrato de Lucas, cuando esté desplegado en una red compartida: anclar los DPP y los eventos y llamar a `recordRecycling` (la recompensa pasa de `PENDING` a `CONFIRMED`). Hasta entonces, se queda en `PENDING`.
-3. Desplegar el Identity Resolver y conectarlo con la API (destino del QR de los envases).
+3. Desplegar el Identity Resolver (ya redirige los navegadores a la web app con `WEBAPP_URL`) y generar los QR de la demo con la URL pública. Opcional: que compruebe en la API que el envase existe.
 4. **Informe de seguridad PT6** (09/12), con los riesgos aceptados del prototipo: HTTP si no hay HTTPS, un ciudadano a la vez por punto, wallets generadas sin clave (ECO no transferibles).
 5. Opcionales: revocación (Bitstring Status List) y Digital Identity Anchor.

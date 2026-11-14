@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: EcoChain Identity Resolver
-  version: 0.3.0
+  version: 0.4.0
   summary: Resolución del identificador del QR a sus credenciales (UNTP Identity Resolver)
   description: |
     Implementación mínima del Identity Resolver de UNTP
@@ -16,7 +16,13 @@ info:
     - `https://test.uncefact.org/vocabulary/link-type/dte` → eventos de trazabilidad
     - `https://test.uncefact.org/vocabulary/link-type/dfr` → registro de la instalación (futuro)
 
-    Se despliega como servicio aparte en Kubernetes (contenedor ligero), con su propio host.
+    **Negociación de contenido** (como un resolver GS1 Digital Link / ISO 18975, en el que se basa
+    UNTP): el enlace `dpp` tiene dos representaciones, el JSON de la API (`application/json`, el
+    enlace por defecto) y la página legible de la web app (`text/html`, solo si está configurada).
+    Quien escanea el QR con la cámara del móvil abre un navegador, que pide `text/html`, y llega a la
+    página; un programa (sin `Accept` o con `*/*`) recibe el JSON. Nadie interpreta la URL del QR.
+
+    Se despliega como servicio aparte, con su propio host o bajo un prefijo de ruta del proxy.
 servers:
   - url: https://id.ecochain.local
 paths:
@@ -24,9 +30,11 @@ paths:
     get:
       summary: Resolver el identificador de un envase
       description: |
-        - Sin `linkType`: redirección (`302`) al enlace por defecto, la página/credencial del DPP.
+        - Sin `linkType`: redirección (`302`) al DPP. Si el cliente prefiere `text/html` (un navegador)
+          y hay web app configurada, a su página `/dpp/{itemId}`; si no, al JSON de la API.
         - `linkType=linkset` o `all`: devuelve el linkset completo (RFC 9264).
-        - `linkType=dpp` / `dte` (o la URI completa): redirección (`302`) a ese enlace.
+        - `linkType=dpp` / `dte` (o la URI completa): redirección (`302`) a ese enlace, eligiendo
+          el formato con `Accept` igual que arriba.
         El linkset incluye la versión de cada credencial y el enlace por defecto apunta siempre a la última.
       parameters:
         - name: itemId
@@ -37,6 +45,11 @@ paths:
           in: query
           required: false
           schema: { type: string, examples: [linkset, all, dpp, dte, 'https://test.uncefact.org/vocabulary/link-type/dpp'] }
+        - name: Accept
+          in: header
+          required: false
+          description: Formato preferido (RFC 9110). Con `text/html` por delante de `application/json`, la página de la web app
+          schema: { type: string, examples: ['text/html,application/xhtml+xml,*/*;q=0.8', 'application/json'] }
       responses:
         '200':
           description: Linkset (solo con linkType=linkset|all)
@@ -52,6 +65,10 @@ paths:
                         title: Digital Product Passport (versión vigente)
                         hreflang: [es]
                         default: true
+                      - href: https://app.ecochain.local/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12
+                        type: text/html
+                        title: Digital Product Passport (página)
+                        hreflang: [en]
                     https://test.uncefact.org/vocabulary/link-type/dte:
                       - href: https://api.ecochain.local/v1/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12/events
                         type: application/json
@@ -63,6 +80,9 @@ paths:
             Link:
               description: Enlace al linkset (rel="linkset")
               schema: { type: string }
+            Vary:
+              description: '`Accept`: el destino depende del formato pedido'
+              schema: { type: string, const: Accept }
         '404':
           description: Identificador desconocido
 components:
