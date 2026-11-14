@@ -2510,7 +2510,7 @@ components:
         assertionMethod:
         - did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5#key-1
         alsoKnownAs:
-        - eip155:11155111:0xA17E753211146559fd95A0243107563C6b3a66E1
+        - eip155:202611:0xA17E753211146559fd95A0243107563C6b3a66E1
     PlatformDidDocument:
       summary: PlatformDidDocument
       value:
@@ -2530,7 +2530,7 @@ components:
         assertionMethod:
         - did:web:api.ecochain.local:v1:platform#key-1
         alsoKnownAs:
-        - eip155:11155111:0xDe8e7db5Ed3aF9BfCb712fdB4591c495129315f9
+        - eip155:202611:0xDe8e7db5Ed3aF9BfCb712fdB4591c495129315f9
     DppRecordV1:
       summary: DppRecordV1
       value:

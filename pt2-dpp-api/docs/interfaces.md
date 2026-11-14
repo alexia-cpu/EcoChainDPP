@@ -68,7 +68,7 @@ Es un ERC-20 propio (`ECO`, 0 decimales) con un registro de etapas por producto.
 `pt5-blockchain/ecochain.sh up` (Docker). Despliega el contrato, da de alta las empresas de
 `pt5-blockchain/config/entities.json` y deja la configuración de la API en `pt5-blockchain/network/data/api.env`
 (**secreto**: contiene claves privadas; no se versiona). Hoy solo corre en local; falta decidir con PT3 y PT5
-dónde corre para VM2. Los DID documents de ejemplo (`examples/demo-keys/`) aún dicen `eip155:11155111` (Sepolia).
+dónde corre para VM2. Los DID documents (`alsoKnownAs`) usan `eip155:202611`, el chainId de esta red.
 
 **Desde la API:** el gateway de Lucas (`pt5-blockchain/clients/python/ecochain_gateway.py`, `web3.py`), copiado sin
 cambios en `backend/vendor/pt5/` porque la imagen Docker solo ve `pt2-dpp-api/`. Solo lo usa `backend/app/blockchain.py`.

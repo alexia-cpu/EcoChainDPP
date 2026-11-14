@@ -24,8 +24,11 @@ backend/
 │                        ratelimit.py (429 en el login), deps.py (rol → 403, token → 401),
 │                        credentials.py (verificación de firmas: reutiliza ../tools/dpp_vc.py),
 │                        wallets.py (wallet del ciudadano: solo la dirección)
+├── app/blockchain.py    Cola de transacciones (chain_jobs) hacia el contrato de PT5; ver «Blockchain (PT5)»
+├── vendor/pt5/          Gateway Python de Lucas (copia sin cambios)
 ├── migrations/          Alembic. 0001 aplica ../db/schema.sql tal cual (una sola fuente del esquema);
-│                        0002–0004 crean los usuarios de la demo; 0005 da wallet a los ciudadanos sin ella
+│                        0002–0004 crean los usuarios de la demo; 0005 da wallet a los ciudadanos sin ella;
+│                        0006 crea la cola de la blockchain
 ├── tests/               pytest (uno por regla: test_auth, test_entities_dpp, test_supply_chain, test_recycling…)
 ├── Dockerfile           Imagen ecochain-api (contexto: pt2-dpp-api/)
 └── docker-compose.yml   Desarrollo local: PostgreSQL 16 + API

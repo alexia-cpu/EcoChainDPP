@@ -42,7 +42,7 @@ from eth_utils import keccak, to_checksum_address
 
 ALG, TYP, CTY = "ES256K", "vc+jwt", "vc"
 DID_HOST, DID_PATH = "api.ecochain.local", ("v1", "entities")
-CHAIN_ID = 11155111  # Sepolia (acordar con PT5)
+CHAIN_ID = 202611  # red Besu QBFT de PT5 (pt5-blockchain/ecochain.sh)
 SECP256K1_N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
 PLATFORM_DID = f"did:web:{DID_HOST}:v1:platform"
 SCHEMAS = Path(__file__).resolve().parent.parent / "schemas"
