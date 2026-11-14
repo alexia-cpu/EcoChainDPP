@@ -4,12 +4,12 @@ Implementación de la API REST definida en `../api/openapi.yaml`, con FastAPI + 
 Estado: `GET /health`, base de datos con migraciones, **autenticación** (issue 8, PT6), **entidades + DPP** (issue 9), **ciclo de vida** (issue 10) y **reciclaje** (issue 11):
 
 - `POST /v1/auth/register`, `/v1/auth/login`, `/v1/auth/refresh`, `GET/PATCH /v1/users/me`
-- `POST /v1/entities`, `GET /v1/entities/{id}`, `GET /v1/entities/{id}/did.json`, `GET /v1/platform/did.json`
+- `POST /v1/entities`, `GET/PATCH /v1/entities/{id}` (el `PATCH`, solo ADMIN: nombre, roles, ubicación y activar/desactivar; el DID y la clave no se cambian), `GET /v1/entities/{id}/did.json`, `GET /v1/platform/did.json`
 - `POST/GET /v1/dpp`, `GET /v1/dpp/{id}`, `POST/GET /v1/dpp/{id}/versions`, `GET /v1/dpp/{id}/versions/{v}`, `POST /v1/dpp/{id}/verify`
 - `POST /v1/recycling/sessions`, `DELETE /v1/recycling/sessions/{id}`, `POST /v1/recycling/deposits`, `GET /v1/recycling/deposits/{id}`, `GET /v1/users/me/deposits`
 - `GET /v1/dpp/{id}/events` (historial público) y `POST /v1/dpp/{id}/events` (eventos de la cadena de suministro: DTE firmados por la entidad que actúa, con la máquina de estados de `../README.md` §5)
 
-Aún no está `PATCH /v1/entities/{id}` (los números de issue son los de `../docs/issues-github.md`, no los de GitHub).
+Están las 24 operaciones del contrato (los números de issue son los de `../docs/issues-github.md`, no los de GitHub).
 
 ```
 backend/
@@ -140,7 +140,7 @@ Los datos de PostgreSQL viven en el volumen `pgdata`: **se conservan** al reinic
 ### Usuarios de prueba
 
 El contrato no permite crear el primer ADMIN ni usuarios de entidad (`POST /auth/register` solo
-crea ciudadanos), así que los crean las migraciones `0002` (`migrations/versions/0002_usuarios_demo.py`) y `0003` (la tienda, `0003_tienda_demo.py`):
+crea ciudadanos), así que los crean las migraciones `0002` (`migrations/versions/0002_usuarios_demo.py`) `0003` (la tienda, `0003_tienda_demo.py`) y `0004` (el punto limpio, `0004_punto_reciclaje_demo.py`):
 **aparecen solos en cualquier BD** donde arranque la API (cada uno en local, VM2), sin hacer nada.
 Si ya existen, no se tocan. **Credenciales solo de prueba**, no las uséis en nada real:
 
@@ -150,6 +150,7 @@ Si ya existen, no se tocan. **Credenciales solo de prueba**, no las uséis en na
 | Hacendado | `fabricante@ecochain.local` | `Fabricante-Demo-2026` | `ENTITY` | `MANUFACTURER`, `LOGISTICS` |
 | CalvoCalvet | `calvocalvet@ecochain.local` | `CalvoCalvet-Demo-2026` | `CITIZEN` | `CITIZEN` |
 | CalJordi | `caljordi@ecochain.local` | `CalJordi-Demo-2026` | `ENTITY` | `RETAILER` |
+| PuntVerd | `puntverd@ecochain.local` | `PuntVerd-Demo-2026` | `ENTITY` | `RECYCLING_POINT` |
 
 - El fabricante pertenece a la entidad **Hacendado** (`0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5`),
   con la clave pública de `examples/demo-keys/`: puede subir tal cual los DPP de `examples/`
@@ -162,6 +163,10 @@ Si ya existen, no se tocan. **Credenciales solo de prueba**, no las uséis en na
   (`SOLD`). Cadena completa: Hacendado crea y envía → Cal Jordi recibe y vende → el punto limpio recicla.
   Ya firmados en `examples/`: `dte-received-example.vc.jwt` y `dte-sold-example.vc.jwt` (con el token de CalJordi,
   y después del envío).
+- El punto limpio es la entidad **Punt Verd Demo** (`1b6f675f-765b-4971-b8d4-bc8fe279d84d`, rol
+  `RECYCLING_POINT`): el ciudadano abre la sesión con `POST /v1/recycling/sessions {"pointId": "1b6f675f-…"}` y el
+  móvil del punto (token de PuntVerd) registra el depósito con `POST /v1/recycling/deposits`. Los DTE de reciclaje los
+  firma la plataforma, así que su clave de `examples/demo-keys/` no se usa en la demo.
 - Más ciudadanos: `POST /v1/auth/register` (contraseña de 10 caracteres o más).
 
 ## Tests

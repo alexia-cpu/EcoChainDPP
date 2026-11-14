@@ -15,7 +15,7 @@ Hay dos problemas distintos que no hay que confundir:
 ## 1. Módulo de validación de firmas digitales
 
 **Estado:** el núcleo está implementado y probado en `tools/dpp_vc.py`: `verify_vc_jwt()` para DPP
-y `verify_dte_jwt()` para eventos (DTE). La verificación de DPP ya está integrada en la API; la de eventos, pendiente.
+y `verify_dte_jwt()` para eventos (DTE). Las dos están integradas en la API: la de DPP al crear o versionar un pasaporte, y la de DTE en `POST /dpp/{id}/events`.
 
 ### 1.1 Esquema criptográfico
 

@@ -173,6 +173,84 @@ def test_create_entity_duplicate_key_409(client, db):
     assert client.post("/v1/entities", headers=ADMIN, json=entity_body(publicKeyJwk=jwk)).status_code == 409
 
 
+# --- PATCH /entities/{id} -------------------------------------------------------------------------
+
+def patch_entity(client, entity_id, body, headers=ADMIN):
+    return client.patch(f"/v1/entities/{entity_id}", headers=headers, json=body)
+
+
+def test_update_entity_changes_only_what_is_sent(client, db):
+    created = client.post("/v1/entities", headers=ADMIN, json=entity_body(
+        registeredId="B12345678", location="Barcelona")).json()
+    # Un comercio que empieza a reciclar: se le añade un rol (el ejemplo del contrato)
+    r = patch_entity(client, created["entityId"], {"roles": ["RETAILER", "RECYCLING_POINT"]})
+    assert r.status_code == 200, r.text
+    assert r.json() == {**created, "roles": ["RETAILER", "RECYCLING_POINT"]}
+
+    r = patch_entity(client, created["entityId"], {"name": "  Sants Recicla ", "location": "Sants",
+                                                   "active": False})
+    assert r.json() == {**created, "roles": ["RETAILER", "RECYCLING_POINT"], "name": "Sants Recicla",
+                        "location": "Sants", "active": False}
+    assert client.get(f"/v1/entities/{created['entityId']}").json() == r.json()
+
+
+def test_update_entity_keeps_identity(client, db):
+    # El DID, la clave y la dirección no cambian: las credenciales firmadas siguen verificándose
+    created = client.post("/v1/entities", headers=ADMIN, json=entity_body()).json()
+    did_before = client.get(f"/v1/entities/{created['entityId']}/did.json").json()
+    patch_entity(client, created["entityId"], {"name": "Otro nombre", "roles": ["LOGISTICS"]})
+    assert client.get(f"/v1/entities/{created['entityId']}/did.json").json() == did_before
+
+
+def test_update_entity_requires_admin(client, entities):
+    body = {"roles": ["MANUFACTURER", "LOGISTICS", "RECYCLING_POINT"]}
+    assert client.patch(f"/v1/entities/{DEMO_ID}", json=body).status_code == 401
+    # Ni siquiera la propia entidad puede darse roles
+    for headers in (CITIZEN, MANUFACTURER, POINT, auth(["MANUFACTURER", "LOGISTICS"], DEMO_ID)):
+        assert patch_entity(client, DEMO_ID, body, headers).status_code == 403
+    assert client.get(f"/v1/entities/{DEMO_ID}").json()["roles"] == ["MANUFACTURER", "LOGISTICS"]
+
+
+def test_update_unknown_entity_404(client, db):
+    r = patch_entity(client, uuid4(), {"name": "Nadie"})
+    assert r.status_code == 404
+    assert r.headers["content-type"].startswith("application/problem+json")
+    assert patch_entity(client, "no-es-un-uuid", {"name": "Nadie"}).status_code == 422
+
+
+@pytest.mark.parametrize("body", [
+    {},                                         # minProperties: 1
+    {"name": None}, {"roles": None}, {"location": None}, {"active": None},  # no anulables
+    {"name": "  "}, {"name": "x" * 201}, {"location": "x" * 201},
+    {"roles": []}, {"roles": ["MANUFACTURER", "MANUFACTURER"]}, {"roles": ["ADMIN"]}, {"roles": ["CITIZEN"]},
+    {"active": "false"}, {"active": 0},
+    {"did": "did:web:evil.example"},            # identidad: no se cambia por aquí
+    {"publicKeyJwk": {"kty": "EC", "crv": "secp256k1", "x": "A" * 43, "y": "A" * 43}},
+    {"ethAddress": "0x" + "0" * 40}, {"registeredId": "B00000000"}, {"entityId": str(uuid4())},
+])
+def test_update_entity_invalid_body_422(client, entities, body):
+    before = client.get(f"/v1/entities/{DEMO_ID}").json()
+    assert patch_entity(client, DEMO_ID, body).status_code == 422
+    assert client.get(f"/v1/entities/{DEMO_ID}").json() == before
+
+
+def test_removed_role_stops_working_with_old_token(client, entities):
+    # El token de MANUFACTURER sigue siendo válido (15 min), pero la BD manda
+    assert patch_entity(client, DEMO_ID, {"roles": ["LOGISTICS"]}).status_code == 200
+    r = post_dpp(client, V1_JWT)
+    assert r.status_code == 403
+    # Devolverle el rol lo arregla sin tocar el token
+    assert patch_entity(client, DEMO_ID, {"roles": ["MANUFACTURER"]}).status_code == 200
+    assert post_dpp(client, V1_JWT).status_code == 201
+
+
+def test_deactivated_entity_cannot_issue(client, entities):
+    assert patch_entity(client, DEMO_ID, {"active": False}).status_code == 200
+    assert_rejected(post_dpp(client, V1_JWT), "manufacturerActive")
+    assert patch_entity(client, DEMO_ID, {"active": True}).status_code == 200
+    assert post_dpp(client, V1_JWT).status_code == 201
+
+
 # --- DID documents ----------------------------------------------------------------------------
 
 def test_entity_did_document_matches_the_demo_file(client, entities):

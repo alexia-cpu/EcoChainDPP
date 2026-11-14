@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from .. import repository as repo
 from ..db import get_session
 from ..errors import ApiError
-from ..schemas import Entity, EntityCreate
+from ..schemas import Entity, EntityCreate, EntityUpdate
 from ..security.credentials import dpp_vc, entity_did_document, public_key_from_jwk
 from ..security.deps import CurrentUser, require_roles
 
@@ -60,6 +60,21 @@ def create_entity(body: EntityCreate, _: CurrentUser = Depends(require_roles("AD
             operation_id="getEntity")
 def get_entity(entity_id: UUID, session: Session = Depends(get_session)) -> Entity:
     return _to_entity(_existing(session, entity_id))
+
+
+@router.patch("/{entity_id}", response_model=Entity, response_model_exclude_none=True,
+              operation_id="updateEntity")
+def update_entity(entity_id: UUID, body: EntityUpdate,
+                  _: CurrentUser = Depends(require_roles("ADMIN")),
+                  session: Session = Depends(get_session)) -> Entity:
+    # El DID y la clave no se cambian aquí (EntityUpdate no los admite): cambiar la clave
+    # invalidaría las credenciales ya firmadas.
+    # Quitar un rol o desactivar tiene efecto inmediato aunque el token del usuario aún lleve los
+    # roles antiguos (hasta 15 min): las operaciones que escriben leen roles y estado de la BD.
+    if not repo.update_entity(session, str(entity_id), body.model_dump(exclude_unset=True)):
+        raise ApiError(404, "Not Found", "La entidad no existe")
+    session.commit()
+    return _to_entity(repo.get_entity(session, str(entity_id)))
 
 
 @router.get("/{entity_id}/did.json", operation_id="getEntityDidDocument")

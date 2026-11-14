@@ -9,7 +9,8 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (AfterValidator, BaseModel, ConfigDict, Field, StrictBool, StringConstraints,
+                      model_validator)
 
 # Validación sencilla del email (sin dependencias extra): algo@algo.tld, sin espacios.
 Email = Annotated[str, StringConstraints(
@@ -94,6 +95,21 @@ class EntityCreate(_Input):
     publicKeyJwk: PublicJwk
     registeredId: str = Field(default=None, max_length=32)
     location: str = Field(default=None, max_length=200)
+
+
+class EntityUpdate(_Input):
+    # Como UpdateMeRequest: opcionales pero no anulables (null → 422). El DID, la clave, la
+    # dirección y el NIF no están: extra="forbid" los rechaza con 422.
+    name: EntityName = None
+    roles: EntityRoles = None
+    location: str = Field(default=None, max_length=200)
+    active: StrictBool = None  # "false" o 0 dan 422 (el contrato pide boolean)
+
+    @model_validator(mode="after")
+    def _at_least_one(self):  # minProperties: 1
+        if not self.model_fields_set:
+            raise ValueError("hay que enviar al menos un campo")
+        return self
 
 
 class Entity(BaseModel):

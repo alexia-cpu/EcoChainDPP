@@ -3,7 +3,7 @@
 Diseño **v0.4.0** del Digital Product Passport y de la API REST, alineado con
 **UN Transparency Protocol (UNTP) v0.8.0** — https://untp.unece.org/docs/specification/ —
 y con los requisitos del reglamento europeo **ESPR** (ver `docs/espr-mapping.md`).
-Responsable: Gabriel Calvo. Estado: **API implementada** (autenticación, entidades, DPP, eventos del ciclo de vida y reciclaje; ver `backend/README.md`), con la blockchain simulada. Falta `PATCH /entities/{id}` y la integración con PT5 (sección 11).
+Responsable: Gabriel Calvo. Estado: **API implementada** (autenticación, entidades, DPP, eventos del ciclo de vida y reciclaje; ver `backend/README.md`), con la blockchain simulada. Falta la integración con PT5 (sección 11).
 
 ## Objetivos de la semana (planificación PT7) → dónde está cada cosa
 
@@ -170,8 +170,7 @@ Plan detallado, con la matriz de permisos por rol, en **`docs/seguridad.md`**.
 
 ## 11. Próximos pasos
 
-Hecho: esqueleto FastAPI + Alembic, autenticación y roles, entidades + `did.json`, DPP, Identity Resolver, flujo de reciclaje con la blockchain simulada, eventos de la cadena de suministro (`POST /dpp/{id}/events`) e historial público, CORS, IP real detrás del proxy (`FORWARDED_ALLOW_IPS`), usuarios de la demo (migraciones `0002` y `0003`) y tests de cada regla de rechazo y de verificación.
+Hecho: esqueleto FastAPI + Alembic, autenticación y roles, entidades (alta, consulta y `PATCH`) + `did.json`, DPP, Identity Resolver, flujo de reciclaje con la blockchain simulada, eventos de la cadena de suministro (`POST /dpp/{id}/events`) e historial público, CORS, IP real detrás del proxy (`FORWARDED_ALLOW_IPS`), usuarios de la demo (migraciones `0002` y `0003`) y tests de cada regla de rechazo y de verificación.
 
-1. `PATCH /entities/{id}`.
-2. `BlockchainGateway` (`web3.py`) contra el contrato de Lucas, cuando esté desplegado en una red compartida. Hasta entonces, la recompensa se queda en `PENDING`.
-3. Conectar el Identity Resolver con la API.
+1. `BlockchainGateway` (`web3.py`) contra el contrato de Lucas, cuando esté desplegado en una red compartida. Hasta entonces, la recompensa se queda en `PENDING`.
+2. Conectar el Identity Resolver con la API.
