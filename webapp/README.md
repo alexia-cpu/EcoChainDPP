@@ -26,8 +26,10 @@ With the mock, any credentials work.
 1. At the recycling point, the citizen opens **Start recycling** (`/scan`) and scans the point's QR.
    The point shows it on its dashboard ("Your point's QR", its entity id). This opens a 5-minute
    session.
-2. The point identifies the item and taps **Mark as recycled** (`/identify` → close screen). Only
-   the item and the ML classification are sent; PT2 knows the point from its login.
+2. The point scans the item's QR in **Scan an item** (`/identify`). The ML model classifies the
+   same camera frame in the browser, and **Mark as recycled** (`/recycle`) sends the only
+   `POST /recycling/deposits`: the QR text exactly as read, plus the classification. PT2 knows the
+   point from its login and answers with the DPP.
 3. PT2 gives the deposit and its ECO to the citizen whose session is open at that point. The
    reward depends on the material in the DPP (battery 20, clothes 15, metal and glass 10,
    plastic 5, cardboard 3). The citizen sees it in **History**.
@@ -110,23 +112,29 @@ Use `API_TARGET=http://host:port npm run dev:api` to point the app at another ad
 
 ## Products and passports
 
-- **`/identify`** (signed in): take a photo of a product, or upload one. The app shrinks it to
-  1280 px JPEG and sends it to `POST /v1/ml/identify`. ML answers with the product's DPP id.
-  - Citizens go to the passport page.
-  - Recycling point staff (`RECYCLING_POINT` role) go to the close screen.
+- **`/identify`, recycling point staff** (`RECYCLING_POINT` role): the camera reads the item's QR,
+  and the same frame goes to the ML classifier (see "For the ML module"). Then comes `/recycle`.
+- **`/identify`, citizens** (on hold, unchanged): a photo goes to the bridge's `POST /v1/ml/identify`
+  and opens the passport page.
 - **`/dpp/:dppId`** (public, no sign-in): the passport, readable. It shows recycling, product,
   manufacturer, packaging and materials, carbon footprint, verification, the journey (lifecycle
   events) and every field under "All data". **Recycle** says which container the item goes in
-  and sends the citizen to scan a recycling point's QR to earn ECO. PT2's resolver can send
-  browsers here: `https://<web app>/dpp/<dppId>`.
-- **`/dpp/:dppId/close`** (recycling point staff): **Mark as recycled** registers the deposit
-  with PT2 (`POST /v1/recycling/deposits`) and uses the ML classification. PT2 sets the DPP to
-  `RECYCLED` and rewards the citizen who has a session open at that point.
+  and sends the citizen to scan a recycling point's QR to earn ECO. PT2's resolver sends browsers
+  that open the item's QR here when it runs with `WEBAPP_URL=https://<web app>`.
+- **`/recycle`** (recycling point staff): shows the QR read and the detected material.
+  **Mark as recycled** registers the deposit with PT2 (`productId` = the QR text, never parsed),
+  with a single idempotency key per scan, and then shows the result and the DPP. PT2 sets the DPP
+  to `RECYCLED` and rewards the citizen who has a session open at that point.
 
-**ML is not built yet (PT1).** Without `ML_API_URL` the bridge answers `503` and the app says
-"Product recognition isn't available yet". Run `ML_API_URL=http://host:port ./deploy.sh` to use
-it. The proposed contract is in [`backend/README.md`](backend/README.md). With the mock
-(`npm run dev`), the dev server answers ML itself with the demo product.
+**For the ML module (PT1).** The model runs in the browser. Its only spot is
+[`frontend/src/features/identify/classifier.ts`](frontend/src/features/identify/classifier.ts):
+replace `classify = null` with `classify(frame: ImageData) → Promise<{ materialCategory, confidence,
+modelVersion }>`, and load the `.tflite` from `frontend/public/`. It must **not** call the API:
+`/recycle` sends the only deposit. Until it is plugged in, the point can read QR codes and the app
+says "Product recognition isn't available yet".
+
+The citizens' photo path still uses the bridge's `POST /v1/ml/identify` (503 without
+`ML_API_URL`), until the team decides what to do with it.
 
 **Recycling point user:** PT2's migrations create the demo point, Punt Verd Demo
 (`1b6f675f-765b-4971-b8d4-bc8fe279d84d`), with the user `puntverd@ecochain.local`. Other points are
