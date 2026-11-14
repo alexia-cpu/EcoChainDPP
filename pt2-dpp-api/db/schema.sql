@@ -228,3 +228,37 @@ CREATE INDEX deposits_citizen_idx ON deposits (citizen_id, created_at DESC);
 -- Anti-doble reciclaje a nivel de BD: solo un depósito aceptado por DPP
 CREATE UNIQUE INDEX one_accepted_deposit_per_dpp
     ON deposits (dpp_id) WHERE result = 'ACCEPTED';
+
+-- BEGIN chain_jobs (la migración 0006 aplica este bloque tal cual en las BD que ya existían)
+-- Cola de trabajos con la blockchain de PT5 (patrón outbox transaccional). Cada escritura que hay
+-- que llevar a la cadena se apunta aquí en la MISMA transacción que el dato (el DPP, el evento, el
+-- depósito...), así que nunca se pierde ni se duplica aunque la red esté parada o la API se reinicie.
+-- Un proceso aparte (app/blockchain.py) los envía en orden y guarda el resultado: el tx_hash en la
+-- fila del dato y el estado aquí. La BD es la fuente de la verdad; la cadena, el ancla pública.
+CREATE TYPE chain_job_kind AS ENUM ('REGISTER_ENTITY','DEACTIVATE_ENTITY','ANCHOR','RECORD_RECYCLING');
+
+CREATE TABLE chain_jobs (
+    job_id             BIGSERIAL PRIMARY KEY,           -- orden de envío
+    kind               chain_job_kind NOT NULL,
+    entity_id          UUID REFERENCES entities(entity_id),     -- REGISTER/DEACTIVATE_ENTITY
+    dpp_id             UUID REFERENCES dpps(dpp_id),            -- ANCHOR y RECORD_RECYCLING
+    credential_version INTEGER,                                 -- ANCHOR de una versión del DPP
+    event_id           UUID REFERENCES lifecycle_events(event_id), -- ANCHOR de un evento (DTE)
+    deposit_id         UUID REFERENCES deposits(deposit_id),    -- RECORD_RECYCLING
+    step               INTEGER CHECK (step BETWEEN 1 AND 65535), -- etapa del envase (version del contrato, uint16)
+    step_type          TEXT CHECK (step_type IN ('DPP_ISSUED','DPP_VERSION','SHIPPED','RECEIVED','SOLD','REUSED','RECYCLED')),
+    status             reward_status NOT NULL DEFAULT 'PENDING',
+    attempts           INTEGER     NOT NULL DEFAULT 0,          -- intentos con la red caída
+    last_error         TEXT,
+    tx_hash            CHAR(66),
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (kind NOT IN ('REGISTER_ENTITY','DEACTIVATE_ENTITY') OR entity_id IS NOT NULL),
+    CHECK (kind <> 'ANCHOR' OR (dpp_id IS NOT NULL AND step IS NOT NULL AND step_type IS NOT NULL
+                                AND (credential_version IS NULL) <> (event_id IS NULL))),
+    CHECK (kind <> 'RECORD_RECYCLING' OR (dpp_id IS NOT NULL AND deposit_id IS NOT NULL))
+);
+-- Cada etapa de un envase se ancla una sola vez
+CREATE UNIQUE INDEX chain_jobs_one_anchor_per_step ON chain_jobs (dpp_id, step) WHERE kind = 'ANCHOR';
+CREATE INDEX chain_jobs_pending_idx ON chain_jobs (job_id) WHERE status = 'PENDING';
+-- END chain_jobs

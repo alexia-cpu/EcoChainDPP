@@ -1659,7 +1659,7 @@ components:
               type:
               - boolean
               - 'null'
-              description: null si aún no está anclado
+              description: null si aún no está anclado o la blockchain no responde
         errors:
           type: array
           items:

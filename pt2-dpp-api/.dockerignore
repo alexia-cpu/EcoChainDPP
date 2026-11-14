@@ -8,4 +8,6 @@
 !backend/alembic.ini
 !backend/migrations/
 !backend/app/
+!backend/vendor/pt5/ecochain_gateway.py
+!backend/vendor/pt5/EcoChainRegistry.json
 **/__pycache__

@@ -27,6 +27,9 @@ os.environ["PLATFORM_PRIVATE_JWK"] = (
     BACKEND.parent / "examples" / "demo-keys" / "platform.private.jwk"
 ).read_text(encoding="utf-8")
 os.environ["CORS_ALLOWED_ORIGINS"] = "http://localhost:5173"  # la web app en desarrollo (test_cors.py)
+# Sin blockchain real: los tests de la cola usan un gateway falso (test_blockchain.py)
+for _var in ("ECOCHAIN_CONTRACT_ADDRESS", "ECOCHAIN_ENV_FILE"):
+    os.environ.pop(_var, None)
 if TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 sys.path.insert(0, str(BACKEND))

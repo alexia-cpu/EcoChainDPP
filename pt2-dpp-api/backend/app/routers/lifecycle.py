@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import repository as repo
+from .. import blockchain, repository as repo
 from ..db import get_session
 from ..errors import ApiError
 from ..schemas import LifecycleEvent
@@ -154,9 +154,11 @@ def add_dpp_event(dpp_id: UUID, user: CurrentUser = Depends(require_roles(*_SUPP
         repo.record_lifecycle_event(session, event_id, dpp.dpp_id, event_type, actor.entity_id, actor.did,
                                     dpp.status, target, jwt, dpp_vc.credential_digest(jwt), event,
                                     occurred, event["readPoint"]["id"])
+        repo.enqueue_anchor_event(session, dpp.dpp_id, event_id, event_type)
         session.commit()
     except IntegrityError:
         session.rollback()
         raise ApiError(409, "Conflict", "Ese evento ya está registrado") from None
+    blockchain.kick()
     return next(_to_event(row) for row in repo.list_lifecycle_events(session, dpp.dpp_id)
                 if row.event_id == event_id)

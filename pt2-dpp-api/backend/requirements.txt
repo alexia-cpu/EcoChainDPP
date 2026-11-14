@@ -9,3 +9,4 @@ cryptography==50.0.2
 jsonschema==4.26.0
 eth-utils==6.0.0
 eth-hash[pycryptodome]==0.8.0
+web3==8.0.0

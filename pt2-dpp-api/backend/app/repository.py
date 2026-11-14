@@ -375,3 +375,40 @@ def last_event_time(session: Session, dpp_id: str):
     return session.execute(text("SELECT max(occurred_at) FROM lifecycle_events WHERE dpp_id = CAST(:id AS uuid)"),
                            {"id": dpp_id}).scalar_one()
 
+
+
+# --- Cola de la blockchain (chain_jobs; la procesa app/blockchain.py) ----------------------------
+# Se llaman dentro de la transacción del dato: el trabajo existe si y solo si el dato existe.
+
+_NEXT_STEP = """(SELECT count(*) FROM dpp_credentials WHERE dpp_id = CAST(:dpp AS uuid))
+               + (SELECT count(*) FROM lifecycle_events WHERE dpp_id = CAST(:dpp AS uuid))"""
+
+
+def enqueue_entity_job(session: Session, kind: str, entity_id: str) -> None:
+    """REGISTER_ENTITY (alta o reactivación) o DEACTIVATE_ENTITY (baja)."""
+    session.execute(text("INSERT INTO chain_jobs (kind, entity_id) VALUES (CAST(:kind AS chain_job_kind), "
+                         "CAST(:id AS uuid))"), {"kind": kind, "id": entity_id})
+
+
+def enqueue_anchor_credential(session: Session, dpp_id: str, version: int) -> None:
+    """Anclar una versión del DPP, ya insertada. Su etapa es el número de credenciales y eventos del
+    envase (append-only): 1 para el DPP nuevo, y así sucesivamente. El DPP está bloqueado o es nuevo."""
+    session.execute(text(f"""
+        INSERT INTO chain_jobs (kind, dpp_id, credential_version, step, step_type)
+        VALUES ('ANCHOR', CAST(:dpp AS uuid), :version, {_NEXT_STEP}, :type)
+    """), {"dpp": dpp_id, "version": version, "type": "DPP_ISSUED" if version == 1 else "DPP_VERSION"})
+
+
+def enqueue_anchor_event(session: Session, dpp_id: str, event_id: str, event_type: str) -> None:
+    """Anclar un evento (DTE), ya insertado. stepType = tipo del evento (SHIPPED... RECYCLED)."""
+    session.execute(text(f"""
+        INSERT INTO chain_jobs (kind, dpp_id, event_id, step, step_type)
+        VALUES ('ANCHOR', CAST(:dpp AS uuid), CAST(:event AS uuid), {_NEXT_STEP}, :type)
+    """), {"dpp": dpp_id, "event": event_id, "type": event_type})
+
+
+def enqueue_record_recycling(session: Session, dpp_id: str, deposit_id: str) -> None:
+    """recordRecycling del depósito aceptado: los ECO a la wallet del ciudadano."""
+    session.execute(text("INSERT INTO chain_jobs (kind, dpp_id, deposit_id) VALUES "
+                         "('RECORD_RECYCLING', CAST(:dpp AS uuid), CAST(:deposit AS uuid))"),
+                    {"dpp": dpp_id, "deposit": deposit_id})

@@ -19,7 +19,10 @@ Implementa el contrato de api/openapi.yaml. De momento:
   GET  /v1/users/me/deposits                     historial del ciudadano
   GET  /v1/dpp/{id}/events                       historial del ciclo de vida (DTE firmados)
 
-Falta POST /v1/dpp/{id}/events (eventos de la cadena de suministro).
+  POST /v1/dpp/{id}/events                       eventos de la cadena de suministro
+
+Blockchain (PT5): app/blockchain.py. Las escrituras on-chain van por una cola (chain_jobs) y un
+hilo de fondo; sin configuración de la blockchain, quedan en PENDING.
 
 CORS: solo para los orígenes de CORS_ALLOWED_ORIGINS (la web app de PT4); ver config.py.
 """
@@ -30,7 +33,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import config, errors
+from . import blockchain, config, errors
 from .routers import auth, dpp, entities, lifecycle, platform, recycling, users
 from .security.credentials import check_platform_key
 
@@ -39,6 +42,7 @@ from .security.credentials import check_platform_key
 async def lifespan(_: FastAPI):
     config.check()  # sin JWT_SECRET no arranca
     check_platform_key()
+    blockchain.start_worker()  # solo si hay blockchain configurada (ECOCHAIN_*)
     yield
 
 

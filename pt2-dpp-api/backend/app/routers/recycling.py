@@ -6,7 +6,8 @@ guarda para auditoría. Al aceptar, en una sola transacción: depósito, DPP en 
 por la plataforma.
 
 La recompensa depende del material del DPP (config.REWARD_BY_MATERIAL) y va a la wallet del
-ciudadano. Blockchain simulada de momento: se queda en PENDING hasta integrar recordRecycling.
+ciudadano. La blockchain va aparte (app/blockchain.py): el depósito se responde con la recompensa en
+PENDING, y pasa a CONFIRMED (con txHash) o FAILED cuando la cola la envía con recordRecycling.
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ from fastapi import APIRouter, Depends, Header, Response
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import config, repository as repo
+from .. import blockchain, config, repository as repo
 from ..db import get_session
 from ..errors import ApiError
 from ..schemas import Deposit, DepositCreate, MLClassification, RecyclingSession, RecyclingSessionCreate, Reward
@@ -200,6 +201,9 @@ def create_deposit(body: DepositCreate, idempotency_key: UUID = Header(alias="Id
             repo.record_recycling(session, event_id, dpp.dpp_id, point.entity_id, dpp_vc.PLATFORM_DID,
                                   dpp.status, jwt, dpp_vc.credential_digest(jwt), event,
                                   event["eventTime"], event["readPoint"]["id"])
+            # A la cadena, en este orden: el DTE de reciclaje (firmado por la plataforma) y la recompensa
+            repo.enqueue_anchor_event(session, dpp.dpp_id, event_id, "RECYCLED")
+            repo.enqueue_record_recycling(session, dpp.dpp_id, deposit_id)
         session.commit()
     except IntegrityError:
         # Dos reintentos simultáneos con la misma clave: el que llega segundo devuelve el del primero.
@@ -208,6 +212,8 @@ def create_deposit(body: DepositCreate, idempotency_key: UUID = Header(alias="Id
         if existing is None:
             raise
         return _replay(existing, body, point)
+    if accepted:
+        blockchain.kick()
     return to_deposit(repo.get_deposit(session, deposit_id))
 
 

@@ -58,17 +58,20 @@ Si la categoría traducida es igual a `classification.materialCategory`, el tipo
 
 ---
 
-## 2. API (PT2) → Blockchain (PT5) — 🟡 contrato hecho por Lucas, falta cerrar las etapas
+## 2. API (PT2) → Blockchain (PT5) — 🟢 integrado en local (14/11), falta la red compartida
 
 Contrato `EcoChainRegistry` de Lucas: `pt5-blockchain/contracts/EcoChainRegistry.sol`, ABI en
 `pt5-blockchain/abi/EcoChainRegistry.json` y guía en `pt5-blockchain/README.md`.
 Es un ERC-20 propio (`ECO`, 0 decimales) con un registro de etapas por producto.
 
-**Red:** Hardhat local (`http://127.0.0.1:8545`, chainId 31337) mientras se desarrolla; Sepolia
-(chainId 11155111) más adelante. Pendiente decidir qué red se usa en la demo y dónde corre el nodo (con PT3).
-Los DID documents publican la cuenta como `eip155:11155111:<address>`; si la demo es en otra red, hay que cambiar el chainId.
+**Red** (commit `da7323681` de Lucas): red privada **Besu QBFT**, chainId **202611**, que se levanta con
+`pt5-blockchain/ecochain.sh up` (Docker). Despliega el contrato, da de alta las empresas de
+`pt5-blockchain/config/entities.json` y deja la configuración de la API en `pt5-blockchain/network/data/api.env`
+(**secreto**: contiene claves privadas; no se versiona). Hoy solo corre en local; falta decidir con PT3 y PT5
+dónde corre para VM2. Los DID documents de ejemplo (`examples/demo-keys/`) aún dicen `eip155:11155111` (Sepolia).
 
-**Desde la API:** un `BlockchainGateway` en Python con `web3.py` y el ABI de Lucas. El resto de la API no llama a la blockchain directamente.
+**Desde la API:** el gateway de Lucas (`pt5-blockchain/clients/python/ecochain_gateway.py`, `web3.py`), copiado sin
+cambios en `backend/vendor/pt5/` porque la imagen Docker solo ve `pt2-dpp-api/`. Solo lo usa `backend/app/blockchain.py`.
 
 ### 2.1 Identificadores
 
@@ -118,19 +121,46 @@ Aunque alguien comprometiera el backend, no podría inventarse credenciales: `an
 **Eventos del contrato:** `DppAnchored(dppKey, version, companyId, stepType, digest, recordedBy)`, `Recycled(dppKey, citizen, amount)`,
 `IssuerSet(issuer, trusted)` y `CompanySet(companyId, account, enabled)`.
 
-### 2.4 Confirmación y errores
+### 2.4 Cola de transacciones (patrón *outbox*) y errores
 
-La API envía la transacción y responde enseguida (`reward.status = PENDING`). Cuando se confirma, guarda el `txHash`
-(`dpp_credentials.anchor_tx_hash`, `lifecycle_events.tx_hash`, `deposits`) y pasa a `CONFIRMED`, o a `FAILED` si revierte.
+La API **nunca espera a la blockchain**. Cada endpoint apunta lo que hay que enviar en la tabla `chain_jobs`
+(`db/schema.sql`) **en la misma transacción** que el dato, y responde enseguida (`reward.status = PENDING`,
+`anchorTxHash`/`txHash` a `null`). Un hilo de fondo (`blockchain.start_worker`) envía los trabajos en orden, uno a uno:
+
+| Trabajo | Lo crea | Llamada al contrato |
+|---|---|---|
+| `REGISTER_ENTITY` / `DEACTIVATE_ENTITY` | `POST /entities`, `PATCH /entities/{id}` (`active`) | `setCompany` + `setIssuer` (admin); guarda `entities.chain_account` |
+| `ANCHOR` | `POST /dpp`, `POST /dpp/{id}/versions`, `POST /dpp/{id}/events` y el DTE de reciclaje | `anchorDppSigned` |
+| `RECORD_RECYCLING` | depósito `ACCEPTED` | `recordRecycling(dppKey, wallet, amount)` |
+
+- **Etapas:** `version` del contrato = número de etapa del envase (1, 2, 3…), contando credenciales del DPP y
+  eventos en orden; `stepType` = `DPP_ISSUED`, `DPP_VERSION`, `SHIPPED`, `RECEIVED`, `SOLD`, `REUSED` o `RECYCLED`.
+- **Resultado:** se guarda el `txHash` (`dpp_credentials.anchor_tx_hash`, `lifecycle_events.tx_hash`,
+  `deposits.reward_tx_hash`) y el trabajo pasa a `CONFIRMED`, o a `FAILED` si el contrato lo rechaza.
+- **Red caída:** el trabajo se queda en `PENDING` y se reintenta cada `CHAIN_RETRY_INTERVAL` s (30); la API sigue
+  respondiendo. Antes de cada tanda se llama a `health()` del gateway (comprueba chainId y contrato y elige la URL del nodo que responde).
+- **Sin configuración** (`ECOCHAIN_*` vacías, como en los tests y el CI) los trabajos se acumulan y se envían cuando se configure.
+  La migración `0006` mete en la cola lo que ya existía en la BD.
+- **Lecturas en vivo:** `onChainAnchorMatches` (`/dpp/{id}/verify`, `getAnchor`) y `tokenBalance` (`/users/me`, `balanceOf`). Si la red no responde, `null`.
 
 | Error del contrato | Qué hace la API |
 |---|---|
-| `already anchored` | En un reintento, si `getAnchor` devuelve el mismo digest, se da por anclado. Si no, `FAILED` y se revisa |
-| `already recycled` | `FAILED`. No debería pasar: la API ya lo comprueba antes (`ALREADY_RECYCLED`) |
+| `already anchored` | El gateway lo trata como hecho si el digest coincide (reintento). Si es otro digest, `FAILED` |
+| `already recycled` | Si el gateway devuelve la transacción original, `CONFIRMED`; si no, `FAILED`. La API ya lo comprueba antes (`ALREADY_RECYCLED`) |
 | `untrusted signer`, `company mismatch`, `AccessControlUnauthorizedAccount` | `FAILED`. Error de configuración de la entidad on-chain |
+
+> ⚠️ **La BD y la cadena se resetean juntas.** Si se borra la BD pero no la cadena, el mismo envase de ejemplo ya
+> estará anclado con otro JWT y el reciclaje ya hecho (`FAILED` o recompensa para otra wallet).
+
+**Probado el 14/11** en local, con la API directa (`ECOCHAIN_ENV_FILE`) y en Docker con
+`pt5-blockchain/network/api.compose.yml`: DPP, 3 eventos y depósito → recompensa `CONFIRMED` en ~12 s, 4 eventos
+anclados, `onChainAnchorMatches = true` y `tokenBalance = 5`. Con la red parada la API responde igual y los
+trabajos se confirman al volver.
 
 ### 2.5 Pendiente con Lucas
 
-- **`version` y `stepType`:** en el contrato, `version` es un contador de etapas que incluye versiones del DPP y eventos. En la API, la versión del DPP y los eventos van por separado. Propuesta: la API lleva un contador de etapas por envase, que se usa como `version`, y `stepType` = `DPP_ISSUED`, `DPP_VERSION`, `SHIPPED`, `RECEIVED`, `SOLD`, `REUSED`, `RECYCLED`.
+- ~~**`version` y `stepType`**~~: resuelto con su gateway (§2.4).
 - ~~**Ciudadano sin wallet**~~: resuelto el 14/11. Todo ciudadano tiene wallet: la suya o una que genera la API al registrarse (solo la dirección).
-- **Red de la demo** y dónde corre el nodo.
+- **Red de la demo** y dónde corre el nodo (VM2 u otra máquina accesible desde la API).
+- **Recompensa en el contrato:** hoy `recordRecycling` recibe `amount` y la API la calcula (`REWARD_BY_MATERIAL`). Propuesta: `recordRecycling(dppKey, citizen, uint8 material)` con los valores en el contrato.
+- **Dos fallos en su código** (avisados, no se tocan aquí): el gateway solo cambia de URL del nodo en `health()` (la API lo llama antes de cada tanda) y `network/generate.sh` no usa Docker si no hay Besu instalado (`command -v besu` encuentra la propia función).

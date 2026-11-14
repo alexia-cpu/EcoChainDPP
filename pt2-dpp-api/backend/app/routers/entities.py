@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import repository as repo
+from .. import blockchain, repository as repo
 from ..db import get_session
 from ..errors import ApiError
 from ..schemas import Entity, EntityCreate, EntityUpdate
@@ -49,10 +49,13 @@ def create_entity(body: EntityCreate, _: CurrentUser = Depends(require_roles("AD
             dpp_vc.public_jwk(key),  # se guarda en forma canónica, derivada de la clave
             dpp_vc.eth_address(key).lower(), body.location,
         )
+        # Alta on-chain (cuenta de empresa + emisor de confianza), en la misma transacción
+        repo.enqueue_entity_job(session, "REGISTER_ENTITY", entity_id)
         session.commit()
     except IntegrityError:
         session.rollback()
         raise ApiError(409, "Conflict", "Ya existe una entidad con esa clave pública") from None
+    blockchain.kick()
     return _to_entity(repo.get_entity(session, entity_id))
 
 
@@ -71,9 +74,16 @@ def update_entity(entity_id: UUID, body: EntityUpdate,
     # invalidaría las credenciales ya firmadas.
     # Quitar un rol o desactivar tiene efecto inmediato aunque el token del usuario aún lleve los
     # roles antiguos (hasta 15 min): las operaciones que escriben leen roles y estado de la BD.
-    if not repo.update_entity(session, str(entity_id), body.model_dump(exclude_unset=True)):
-        raise ApiError(404, "Not Found", "La entidad no existe")
+    fields = body.model_dump(exclude_unset=True)
+    before = _existing(session, entity_id)
+    repo.update_entity(session, str(entity_id), fields)
+    # Desactivar o reactivar también se lleva a la cadena: sin cuenta ni emisor de confianza, el
+    # contrato rechaza sus anclajes.
+    if "active" in fields and fields["active"] != before.active:
+        repo.enqueue_entity_job(session, "REGISTER_ENTITY" if fields["active"] else "DEACTIVATE_ENTITY",
+                                str(entity_id))
     session.commit()
+    blockchain.kick()
     return _to_entity(repo.get_entity(session, str(entity_id)))
 
 

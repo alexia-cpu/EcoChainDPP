@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from .. import repository as repo
+from .. import blockchain, repository as repo
 from ..db import get_session
 from ..errors import unauthorized
 from ..pagination import decode_cursor, encode_cursor
@@ -19,6 +19,7 @@ def _me(session: Session, current: CurrentUser) -> User:
     user = repo.get_user(session, current.user_id)
     if user is None:  # token válido de un usuario que ya no existe
         raise unauthorized()
+    user.tokenBalance = blockchain.balance_of(user.walletAddress)  # leído de la cadena; null sin red
     return user
 
 

@@ -63,7 +63,7 @@ class User(BaseModel):
     roles: list[str]
     entityId: str | None = None
     walletAddress: str | None = None
-    tokenBalance: str | None = None  # lo rellenará la integración con PT5
+    tokenBalance: str | None = None  # saldo ECO leído de la blockchain (app/blockchain.py); null sin red
 
 
 # --- Entidades --------------------------------------------------------------------------------

@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import config, repository as repo
+from .. import blockchain, config, repository as repo
 from ..db import get_session
 from ..errors import ApiError
 from ..pagination import decode_cursor, encode_cursor
@@ -150,10 +150,12 @@ def register_dpp(response: Response, user: CurrentUser = Depends(require_roles("
                         fields.batch_number, fields.packaging_type)
         repo.add_credential(session, fields.dpp_id, 1, fields.issuer_did, jwt,
                             dpp_vc.credential_digest(jwt), vc, fields.valid_from)
+        repo.enqueue_anchor_credential(session, fields.dpp_id, 1)
         session.commit()
     except IntegrityError:
         session.rollback()
         raise ApiError(409, "Conflict", "Ya existe un DPP para ese envase") from None
+    blockchain.kick()
     response.headers["Location"] = f"/v1/dpp/{fields.dpp_id}"
     return _to_record(repo.get_dpp(session, fields.dpp_id))
 
@@ -215,10 +217,12 @@ def add_dpp_version(dpp_id: UUID, response: Response,
                             dpp_vc.credential_digest(jwt), vc, fields.valid_from)
         repo.set_current_version(session, fields.dpp_id, version, fields.batch_number,
                                  fields.packaging_type)
+        repo.enqueue_anchor_credential(session, fields.dpp_id, version)
         session.commit()
     except IntegrityError:
         session.rollback()
         raise ApiError(409, "Conflict", "Esa credencial ya está registrada") from None
+    blockchain.kick()
     response.headers["Location"] = f"/v1/dpp/{fields.dpp_id}/versions/{version}"
     return _to_record(repo.get_dpp(session, fields.dpp_id))
 
@@ -251,6 +255,9 @@ def verify(dpp_id: UUID, _: CurrentUser = Depends(require_roles("RECYCLING_POINT
     checks, _vc, errors = verify_dpp(session, row.credential_jwt, manufacturer.did)
     if not manufacturer.active:
         errors = [*errors, "La entidad fabricante está desactivada"]
-    report = VerificationChecks(**asdict(checks), manufacturerActive=manufacturer.active)
+    # ¿El digest anclado en la cadena es el de este JWT? null si aún no está anclado o no hay red.
+    on_chain = blockchain.anchor_matches(session, row.dpp_id, row.version, row.product_id, row.credential_jwt)
+    report = VerificationChecks(**asdict(checks), manufacturerActive=manufacturer.active,
+                                onChainAnchorMatches=on_chain)
     return VerificationResult(dppId=row.dpp_id, valid=checks.valid and manufacturer.active,
                               checks=report, errors=errors)

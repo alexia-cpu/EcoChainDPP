@@ -35,12 +35,12 @@ def upgrade() -> None:
 def downgrade() -> None:
     _run_sql("""
         DROP VIEW IF EXISTS user_roles;
-        DROP TABLE IF EXISTS deposits, recycling_sessions, lifecycle_events, dpp_credentials,
+        DROP TABLE IF EXISTS chain_jobs, deposits, recycling_sessions, lifecycle_events, dpp_credentials,
                              dpps, refresh_tokens, users, entities CASCADE;
         DROP FUNCTION IF EXISTS no_duplicates(anyarray), require_entity_role(uuid, entity_role),
                                 dpp_credentials_immutable(), dpps_identity_immutable(),
                                 dpps_manufacturer_role(), forbid_update_delete(),
                                 sessions_point_role();
         DROP TYPE IF EXISTS account_type, entity_role, lifecycle_status, lifecycle_event,
-                            deposit_result, reward_status;
+                            deposit_result, reward_status, chain_job_kind;
     """)

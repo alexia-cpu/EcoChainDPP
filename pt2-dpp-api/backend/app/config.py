@@ -11,6 +11,10 @@
                        Sin ella, GET /platform/did.json responde 503 y no se pueden aceptar depósitos
   RECYCLING_SESSION_TTL duración de una sesión de reciclaje en segundos (300 = 5 min)
   ML_CONFIDENCE_THRESHOLD confianza mínima de la clasificación para aceptar un depósito (0.80)
+  ECOCHAIN_*           blockchain de PT5 (las deja pt5-blockchain/ecochain.sh up en network/data/api.env;
+                       ECOCHAIN_ENV_FILE puede apuntar a ese fichero). Sin ellas, la blockchain queda
+                       simulada: todo en PENDING (app/blockchain.py)
+  CHAIN_RETRY_INTERVAL cada cuántos segundos se reintenta la cola de la blockchain si la red está caída (30)
   CORS_ALLOWED_ORIGINS orígenes (web app) que pueden llamar a la API desde el navegador, separados
                        por comas, p. ej. "https://app.ecochain.local,http://localhost:5173".
                        Vacía (por defecto): sin CORS, ningún navegador de otro origen puede leer
@@ -40,6 +44,7 @@ LOGIN_RATE_LIMIT = int(os.getenv("LOGIN_RATE_LIMIT", "5"))
 PLATFORM_PRIVATE_JWK = os.getenv("PLATFORM_PRIVATE_JWK", "")
 MAX_CREDENTIAL_BYTES = 256 * 1024  # los DPP de ejemplo ocupan ~5 KB
 RECYCLING_SESSION_TTL = int(os.getenv("RECYCLING_SESSION_TTL", "300"))
+CHAIN_RETRY_INTERVAL = float(os.getenv("CHAIN_RETRY_INTERVAL", "30"))
 ML_CONFIDENCE_THRESHOLD = float(os.getenv("ML_CONFIDENCE_THRESHOLD", "0.80"))
 CORS_ALLOWED_ORIGINS = [o.strip() for o in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()]
 # Solo para comprobarla al arrancar: quien la aplica es uvicorn (ProxyHeadersMiddleware).

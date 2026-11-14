@@ -960,7 +960,7 @@ components:
             withinValidity: { type: boolean }
             manufacturerActive: { type: boolean }
             notRevoked: { type: [boolean, 'null'], description: 'Bitstring Status List (UNTP). null mientras no se implemente.' }
-            onChainAnchorMatches: { type: [boolean, 'null'], description: null si aún no está anclado }
+            onChainAnchorMatches: { type: [boolean, 'null'], description: null si aún no está anclado o la blockchain no responde }
         errors: { type: array, items: { type: string } }
 
     LifecycleEvent:

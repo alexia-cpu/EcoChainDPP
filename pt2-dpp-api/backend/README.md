@@ -85,7 +85,7 @@ curl -X POST http://localhost:8000/v1/dpp -H "Authorization: Bearer $TOKEN" \
 - El rol y el estado de la entidad se comprueban en la BD: el rol del token puede tener hasta 15 min de antigüedad.
 - `GET /v1/dpp/{id}` responde JSON por defecto, y el JWT original, byte a byte, con `Accept: application/vc+jwt`.
 - `GET /v1/dpp`: un fabricante puro solo ve sus DPP; una entidad con otro rol además, todos (`seguridad.md` §2.3).
-- Blockchain aún sin integrar: `anchorTxHash` y `onChainAnchorMatches` son `null`.
+- Blockchain: `anchorTxHash` se rellena cuando se confirma el anclaje, y `/verify` da `onChainAnchorMatches` (`null` sin blockchain configurada o si la red no responde). Ver «Blockchain (PT5)».
 
 ## Ciclo de vida: eventos DTE (resumen; detalle en `../README.md` §5 y `../api/openapi.yaml`)
 
@@ -121,7 +121,32 @@ curl http://localhost:8000/v1/dpp/$DPP_ID/events        # historial, público
 - **Reintentos:** la misma `Idempotency-Key` con los mismos datos devuelve el mismo depósito; con otros datos, `422`.
 - **Sesión:** el punto no envía ningún id; la API usa la sesión abierta en ese punto. Si no hay exactamente una → `409` (`NO_OPEN_SESSION` o `MULTIPLE_OPEN_SESSIONS`) y no se registra nada. Solo un ciudadano a la vez por punto (limitación del prototipo, `../docs/seguridad.md` §4).
 - **Recompensa:** según el material del DPP (`REWARD_BY_MATERIAL` en `app/config.py`: pila 20, ropa 15, metal 10, vidrio 10, plástico 5, cartón 3 ECO), para la wallet del ciudadano. Los ciudadanos sin wallet propia reciben una generada al registrarse (`app/security/wallets.py`, solo la dirección); la migración `0005` se la da a los que ya existían.
-- **Blockchain simulada:** la recompensa queda en `PENDING` hasta integrar `recordRecycling` de PT5.
+- **Blockchain:** la recompensa sale en `PENDING` y pasa a `CONFIRMED` (con `txHash`) cuando `recordRecycling` de PT5 se confirma. Ver «Blockchain (PT5)».
+
+## Blockchain (PT5)
+
+La API usa el gateway de Lucas (`vendor/pt5/`, copia sin cambios) desde `app/blockchain.py`, con una cola
+(`chain_jobs`): responde enseguida y un hilo de fondo envía las transacciones en orden (`../docs/interfaces.md` §2.4).
+Sin variables `ECOCHAIN_*` no se envía nada y todo queda en `PENDING` (así van los tests y el CI).
+
+| Variable | Qué es |
+|---|---|
+| `ECOCHAIN_ENV_FILE` | Ruta al `api.env` que genera `pt5-blockchain/ecochain.sh up` (alternativa a las de abajo) |
+| `ECOCHAIN_RPC_URL`, `ECOCHAIN_CHAIN_ID`, `ECOCHAIN_CONTRACT_ADDRESS` | Nodo (admite varias URL separadas por comas), red (202611) y contrato |
+| `ECOCHAIN_ADMIN_KEY`, `ECOCHAIN_PLATFORM_KEY`, `ECOCHAIN_RELAYER_KEYS` | **Secretos**: claves del admin, de la plataforma y de las cuentas de empresa |
+| `CHAIN_RETRY_INTERVAL` | Segundos entre reintentos si la red está caída (30) |
+
+Probar en local (desde la raíz del repo; necesita Docker):
+
+```bash
+pt5-blockchain/ecochain.sh up            # red Besu + contrato + network/data/api.env
+# a) API en Docker, unida a la red de los nodos:
+docker compose -f pt2-dpp-api/backend/docker-compose.yml -f pt5-blockchain/network/api.compose.yml up --build
+# b) o la API directa (uvicorn): ECOCHAIN_ENV_FILE=$PWD/pt5-blockchain/network/data/api.env
+pt5-blockchain/ecochain.sh down          # parar (reset borra la cadena)
+```
+
+⚠️ Si se borra la BD (`down -v`), hay que resetear también la cadena (`ecochain.sh reset` y `up`), o los envases de ejemplo ya estarán anclados y reciclados.
 
 ## Ejecutar
 

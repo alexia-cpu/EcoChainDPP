@@ -21,6 +21,8 @@ COPY schemas /app/schemas
 COPY backend/alembic.ini .
 COPY backend/migrations ./migrations
 COPY backend/app ./app
+# Gateway de la blockchain de PT5 (copia sin cambios de pt5-blockchain/; ver vendor/pt5/LEEME.md)
+COPY backend/vendor ./vendor
 
 # No ejecutar como root dentro del contenedor
 RUN useradd --create-home --uid 10001 appuser
