@@ -115,6 +115,18 @@ def create_entity(session: Session, entity_id: str, name: str, roles: list[str],
            "did": did, "jwk": json.dumps(public_jwk), "eth": eth_address, "location": location})
 
 
+def update_entity(session: Session, entity_id: str, fields: dict) -> bool:
+    """Cambia los campos dados (nombres del contrato). False si la entidad no existe."""
+    columns = {"name": "name", "roles": "roles", "location": "location", "active": "active"}
+    # Claves de una lista fija (nunca texto del cliente en el SQL); roles necesita el CAST al enum.
+    sets = ", ".join(f"{columns[k]} = CAST(:roles AS entity_role[])" if k == "roles"
+                     else f"{columns[k]} = :{k}" for k in fields)
+    result = session.execute(
+        text(f"UPDATE entities SET {sets} WHERE entity_id = CAST(:id AS uuid)"),
+        {**fields, "id": entity_id})
+    return result.rowcount == 1
+
+
 def get_entity(session: Session, entity_id: str):
     return session.execute(
         text(f"SELECT {_ENTITY_COLUMNS} FROM entities WHERE entity_id = CAST(:id AS uuid)"),

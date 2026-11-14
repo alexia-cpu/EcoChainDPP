@@ -15,7 +15,7 @@ Hay dos problemas distintos que no hay que confundir:
 ## 1. Módulo de validación de firmas digitales
 
 **Estado:** el núcleo está implementado y probado en `tools/dpp_vc.py`: `verify_vc_jwt()` para DPP
-y `verify_dte_jwt()` para eventos (DTE). La verificación de DPP ya está integrada en la API; la de eventos, pendiente.
+y `verify_dte_jwt()` para eventos (DTE). Las dos están integradas en la API: la de DPP al crear o versionar un pasaporte, y la de DTE en `POST /dpp/{id}/events`.
 
 ### 1.1 Esquema criptográfico
 
@@ -140,6 +140,8 @@ Los datos del DPP son **públicos a propósito**: el objetivo del pasaporte es l
 - **Validación de entradas:** todos los cuerpos se validan contra el esquema OpenAPI (`additionalProperties: false`) y se limita el tamaño del cuerpo.
 - **Errores:** formato RFC 9457 sin trazas internas ni SQL.
 - **CORS:** solo los orígenes de `CORS_ALLOWED_ORIGINS` (la web app) pueden leer respuestas desde el navegador; sin la variable, ninguno. Lista explícita (`*` no se acepta), métodos y cabeceras limitados a los del contrato y sin `allow_credentials`: la sesión va en `Authorization: Bearer`, no en cookies, así que otra web no puede actuar en nombre del usuario. CORS no sustituye a la autenticación: solo controla qué páginas pueden leer las respuestas desde un navegador.
+- **Wallets de los ciudadanos:** si el ciudadano no da su propia dirección al registrarse, la API genera un par de claves secp256k1 y **guarda solo la dirección**; la clave privada se descarta en el momento (`app/security/wallets.py`). Así la API no custodia claves de usuarios y no hay secretos de ciudadanos que robar. Limitación aceptada: los ECO de una wallet generada quedan registrados y visibles on-chain, pero no se pueden transferir. Si el ciudadano quiere usarlos, pone su propia wallet con `PATCH /users/me` (los siguientes ECO van ahí).
+- **Recompensa según el DPP, no según el ML:** la cantidad de ECO depende del material del envase que dice su DPP firmado (`REWARD_BY_MATERIAL` en `config.py`), no de lo que diga la cámara. Como además el material del ML tiene que coincidir con el del DPP, no se puede subir la recompensa engañando al modelo.
 - **Secretos:** nunca en el repo (`.gitignore`, revisión en CI con PT3).
 - **Revisión del resto de servicios** (encargo del PT6): endpoints de inferencia (PT1) y de blockchain (PT5) no expuestos públicamente (solo dentro del clúster) y comunicación entre servicios autenticada.
 

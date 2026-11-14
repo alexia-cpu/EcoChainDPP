@@ -1,15 +1,15 @@
 # EcoChain DPP API (PT2 + PT6)
 
 Implementación de la API REST definida en `../api/openapi.yaml`, con FastAPI + PostgreSQL.
-Estado: `GET /health`, base de datos con migraciones, **autenticación** (issue 8, PT6), **entidades + DPP** (issue 9), **ciclo de vida** (issue 10) y **reciclaje** (issue 11):
+Estado: `GET /health`, base de datos con migraciones, **autenticación** (issue 8, PT6), **entidades + DPP** (issue 9), **ciclo de vida** (issue 10), **reciclaje** (issue 11) y wallet del ciudadano con recompensa por material:
 
 - `POST /v1/auth/register`, `/v1/auth/login`, `/v1/auth/refresh`, `GET/PATCH /v1/users/me`
-- `POST /v1/entities`, `GET /v1/entities/{id}`, `GET /v1/entities/{id}/did.json`, `GET /v1/platform/did.json`
+- `POST /v1/entities`, `GET/PATCH /v1/entities/{id}` (el `PATCH`, solo ADMIN: nombre, roles, ubicación y activar/desactivar; el DID y la clave no se cambian), `GET /v1/entities/{id}/did.json`, `GET /v1/platform/did.json`
 - `POST/GET /v1/dpp`, `GET /v1/dpp/{id}`, `POST/GET /v1/dpp/{id}/versions`, `GET /v1/dpp/{id}/versions/{v}`, `POST /v1/dpp/{id}/verify`
 - `POST /v1/recycling/sessions`, `DELETE /v1/recycling/sessions/{id}`, `POST /v1/recycling/deposits`, `GET /v1/recycling/deposits/{id}`, `GET /v1/users/me/deposits`
 - `GET /v1/dpp/{id}/events` (historial público) y `POST /v1/dpp/{id}/events` (eventos de la cadena de suministro: DTE firmados por la entidad que actúa, con la máquina de estados de `../README.md` §5)
 
-Aún no está `PATCH /v1/entities/{id}` (los números de issue son los de `../docs/issues-github.md`, no los de GitHub).
+Están las 24 operaciones del contrato (los números de issue son los de `../docs/issues-github.md`, no los de GitHub).
 
 ```
 backend/
@@ -22,8 +22,10 @@ backend/
 ├── app/routers/         Un router por tag del contrato: auth, users, entities, platform, dpp, lifecycle, recycling
 ├── app/security/        PT6: passwords.py (argon2id), tokens.py (JWT + refresh),
 │                        ratelimit.py (429 en el login), deps.py (rol → 403, token → 401),
-│                        credentials.py (verificación de firmas: reutiliza ../tools/dpp_vc.py)
-├── migrations/          Alembic. 0001 aplica ../db/schema.sql tal cual (una sola fuente del esquema); 0002 y 0003 crean los usuarios de la demo
+│                        credentials.py (verificación de firmas: reutiliza ../tools/dpp_vc.py),
+│                        wallets.py (wallet del ciudadano: solo la dirección)
+├── migrations/          Alembic. 0001 aplica ../db/schema.sql tal cual (una sola fuente del esquema);
+│                        0002–0004 crean los usuarios de la demo; 0005 da wallet a los ciudadanos sin ella
 ├── tests/               pytest (uno por regla: test_auth, test_entities_dpp, test_supply_chain, test_recycling…)
 ├── Dockerfile           Imagen ecochain-api (contexto: pt2-dpp-api/)
 └── docker-compose.yml   Desarrollo local: PostgreSQL 16 + API
@@ -50,6 +52,7 @@ Generar un secreto: `head -c 32 /dev/urandom | base64`.
 ## Autenticación (resumen; detalle en `../docs/seguridad.md` §2)
 
 - Contraseñas con **argon2id**. El login responde igual si el email no existe o la contraseña es mala.
+- **Wallet:** `POST /v1/auth/register` acepta `walletAddress` opcional; si no se envía, la API genera una (`app/security/wallets.py`) y guarda **solo la dirección** (la clave privada se descarta; los ECO quedan on-chain pero no se pueden transferir). El ciudadano puede poner la suya con `PATCH /v1/users/me`.
 - **Access token** JWT HS256, 15 min, claims `iss`, `sub`, `roles`, `entityId`, `iat`, `exp`, `jti`.
   Los roles se leen de la BD al hacer login/refresh: un cambio de roles se aplica en el siguiente refresh.
 - **Refresh token** opaco (256 bits), 7 días, de un solo uso (rota). En la BD solo su sha256.
@@ -62,6 +65,7 @@ Generar un secreto: `head -c 32 /dev/urandom | base64`.
   `docker-compose.yml` publica el puerto 8000; si se confía en toda la red de Docker, quien llame
   directamente a ese puerto llega desde la puerta de enlace de Docker y podría falsificar la cabecera.
   En local no importa; en producción, el puerto de la API no se publica. El límite por email no depende de esto.
+  En VM2 (Podman sin root) la API ve todas las peticiones desde `10.89.0.17`, incluso por túnel SSH: ver «Despliegue».
 - Autorización: `require_roles(...)` en `app/security/deps.py` (alguno de los roles del token, si no `403`).
   La propiedad del recurso la comprueba cada endpoint (ajeno → `404`).
 - Entradas con campos fuera del contrato → `422` (no se puede colar `accountType` ni `roles`).
@@ -116,7 +120,8 @@ curl http://localhost:8000/v1/dpp/$DPP_ID/events        # historial, público
 - **Doble reciclaje:** se bloquea la fila del DPP mientras se evalúa; de dos depósitos simultáneos, el segundo ve `ALREADY_RECYCLED`. El índice `one_accepted_deposit_per_dpp` es la última defensa.
 - **Reintentos:** la misma `Idempotency-Key` con los mismos datos devuelve el mismo depósito; con otros datos, `422`.
 - **Sesión:** el punto no envía ningún id; la API usa la sesión abierta en ese punto. Si no hay exactamente una → `409` (`NO_OPEN_SESSION` o `MULTIPLE_OPEN_SESSIONS`) y no se registra nada. Solo un ciudadano a la vez por punto (limitación del prototipo, `../docs/seguridad.md` §4).
-- **Blockchain simulada:** la recompensa queda en `PENDING` (10 ECO) hasta integrar `recordRecycling` de PT5.
+- **Recompensa:** según el material del DPP (`REWARD_BY_MATERIAL` en `app/config.py`: pila 20, ropa 15, metal 10, vidrio 10, plástico 5, cartón 3 ECO), para la wallet del ciudadano. Los ciudadanos sin wallet propia reciben una generada al registrarse (`app/security/wallets.py`, solo la dirección); la migración `0005` se la da a los que ya existían.
+- **Blockchain simulada:** la recompensa queda en `PENDING` hasta integrar `recordRecycling` de PT5.
 
 ## Ejecutar
 
@@ -140,7 +145,7 @@ Los datos de PostgreSQL viven en el volumen `pgdata`: **se conservan** al reinic
 ### Usuarios de prueba
 
 El contrato no permite crear el primer ADMIN ni usuarios de entidad (`POST /auth/register` solo
-crea ciudadanos), así que los crean las migraciones `0002` (`migrations/versions/0002_usuarios_demo.py`) y `0003` (la tienda, `0003_tienda_demo.py`):
+crea ciudadanos), así que los crean las migraciones `0002` (`migrations/versions/0002_usuarios_demo.py`), `0003` (la tienda, `0003_tienda_demo.py`) y `0004` (el punto limpio, `0004_punto_reciclaje_demo.py`):
 **aparecen solos en cualquier BD** donde arranque la API (cada uno en local, VM2), sin hacer nada.
 Si ya existen, no se tocan. **Credenciales solo de prueba**, no las uséis en nada real:
 
@@ -150,6 +155,7 @@ Si ya existen, no se tocan. **Credenciales solo de prueba**, no las uséis en na
 | Hacendado | `fabricante@ecochain.local` | `Fabricante-Demo-2026` | `ENTITY` | `MANUFACTURER`, `LOGISTICS` |
 | CalvoCalvet | `calvocalvet@ecochain.local` | `CalvoCalvet-Demo-2026` | `CITIZEN` | `CITIZEN` |
 | CalJordi | `caljordi@ecochain.local` | `CalJordi-Demo-2026` | `ENTITY` | `RETAILER` |
+| PuntVerd | `puntverd@ecochain.local` | `PuntVerd-Demo-2026` | `ENTITY` | `RECYCLING_POINT` |
 
 - El fabricante pertenece a la entidad **Hacendado** (`0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5`),
   con la clave pública de `examples/demo-keys/`: puede subir tal cual los DPP de `examples/`
@@ -162,7 +168,12 @@ Si ya existen, no se tocan. **Credenciales solo de prueba**, no las uséis en na
   (`SOLD`). Cadena completa: Hacendado crea y envía → Cal Jordi recibe y vende → el punto limpio recicla.
   Ya firmados en `examples/`: `dte-received-example.vc.jwt` y `dte-sold-example.vc.jwt` (con el token de CalJordi,
   y después del envío).
-- Más ciudadanos: `POST /v1/auth/register` (contraseña de 10 caracteres o más).
+- El punto limpio es la entidad **Punt Verd Demo** (`1b6f675f-765b-4971-b8d4-bc8fe279d84d`, rol
+  `RECYCLING_POINT`): el ciudadano abre la sesión con `POST /v1/recycling/sessions {"pointId": "1b6f675f-…"}` y el
+  móvil del punto (token de PuntVerd) registra el depósito con `POST /v1/recycling/deposits`. Los DTE de reciclaje los
+  firma la plataforma, así que su clave de `examples/demo-keys/` no se usa en la demo.
+- CalvoCalvet recibe una wallet generada con la migración `0005` (cada BD, una dirección distinta).
+- Más ciudadanos: `POST /v1/auth/register` (contraseña de 10 caracteres o más); sin `walletAddress`, se les genera una.
 
 ## Tests
 
@@ -188,8 +199,14 @@ y pytest no puede cargarlos en la misma sesión.
 - Variables en `.env.production` (no se suben al repo): `DATABASE_URL`, `JWT_SECRET`,
   `PLATFORM_PRIVATE_JWK`, `CORS_ALLOWED_ORIGINS` y `FORWARDED_ALLOW_IPS` (tabla de arriba). La imagen no
   lleva ningún secreto.
-- La API solo escucha en `127.0.0.1:8000` de VM2: se entra por el proxy. `FORWARDED_ALLOW_IPS` tiene que
-  ser la IP con la que ese proxy llega al contenedor (con Podman puede no ser `127.0.0.1`).
-- Al arrancar, `alembic upgrade head` crea el esquema y los usuarios de la demo (`0002`).
+- La API solo escucha en `127.0.0.1:8000` de VM2. **Estado a 14/11:** imagen y migraciones al día,
+  pero **sin URL pública**: el NAT `nattech.fib.upc.edu:40410` lleva al puerto 8080 de VM2 y ahí no
+  escucha nada. Solo se llega por túnel SSH (VPN de la UPC + `ssh -p 22041 -L 18000:127.0.0.1:8000 alumne@nattech.fib.upc.edu`).
+- Con Podman sin root, la API ve **todas** las peticiones desde `10.89.0.17` (red `10.89.0.0/24`), así
+  que el límite de login lo comparten todos los usuarios. Publicar `8080:8000` no lo arregla: hace falta
+  un proxy que pase la IP real. Propuesta: nginx en el host, en el 8080, con
+  `proxy_set_header X-Forwarded-For $remote_addr` hacia `127.0.0.1:8000`, y `FORWARDED_ALLOW_IPS=10.89.0.0/24`.
+  Si la FIB da HTTPS, se configura en el mismo nginx.
+- Al arrancar, `alembic upgrade head` crea o actualiza el esquema, los usuarios de la demo (`0002`–`0004`) y las wallets (`0005`).
 - Healthcheck sobre `GET /health`, puerto 8000.
 - La imagen corre como usuario sin privilegios (`appuser`, uid 10001).

@@ -107,7 +107,7 @@ Aunque alguien comprometiera el backend, no podría inventarse credenciales: `an
 | Función del contrato | Cuándo la llama la API | Cuenta |
 |---|---|---|
 | `anchorDppSigned(dppKey, version, credentialDigest, companyId, stepType, signingHash, v, r, s)` | Al registrar un DPP, una versión nueva o un DTE. El contrato recupera el firmante con `ecrecover` y exige que esté en `trustedIssuers` | La de la entidad que firma (en el reciclaje, la plataforma) |
-| `recordRecycling(dppKey, citizen, 10)` | Al aceptar un depósito. **Revierte si ya estaba reciclado** | Plataforma |
+| `recordRecycling(dppKey, citizen, amount)` | Al aceptar un depósito. `citizen` = `walletAddress` del ciudadano; `amount` según el material del DPP (pila 20, ropa 15, metal 10, vidrio 10, plástico 5, cartón 3). **Revierte si ya estaba reciclado** | Plataforma |
 | `getAnchor(dppKey, version) → bytes32` *(view)* | Al verificar un DPP (`onChainAnchorMatches`) | — |
 | `getSteps(dppKey)` *(view)* | Para auditar el historial | — |
 | `balanceOf(address) → uint256` *(view)* | `tokenBalance` del perfil | — |
@@ -132,5 +132,5 @@ La API envía la transacción y responde enseguida (`reward.status = PENDING`). 
 ### 2.5 Pendiente con Lucas
 
 - **`version` y `stepType`:** en el contrato, `version` es un contador de etapas que incluye versiones del DPP y eventos. En la API, la versión del DPP y los eventos van por separado. Propuesta: la API lleva un contador de etapas por envase, que se usa como `version`, y `stepType` = `DPP_ISSUED`, `DPP_VERSION`, `SHIPPED`, `RECEIVED`, `SOLD`, `REUSED`, `RECYCLED`.
-- **Ciudadano sin wallet** al reciclar: no hay recompensa, o queda pendiente hasta que la añada.
+- ~~**Ciudadano sin wallet**~~: resuelto el 14/11. Todo ciudadano tiene wallet: la suya o una que genera la API al registrarse (solo la dirección).
 - **Red de la demo** y dónde corre el nodo.

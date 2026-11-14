@@ -1,6 +1,8 @@
 Claves SOLO DE PRUEBA.
 - 0b6d7e3a-... : fabricante de ejemplo (roles MANUFACTURER + LOGISTICS). Firma los DPP y el evento de envío.
 - 31c3ba83-... : tienda de ejemplo, Supermercats Cal Jordi (rol RETAILER). Firma la recepción y la venta.
+- 1b6f675f-... : punto limpio de ejemplo, Punt Verd Demo (rol RECYCLING_POINT). Los DTE de reciclaje
+                 los firma la plataforma, así que esta clave no se usa en la demo.
 - platform     : la propia plataforma EcoChain (did:web:api.ecochain.local:v1:platform).
                  Firma los eventos de reciclaje (DTE) que genera la API al aceptar un depósito.
 

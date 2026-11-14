@@ -5,7 +5,8 @@ se cruzan con el DPP firmado. Un rechazo no es un error HTTP: es un depósito RE
 guarda para auditoría. Al aceptar, en una sola transacción: depósito, DPP en RECYCLED y DTE firmado
 por la plataforma.
 
-Blockchain simulada de momento: la recompensa se queda en PENDING hasta integrar recordRecycling.
+La recompensa depende del material del DPP (config.REWARD_BY_MATERIAL) y va a la wallet del
+ciudadano. Blockchain simulada de momento: se queda en PENDING hasta integrar recordRecycling.
 """
 from __future__ import annotations
 
@@ -161,6 +162,13 @@ def _review(session: Session, body: DepositCreate) -> tuple[list[str], object | 
     return reasons, dpp
 
 
+def _reward_amount(dpp) -> int:
+    """ECO según el material del DPP firmado (no el del ML: así no se sube la recompensa engañando
+    a la cámara). Solo se llama si se acepta, y entonces el material ya ha coincidido con la tabla."""
+    packaging = dpp.document["credentialSubject"]["characteristics"]["packagingType"]
+    return config.REWARD_BY_MATERIAL[PACKAGING_TO_MATERIAL[packaging]]
+
+
 @router.post("/deposits", status_code=201, response_model=Deposit, operation_id="createDeposit")
 def create_deposit(body: DepositCreate, idempotency_key: UUID = Header(alias="Idempotency-Key"),
                    user: CurrentUser = Depends(require_roles("RECYCLING_POINT")),
@@ -184,7 +192,7 @@ def create_deposit(body: DepositCreate, idempotency_key: UUID = Header(alias="Id
             citizen_session.citizen_id, point.entity_id, "ACCEPTED" if accepted else "REJECTED", reasons,
             classification.materialCategory, _stored_confidence(classification.confidence),
             classification.modelVersion, body.imageRef,
-            "PENDING" if accepted else None, config.RECYCLING_REWARD if accepted else None,
+            "PENDING" if accepted else None, _reward_amount(dpp) if accepted else None,
         )
         if accepted:
             event_id = str(uuid4())

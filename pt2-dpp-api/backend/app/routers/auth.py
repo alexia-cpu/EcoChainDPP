@@ -11,6 +11,7 @@ from ..errors import ApiError, unauthorized
 from ..schemas import LoginRequest, RefreshRequest, RegisterRequest, TokenPair, User
 from ..security.passwords import hash_password, verify_password
 from ..security.ratelimit import RateLimiter
+from ..security.wallets import new_wallet_address
 from ..security.tokens import create_access_token, hash_refresh_token, new_refresh_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -35,9 +36,11 @@ def _issue_tokens(session: Session, user_id: str) -> TokenPair:
 @router.post("/register", status_code=201, response_model=User, operation_id="register")
 def register(body: RegisterRequest, session: Session = Depends(get_session)) -> User:
     # El registro público solo crea ciudadanos; las cuentas de entidad las crea un ADMIN.
+    # Sin walletAddress, se le genera una para recibir los ECO (security/wallets.py).
+    wallet = body.walletAddress or new_wallet_address()
     try:
         user_id = repo.create_citizen(session, body.email, hash_password(body.password),
-                                      body.displayName, body.walletAddress)
+                                      body.displayName, wallet)
         session.commit()
     except IntegrityError:
         session.rollback()

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 
 import jwt
@@ -45,6 +46,25 @@ def test_register_creates_citizen(client, db):
     assert user["entityId"] is None
     assert user["walletAddress"] == WALLET  # se guarda en minúsculas
     assert "password" not in json.dumps(user).lower()
+
+
+def test_register_without_wallet_gets_a_generated_one(client, db):
+    # Para recibir los ECO del reciclaje: se genera una dirección y no se guarda ninguna clave
+    first = register(client).json()["walletAddress"]
+    second = register(client, email="otro@example.com").json()["walletAddress"]
+    assert re.fullmatch(r"0x[0-9a-f]{40}", first) and re.fullmatch(r"0x[0-9a-f]{40}", second)
+    assert first != second
+    with db.connect() as conn:
+        columns = conn.execute(text(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = 'users'")).scalars().all()
+    assert not any("key" in c or "secret" in c for c in columns)
+
+
+def test_citizen_can_replace_the_generated_wallet_with_their_own(client, db):
+    register(client)
+    h = bearer(login(client).json()["accessToken"])
+    r = client.patch("/v1/users/me", headers=h, json={"walletAddress": WALLET})
+    assert r.status_code == 200 and r.json()["walletAddress"] == WALLET
 
 
 def test_password_stored_as_argon2id(client, db):

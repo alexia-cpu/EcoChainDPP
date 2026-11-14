@@ -44,7 +44,17 @@ ML_CONFIDENCE_THRESHOLD = float(os.getenv("ML_CONFIDENCE_THRESHOLD", "0.80"))
 CORS_ALLOWED_ORIGINS = [o.strip() for o in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()]
 # Solo para comprobarla al arrancar: quien la aplica es uvicorn (ProxyHeadersMiddleware).
 FORWARDED_ALLOW_IPS = [h.strip() for h in os.getenv("FORWARDED_ALLOW_IPS", "127.0.0.1").split(",") if h.strip()]
-RECYCLING_REWARD = 10  # tokens ECO por reciclaje: lo que usa recordRecycling (docs/interfaces.md §2.3)
+# ECO por reciclaje según el material del envase (el del DPP firmado, no el que dice el ML): lo que
+# la API pasa como amount a recordRecycling (docs/interfaces.md §2.3). Por peso no se puede: el
+# punto limpio no tiene báscula y el peso del DPP es declarado. Más a lo que más interesa recoger.
+REWARD_BY_MATERIAL = {
+    "battery": 20,    # residuo peligroso: lo que más importa que no acabe en la basura
+    "clothes": 15,    # poca recogida selectiva
+    "metal": 10,      # se recicla indefinidamente
+    "glass": 10,
+    "plastic": 5,     # el más abundante
+    "cardboard": 3,
+}
 
 
 def check() -> None:

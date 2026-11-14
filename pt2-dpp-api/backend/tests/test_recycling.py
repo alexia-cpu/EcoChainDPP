@@ -13,6 +13,7 @@ from sqlalchemy import text
 
 from app import config
 from app.routers.recycling import PACKAGING_TO_MATERIAL
+from app.schemas import MLClassification
 from app.security.credentials import DPP_SCHEMA, dpp_vc, platform_did_document
 from app.security.tokens import create_access_token
 from test_entities_dpp import DEMO_DID, DEMO_ID, DEMO_KEY, insert_entity, new_vc, post_dpp, sign
@@ -199,7 +200,7 @@ def test_accepted_deposit_end_to_end(client, citizen, world):
     assert body["productId"] == product_id and body["dppId"] == product_id.rsplit("/", 1)[1]
     assert body["citizenId"] == citizen["id"] and body["pointId"] == POINT_ID
     assert body["classification"] == {"materialCategory": "plastic", "confidence": 0.93, "modelVersion": "v1"}
-    assert body["reward"] == {"status": "PENDING", "amount": "10", "txHash": None}
+    assert body["reward"] == {"status": "PENDING", "amount": "5", "txHash": None}  # plástico
     assert dpp_status(client, product_id) == "RECYCLED"
 
 
@@ -231,6 +232,24 @@ def test_every_category_of_the_translation_table_is_accepted(client, citizen):
     for packaging, category in PACKAGING_TO_MATERIAL.items():
         r = post_deposit(client, deposit_body(new_dpp(client, packaging), category))
         assert r.json()["result"] == "ACCEPTED", packaging
+        assert r.json()["reward"]["amount"] == str(config.REWARD_BY_MATERIAL[category]), packaging
+
+
+def test_reward_depends_on_the_material():
+    assert config.REWARD_BY_MATERIAL == {"battery": 20, "clothes": 15, "metal": 10, "glass": 10,
+                                         "plastic": 5, "cardboard": 3}
+
+
+def test_every_ml_category_has_a_reward():
+    # Si PT1 añade una clase, hay que darle recompensa (si no, aceptar ese depósito fallaría)
+    categories = MLClassification.model_json_schema()["properties"]["materialCategory"]["enum"]
+    assert set(categories) == set(config.REWARD_BY_MATERIAL) == set(PACKAGING_TO_MATERIAL.values())
+
+
+def test_rejected_deposit_has_no_reward(client, citizen):
+    open_session(client, citizen)
+    r = post_deposit(client, deposit_body(new_dpp(client, "BATTERY"), "plastic"))
+    assert r.json()["result"] == "REJECTED" and r.json()["reward"] is None
 
 
 def test_translation_table_covers_the_dpp_schema():
