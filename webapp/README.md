@@ -15,9 +15,22 @@ The app also shows the citizen's deposit history and the nearest recycling point
 - **Mock API:** [Stoplight Prism](https://stoplight.io/open-source/prism) serves the contract
   with the demo data in [`frontend/mock/examples.yaml`](frontend/mock/examples.yaml).
 
-Demo login: **`calvocalvet@ecochain.local` / `CalvoCalvet-Demo-2026`** with `./deploy.sh` (PT2's
-demo citizen; all demo users are in [PT2's README](../pt2-dpp-api/backend/README.md#usuarios-de-prueba)).
+Demo logins with `./deploy.sh` (PT2's demo users; all of them are in
+[PT2's README](../pt2-dpp-api/backend/README.md#usuarios-de-prueba)):
+- citizen: **`calvocalvet@ecochain.local` / `CalvoCalvet-Demo-2026`**
+- recycling point (Punt Verd Demo): **`puntverd@ecochain.local` / `PuntVerd-Demo-2026`**
+
 With the mock, any credentials work.
+
+**The recycling flow** (as PT2 designed it):
+1. At the recycling point, the citizen opens **Start recycling** (`/scan`) and scans the point's QR.
+   The point shows it on its dashboard ("Your point's QR", its entity id). This opens a 5-minute
+   session.
+2. The point identifies the item and taps **Mark as recycled** (`/identify` → close screen). Only
+   the item and the ML classification are sent; PT2 knows the point from its login.
+3. PT2 gives the deposit and its ECO to the citizen whose session is open at that point. The
+   reward depends on the material in the DPP (battery 20, clothes 15, metal and glass 10,
+   plastic 5, cardboard 3). The citizen sees it in **History**.
 
 ## Run everything with Docker (one command)
 
@@ -115,9 +128,11 @@ Use `API_TARGET=http://host:port npm run dev:api` to point the app at another ad
 it. The proposed contract is in [`backend/README.md`](backend/README.md). With the mock
 (`npm run dev`), the dev server answers ML itself with the demo product.
 
-**Recycling point user:** PT2's API only registers citizens, and its demo data has no recycling
-point. Add the `RECYCLING_POINT` entity (`POST /v1/entities` as La_Coordi) and its user to the
-database by hand.
+**Recycling point user:** PT2's migrations create the demo point, Punt Verd Demo
+(`1b6f675f-765b-4971-b8d4-bc8fe279d84d`), with the user `puntverd@ecochain.local`. Other points are
+created by an admin (`POST /v1/entities` as La_Coordi), and their users are added to the database.
+An accepted deposit needs PT2's platform key, to sign the recycling DTE. Locally, start with
+`PLATFORM_PRIVATE_JWK="$(cat ../pt2-dpp-api/examples/demo-keys/platform.private.jwk)" ./deploy.sh`.
 
 ## Updating the contract
 
