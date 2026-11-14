@@ -4,6 +4,7 @@ import { listMyDeposits, type Deposit } from '../api/endpoints'
 import { useAuth } from '../auth/AuthContext'
 import { DepositSummaryRow } from '../components/DepositRow'
 import { ArrowRightIcon, CameraIcon, HistoryIcon, QrIcon } from '../components/icons'
+import { PointQrCard } from '../features/points/PointQrCard'
 import { RecyclingPointsSection } from '../features/points/RecyclingPointsSection'
 
 export function DashboardPage() {
@@ -69,6 +70,8 @@ export function DashboardPage() {
           </ul>
         </div>
       </div>}
+
+      {isPoint && user?.entityId && <PointQrCard entityId={user.entityId} />}
 
       {(isCitizen || isPoint) && (
         <Link to="/identify"

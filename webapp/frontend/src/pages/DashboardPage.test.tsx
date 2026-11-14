@@ -1,0 +1,48 @@
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setTokens } from '../api/client'
+import { AuthProvider } from '../auth/AuthContext'
+import { DashboardPage } from './DashboardPage'
+
+// The map needs a real browser (Leaflet); it isn't what these tests look at.
+vi.mock('../features/points/RecyclingPointsSection', () => ({ RecyclingPointsSection: () => null }))
+
+declare global {
+  var IS_REACT_ACT_ENVIRONMENT: boolean
+}
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+const PUNT_VERD = '1b6f675f-765b-4971-b8d4-bc8fe279d84d'
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+let container: HTMLDivElement
+afterEach(() => {
+  container?.remove()
+  vi.unstubAllGlobals()
+  setTokens(null)
+})
+
+async function renderAs(user: object) {
+  setTokens({ accessToken: 'a', refreshToken: 'r' })
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
+    String(input) === '/v1/users/me' ? json(user) : json({ items: [], nextCursor: null })))
+  container = document.createElement('div')
+  document.body.append(container)
+  await act(async () => createRoot(container).render(<AuthProvider><MemoryRouter><DashboardPage /></MemoryRouter></AuthProvider>))
+  return container
+}
+
+describe('DashboardPage', () => {
+  it("shows a recycling point its own QR for citizens to scan", async () => {
+    const el = await renderAs({ userId: 'p', email: 'puntverd@ecochain.local', displayName: 'PuntVerd', accountType: 'ENTITY', roles: ['RECYCLING_POINT'], entityId: PUNT_VERD })
+    expect(el.textContent).toContain("Your point's QR")
+    expect(el.textContent).toContain(PUNT_VERD)
+  })
+
+  it('does not show a point QR to citizens', async () => {
+    const el = await renderAs({ userId: 'c', email: 'c@x', displayName: 'Calvo', accountType: 'CITIZEN', roles: ['CITIZEN'], entityId: null })
+    expect(el.textContent).not.toContain("Your point's QR")
+    expect(el.textContent).toContain('Start recycling')
+  })
+})
