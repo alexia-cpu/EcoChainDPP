@@ -7,11 +7,9 @@ import { ClockIcon, QrIcon } from '../components/icons'
 import { useCamera } from '../features/scan/useCamera'
 import { formatCountdown, useCountdown } from '../features/scan/useCountdown'
 import { useQrScanner } from '../features/scan/useQrScanner'
-import { classifyImageData } from '../features/scan/useYoloClassifier'
 import { parsePointId } from '../lib/qr'
 
-// Afegim 'capture_item' com a segon pas després de llegir el QR
-type Step = 'scanning' | 'capture_item' | 'opening' | 'session' | 'ended'
+type Step = 'scanning' | 'opening' | 'session' | 'ended'
 
 function openErrorMessage(err: unknown): string {
   if (!(err instanceof ApiError)) return 'Could not reach the server. Check your connection and try again.'
@@ -23,25 +21,20 @@ export function ScanPage() {
   const camera = useCamera()
   const { refreshUser } = useAuth()
   const [step, setStep] = useState<Step>('scanning')
-  const [scannedQr, setScannedQr] = useState<string | null>(null)
-  const [analyzing, setAnalyzing] = useState(false)
   const [session, setSession] = useState<RecyclingSession | null>(null)
   const [point, setPoint] = useState<Entity | null>(null)
   const [endReason, setEndReason] = useState<'closed' | 'expired'>('closed')
   const [error, setError] = useState<string | null>(null)
   const [manualOpen, setManualOpen] = useState(false)
-  const [debugScan, setDebugScan] = useState<{
-    qr: string
-    category: string
-    confidence: number
-    previewUrl: string
-  } | null>(null)
-
   const opening = useRef(false)
+  // The last QR text whose session failed: ignored until a different code is in view,
+  // so a wrong code held in front of the camera doesn't retry in a loop.
+  const rejectedQr = useRef<string | null>(null)
   const { start, stop, status: cameraStatus } = camera
 
-  // La càmera es manté encesa tant per llegir el QR com per fer la foto del producte
-  const cameraWanted = step === 'scanning' || step === 'capture_item' || step === 'opening'
+  // The camera stays on while a session is opening, so a failure returns straight to scanning
+  // without restarting it (and without re-prompting for permission).
+  const cameraWanted = step === 'scanning' || step === 'opening'
   useEffect(() => {
     if (cameraWanted) start()
     else stop()
@@ -72,6 +65,7 @@ export function ScanPage() {
       setPoint(await getEntity(s.pointId).catch(() => null))
       setStep('session')
     } catch (err) {
+      if (qrText) rejectedQr.current = qrText
       setError(openErrorMessage(err))
       setStep('scanning')
     } finally {
@@ -79,51 +73,22 @@ export function ScanPage() {
     }
   }, [])
 
-  // PAS 1: Només s'activa quan step === 'scanning'. En llegir el QR, passa a 'capture_item'
   useQrScanner(camera, step === 'scanning', (text) => {
-    setError(null)
-    setScannedQr(text)
-    setStep('capture_item')
-  })
-
-  // PAS 2: L'usuari allunya la càmera per enquadrar tot el producte i prem el botó
-  async function handleCaptureProduct() {
-    if (!scannedQr || analyzing) return
-    setAnalyzing(true)
-    setError(null)
-
-    try {
-      const frame = camera.grabFrame()
-      if (!frame) {
-        setError('No s’ha pogut capturar la imatge. Torna-ho a provar.')
-        return
-      }
-
-      const classification = await classifyImageData(frame)
-      setDebugScan({
-        qr: scannedQr,
-        category: classification.category,
-        confidence: classification.confidence,
-        previewUrl: classification.previewUrl,
-      })
-    } catch (err) {
-      setError('Error analitzant la imatge amb el model.')
-    } finally {
-      setAnalyzing(false)
+    if (text === rejectedQr.current) return
+    const pointId = parsePointId(text)
+    if (pointId) {
+      openSession(pointId, text)
+    } else {
+      rejectedQr.current = text
+      setError("This QR code isn't a recycling point. Look for the EcoChain code on the machine.")
     }
-  }
-
-  function resetToQr() {
-    setScannedQr(null)
-    setDebugScan(null)
-    setError(null)
-    setStep('scanning')
-  }
+  })
 
   const endSession = useCallback(
     (reason: 'closed' | 'expired') => {
       setEndReason(reason)
       setStep('ended')
+      // Deposits made during the session may have changed the balance.
       refreshUser().catch(() => {})
     },
     [refreshUser],
@@ -132,8 +97,6 @@ export function ScanPage() {
   function restart() {
     setSession(null)
     setPoint(null)
-    setScannedQr(null)
-    setDebugScan(null)
     setError(null)
     setStep('scanning')
   }
@@ -143,52 +106,35 @@ export function ScanPage() {
       <div className="mb-5 flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            {step === 'session'
-              ? 'Recycling session'
-              : step === 'capture_item'
-                ? 'Pas 2: Enfoca tot el producte'
-                : 'Pas 1: Escaneja el codi QR'}
+            {step === 'session' ? 'Recycling session' : 'Scan a recycling point'}
           </h1>
           <p className="text-slate-600">
             {step === 'session'
               ? 'Drop your items into the machine while the session is open.'
-              : step === 'capture_item'
-                ? 'Allunya una mica el mòbil perquè es vegi l’objecte sencer dins del requadre.'
-                : 'Apropa la càmera al codi QR del producte.'}
+              : 'Point your camera at the QR code on the recycling point.'}
           </p>
         </div>
         <Link to="/" className="shrink-0 text-sm font-medium text-slate-600 hover:underline">Back</Link>
       </div>
 
-      {(step === 'scanning' || step === 'capture_item' || step === 'opening') && (
+      {(step === 'scanning' || step === 'opening') && (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="relative aspect-[4/3] bg-slate-900">
             <video ref={camera.videoRef} playsInline muted className="h-full w-full object-cover" />
-
             {camera.status === 'starting' && (
               <p className="absolute inset-0 flex items-center justify-center text-slate-300">Opening camera…</p>
             )}
-
             {camera.status === 'error' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-slate-200">
                 <QrIcon className="h-10 w-10 text-slate-400" />
                 <p>{camera.error} Enter the point's code below instead.</p>
               </div>
             )}
-
-            {/* Guia visual: més petita al Pas 1 (QR) i més gran al Pas 2 (Producte) */}
             {camera.status === 'live' && step === 'scanning' && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <div className="aspect-square w-1/2 rounded-3xl border-4 border-white/80 shadow-[0_0_0_9999px_rgba(15,23,42,0.45)]" />
               </div>
             )}
-
-            {camera.status === 'live' && step === 'capture_item' && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="aspect-square w-3/4 rounded-3xl border-4 border-emerald-400/90 shadow-[0_0_0_9999px_rgba(15,23,42,0.35)]" />
-              </div>
-            )}
-
             {step === 'opening' && (
               <div className="absolute inset-0 flex items-center justify-center bg-slate-900/60 text-white">
                 <span className="mr-3 h-6 w-6 animate-spin rounded-full border-2 border-white/40 border-t-white" />
@@ -199,62 +145,12 @@ export function ScanPage() {
 
           <div className="space-y-4 p-5">
             {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-
-            {/* Controls del PAS 2 (Producte) */}
-            {step === 'capture_item' && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
-                  <span className="truncate">
-                    <strong>QR detectat:</strong> {scannedQr}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={resetToQr}
-                    className="ml-3 shrink-0 font-semibold text-emerald-700 hover:underline"
-                  >
-                    Canviar QR
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleCaptureProduct}
-                  disabled={analyzing}
-                  className="w-full rounded-xl bg-brand-600 px-4 py-3 text-base font-semibold text-white shadow-sm hover:bg-brand-700 disabled:opacity-50"
-                >
-                  {analyzing ? 'Analitzant producte…' : 'Fer foto i classificar producte'}
-                </button>
-              </div>
-            )}
-
-            {/* Previsualització de la imatge 224x224 que entra al YOLO */}
-            {debugScan && (
-              <div className="mt-4 flex items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <img
-                  src={debugScan.previewUrl}
-                  alt="Vista del model YOLO"
-                  className="h-28 w-28 rounded-lg border border-slate-300 object-cover"
-                />
-                <div className="text-sm">
-                  <p className="font-semibold text-slate-900">
-                    YOLO: {debugScan.category} ({(debugScan.confidence * 100).toFixed(1)}%)
-                  </p>
-                  <p className="mt-1 break-all text-slate-600">
-                    <strong>QR:</strong> {debugScan.qr}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Entrada manual només visible al Pas 1 */}
-            {step === 'scanning' && (
-              manualOpen ? (
-                <ManualEntry disabled={false} onSubmit={(id) => { setScannedQr(id); setStep('capture_item') }} />
-              ) : (
-                <button onClick={() => setManualOpen(true)} className="text-sm font-medium text-slate-600 hover:underline">
-                  Can't scan? Enter the code instead
-                </button>
-              )
+            {manualOpen ? (
+              <ManualEntry disabled={step === 'opening'} onSubmit={openSession} />
+            ) : (
+              <button onClick={() => setManualOpen(true)} className="text-sm font-medium text-slate-600 hover:underline">
+                Can't scan? Enter the code instead
+              </button>
             )}
           </div>
         </div>
