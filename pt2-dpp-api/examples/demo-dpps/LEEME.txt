@@ -1,0 +1,19 @@
+QR de los 12 DPP de demo (fabricante: Hacendado). La migración 0007 los carga en la BD.
+
+Imprimir hoja-qr.png (o cada PNG suelto) y pegar cada QR en un objeto del material que indica:
+
+  lata-1, lata-2                     metal      (ALUMINIUM_CAN)
+  botella-pet-1, botella-pet-2       plastic    (PET_BOTTLE_CLEAR)
+  botella-vidrio-1, botella-vidrio-2 glass      (GLASS_BOTTLE)
+  brick-1, brick-2                   cardboard  (LIQUID_CARTON)
+  pila-1, pila-2                     battery    (BATTERY)
+  camiseta-1, camiseta-2             clothes    (CLOTHING)
+
+Cada QR contiene el productId: https://id.ecochain.local/dpp/3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0aXY
+(X = material 1..6 en el orden de arriba, Y = unidad 1..2).
+
+Un envase aceptado queda RECYCLED y no se puede reciclar otra vez (ALREADY_RECYCLED). Los rechazos
+(confianza baja, material distinto) no lo gastan. En local: docker compose down -v para empezar de cero.
+
+Credenciales firmadas: ../../backend/migrations/demo_dpps/ (no editarlas; se regeneran con
+python3 tools/demo_dpps.py --force).

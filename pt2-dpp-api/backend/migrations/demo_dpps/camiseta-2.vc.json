@@ -1,0 +1,123 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://vocabulary.uncefact.org/untp/0.8.0/context/",
+    "https://api.ecochain.local/contexts/ecochain/0.2.0/context.jsonld"
+  ],
+  "type": [
+    "DigitalProductPassport",
+    "VerifiableCredential"
+  ],
+  "id": "https://api.ecochain.local/v1/dpp/3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a62",
+  "name": "Digital Product Passport — Camiseta de algodón talla M (unidad 3f0a6c1e-2)",
+  "issuer": {
+    "type": [
+      "Party"
+    ],
+    "id": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5",
+    "name": "Hacendado"
+  },
+  "validFrom": "2026-11-15T09:00:00Z",
+  "credentialSubject": {
+    "type": [
+      "Product"
+    ],
+    "id": "https://id.ecochain.local/dpp/3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a62",
+    "name": "Camiseta de algodón talla M",
+    "idScheme": {
+      "type": [
+        "IdentifierScheme"
+      ],
+      "id": "https://id.ecochain.local/dpp",
+      "name": "EcoChain item identifier"
+    },
+    "idGranularity": "item",
+    "itemNumber": "3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a62",
+    "batchNumber": "DEMO-2026-11",
+    "productionDate": "2026-11-15",
+    "productCategory": [
+      {
+        "type": [
+          "Classification"
+        ],
+        "code": "2822",
+        "name": "Camisetas y camisetas interiores de punto",
+        "idScheme": {
+          "type": [
+            "IdentifierScheme"
+          ],
+          "id": "https://unstats.un.org/unsd/classifications/Econ/cpc",
+          "name": "UN Central Product Classification (CPC) v2.1"
+        }
+      }
+    ],
+    "producedAtFacility": {
+      "type": [
+        "Facility"
+      ],
+      "id": "https://id.ecochain.local/facility/hacendado-barcelona",
+      "name": "Planta demo, Barcelona"
+    },
+    "countryOfProduction": {
+      "countryCode": "ES",
+      "countryName": "Spain"
+    },
+    "relatedParty": [
+      {
+        "role": "manufacturer",
+        "party": {
+          "type": [
+            "Party"
+          ],
+          "id": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5",
+          "name": "Hacendado",
+          "registeredId": "B00000000",
+          "idScheme": {
+            "type": [
+              "IdentifierScheme"
+            ],
+            "id": "https://sede.agenciatributaria.gob.es/nif",
+            "name": "NIF (Agencia Tributaria)"
+          },
+          "registrationCountry": {
+            "countryCode": "ES"
+          }
+        }
+      }
+    ],
+    "packaging": {
+      "description": "Camiseta de algodón sin envase",
+      "dimensions": {
+        "weight": {
+          "value": 150.0,
+          "unit": "GRM"
+        }
+      },
+      "materialUsed": [
+        {
+          "name": "Tejido",
+          "originCountry": {
+            "countryCode": "ES"
+          },
+          "materialType": {
+            "code": "COTTON",
+            "name": "Algodón",
+            "idScheme": {
+              "id": "https://api.ecochain.local/voc/material",
+              "name": "EcoChain material codes"
+            }
+          },
+          "massFraction": 1.0,
+          "recycledMassFraction": 0.0,
+          "hazardous": false
+        }
+      ]
+    },
+    "characteristics": {
+      "packagingType": "CLOTHING",
+      "wasteStream": "CLEAN_POINT",
+      "recyclable": true,
+      "recyclingInstructions": "Llevar al contenedor de ropa o al punto limpio."
+    }
+  }
+}

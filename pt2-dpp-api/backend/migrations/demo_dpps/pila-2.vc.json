@@ -1,0 +1,140 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://vocabulary.uncefact.org/untp/0.8.0/context/",
+    "https://api.ecochain.local/contexts/ecochain/0.2.0/context.jsonld"
+  ],
+  "type": [
+    "DigitalProductPassport",
+    "VerifiableCredential"
+  ],
+  "id": "https://api.ecochain.local/v1/dpp/3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a52",
+  "name": "Digital Product Passport — Pila alcalina AA 1,5 V (unidad 3f0a6c1e-2)",
+  "issuer": {
+    "type": [
+      "Party"
+    ],
+    "id": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5",
+    "name": "Hacendado"
+  },
+  "validFrom": "2026-11-15T09:00:00Z",
+  "credentialSubject": {
+    "type": [
+      "Product"
+    ],
+    "id": "https://id.ecochain.local/dpp/3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a52",
+    "name": "Pila alcalina AA 1,5 V",
+    "idScheme": {
+      "type": [
+        "IdentifierScheme"
+      ],
+      "id": "https://id.ecochain.local/dpp",
+      "name": "EcoChain item identifier"
+    },
+    "idGranularity": "item",
+    "itemNumber": "3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a52",
+    "batchNumber": "DEMO-2026-11",
+    "productionDate": "2026-11-15",
+    "productCategory": [
+      {
+        "type": [
+          "Classification"
+        ],
+        "code": "4641",
+        "name": "Pilas y baterías primarias",
+        "idScheme": {
+          "type": [
+            "IdentifierScheme"
+          ],
+          "id": "https://unstats.un.org/unsd/classifications/Econ/cpc",
+          "name": "UN Central Product Classification (CPC) v2.1"
+        }
+      }
+    ],
+    "producedAtFacility": {
+      "type": [
+        "Facility"
+      ],
+      "id": "https://id.ecochain.local/facility/hacendado-barcelona",
+      "name": "Planta demo, Barcelona"
+    },
+    "countryOfProduction": {
+      "countryCode": "ES",
+      "countryName": "Spain"
+    },
+    "relatedParty": [
+      {
+        "role": "manufacturer",
+        "party": {
+          "type": [
+            "Party"
+          ],
+          "id": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5",
+          "name": "Hacendado",
+          "registeredId": "B00000000",
+          "idScheme": {
+            "type": [
+              "IdentifierScheme"
+            ],
+            "id": "https://sede.agenciatributaria.gob.es/nif",
+            "name": "NIF (Agencia Tributaria)"
+          },
+          "registrationCountry": {
+            "countryCode": "ES"
+          }
+        }
+      }
+    ],
+    "packaging": {
+      "description": "Pila alcalina cilíndrica",
+      "dimensions": {
+        "weight": {
+          "value": 23.0,
+          "unit": "GRM"
+        }
+      },
+      "materialUsed": [
+        {
+          "name": "Carcasa",
+          "originCountry": {
+            "countryCode": "ES"
+          },
+          "materialType": {
+            "code": "STEEL",
+            "name": "Acero",
+            "idScheme": {
+              "id": "https://api.ecochain.local/voc/material",
+              "name": "EcoChain material codes"
+            }
+          },
+          "massFraction": 0.25,
+          "recycledMassFraction": 0.0,
+          "hazardous": false
+        },
+        {
+          "name": "Electrodos",
+          "originCountry": {
+            "countryCode": "ES"
+          },
+          "materialType": {
+            "code": "ZN-MNO2",
+            "name": "Zinc y dióxido de manganeso",
+            "idScheme": {
+              "id": "https://api.ecochain.local/voc/material",
+              "name": "EcoChain material codes"
+            }
+          },
+          "massFraction": 0.75,
+          "recycledMassFraction": 0.0,
+          "hazardous": true
+        }
+      ]
+    },
+    "characteristics": {
+      "packagingType": "BATTERY",
+      "wasteStream": "CLEAN_POINT",
+      "recyclable": true,
+      "recyclingInstructions": "No tirar a la basura: llevar al punto limpio."
+    }
+  }
+}

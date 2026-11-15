@@ -32,9 +32,10 @@ pt2-dpp-api/
 ├── resolver/                         Identity Resolver (FastAPI, Dockerfile y tests)
 ├── tools/dpp_vc.py                   Emitir y verificar DPP y DTE como Verifiable Credentials (base del módulo de PT6)
 ├── tools/build_api.py                Genera dist/ (empaqueta, añade ejemplos, valida)
+├── tools/demo_dpps.py                Genera y firma los 12 DPP de demo (migración 0007) y sus QR
 ├── docs/espr-mapping.md              Requisitos del ESPR (UE) → campos del modelo
 ├── docs/seguridad.md                 Plan de seguridad: firmas, autenticación, matriz de permisos
-└── examples/                         DPP v1 y v2 y eventos DTE (envío, recepción, venta y reciclaje), en JSON y firmados; claves de demo
+└── examples/                         DPP v1 y v2 y eventos DTE (envío, recepción, venta y reciclaje), en JSON y firmados; claves de demo; demo-dpps/ (QR de los DPP de demo)
 ```
 
 ## 1. Qué hemos tomado de UNTP
