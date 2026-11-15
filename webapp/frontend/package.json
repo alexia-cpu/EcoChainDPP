@@ -14,7 +14,8 @@
     "gen:api": "openapi-typescript ../../pt2-dpp-api/api/openapi.yaml -o src/api/schema.d.ts",
     "test": "vitest run",
     "mock:build": "node scripts/build-mock-spec.mjs",
-    "dev:api": "API_TARGET=http://localhost:8080 vite"
+    "dev:api": "API_TARGET=http://localhost:8080 vite",
+    "dev:phone:api": "API_TARGET=http://localhost:8081 HTTPS=1 vite --host"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

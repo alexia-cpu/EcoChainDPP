@@ -110,6 +110,20 @@ Log in with PT2's demo citizen (see above) or register a user in the app. See
 
 Use `API_TARGET=http://host:port npm run dev:api` to point the app at another address.
 
+### On your phone, against the real API
+
+`./deploy.sh` serves the app on plain HTTP (`:8081`), so a phone opening it from another device
+gets no camera. Keep the Docker stack running and put the HTTPS dev server in front of it:
+
+```bash
+cd webapp && ./deploy.sh                              # PT2, bridge and web on :8081
+cd frontend && npm install && npm run dev:phone:api   # prints a "Network" URL like https://192.168.1.131:5173
+```
+
+Open the **Network** URL on your phone and accept the certificate (see *On your phone* above).
+`/v1` goes to the nginx on `:8081`, which forwards it to the bridge. `dev:api` doesn't work here
+because `deploy.sh` doesn't publish the bridge's port 8080.
+
 ## Products and passports
 
 - **`/identify`, recycling point staff** (`RECYCLING_POINT` role): the camera reads the item's QR,
@@ -157,6 +171,7 @@ An accepted deposit needs PT2's platform key, to sign the recycling DTE. Locally
 | `npm run dev` | Vite dev server against the Prism mock (`/v1` is proxied to `:4010`) |
 | `npm run dev:phone` | Same as `dev`, over HTTPS and reachable from other devices on your network |
 | `npm run dev:api` | Vite dev server against the Go bridge (`API_TARGET`, default `:8080`) |
+| `npm run dev:phone:api` | HTTPS and reachable on your network, against the Docker stack from `./deploy.sh` (`:8081`) |
 | `npm run mock` | Builds `mock/openapi.mock.yaml` (PT2 contract + demo examples) and starts Prism |
 | `npm run gen:api` | Regenerates the TypeScript types from `pt2-dpp-api/api/openapi.yaml` |
 | `npm run lint:api` | Lints the contract (Redocly) |
