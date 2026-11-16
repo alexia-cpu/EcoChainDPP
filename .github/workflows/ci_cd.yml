@@ -96,6 +96,16 @@ jobs:
             pt2-dpp-api
           docker push "${IMAGE_NAME}:${IMAGE_TAG}"
 
+      - name: Build and push web app images
+        env:
+          BRIDGE_IMAGE: ghcr.io/alexia-cpu/ecochaindpp-bridge
+          WEB_IMAGE: ghcr.io/alexia-cpu/ecochaindpp-web
+        run: |
+          docker build --tag "${BRIDGE_IMAGE}:${IMAGE_TAG}" webapp/backend
+          docker build --tag "${WEB_IMAGE}:${IMAGE_TAG}" webapp/frontend
+          docker push "${BRIDGE_IMAGE}:${IMAGE_TAG}"
+          docker push "${WEB_IMAGE}:${IMAGE_TAG}"
+
   deploy:
     name: Deploy to VM2
     needs: build-and-push
