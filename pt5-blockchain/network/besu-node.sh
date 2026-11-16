@@ -58,7 +58,7 @@ ARGS=(
   --permissions-nodes-config-file-enabled --permissions-nodes-config-file="$RUN/permissions.toml"
   --permissions-accounts-config-file-enabled --permissions-accounts-config-file="$RUN/permissions.toml"
   --rpc-http-enabled --rpc-http-host="$RPC_HOST" --rpc-http-port="$RPC_PORT" --rpc-http-api="$APIS"
-  --host-allowlist=localhost,127.0.0.1,"$NODE"
+  --host-allowlist=localhost,127.0.0.1,"$NODE",172.16.4.60
   --metrics-enabled --metrics-host="$RPC_HOST" --metrics-port="$METRICS_PORT"
 )
 # validator1 es el bootnode: los demás lo usan para descubrir la red
