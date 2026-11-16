@@ -16,7 +16,8 @@ info:
     \ una lista):\n- Ciudadano (`accountType: CITIZEN`) → `[CITIZEN]`. Recicla y recibe tokens.\n- Usuario de una entidad\
     \ (`accountType: ENTITY`) → los roles de su entidad. Una misma empresa\n  puede tener varias funciones (p. ej. `[MANUFACTURER,\
     \ LOGISTICS]`) y tiene los permisos de todas.\n- Administrador (`accountType: ADMIN`) → `[ADMIN]`.\n\nErrores en formato\
-    \ RFC 9457 (`application/problem+json`).\n"
+    \ RFC 9457 (`application/problem+json`). Cualquier petición cuyo cuerpo supere\n64 KB (256 KB en las credenciales `application/vc+jwt`)\
+    \ recibe `413` sin procesarse.\n"
 servers:
 - url: https://api.ecochain.local/v1
   description: Despliegue en Kubernetes (FIB) — host provisional

@@ -23,7 +23,8 @@ backend/
 ├── app/security/        PT6: passwords.py (argon2id), tokens.py (JWT + refresh),
 │                        ratelimit.py (429 en el login), deps.py (rol → 403, token → 401),
 │                        credentials.py (verificación de firmas: reutiliza ../tools/dpp_vc.py),
-│                        wallets.py (wallet del ciudadano: solo la dirección)
+│                        wallets.py (wallet del ciudadano: solo la dirección),
+│                        body_limit.py (cuerpo > 64 KB, o 256 KB en credenciales → 413)
 ├── app/blockchain.py    Cola de transacciones (chain_jobs) hacia el contrato de PT5; ver «Blockchain (PT5)»
 ├── vendor/pt5/          Gateway Python de Lucas (copia sin cambios)
 ├── migrations/          Alembic. 0001 aplica ../db/schema.sql tal cual (una sola fuente del esquema);
@@ -56,6 +57,7 @@ Generar un secreto: `head -c 32 /dev/urandom | base64`.
 ## Autenticación (resumen; detalle en `../docs/seguridad.md` §2)
 
 - Contraseñas con **argon2id**. El login responde igual si el email no existe o la contraseña es mala.
+- **Tamaño del cuerpo:** como máximo 64 KB (256 KB en las credenciales `application/vc+jwt`); por encima, `413` sin procesar nada (`app/security/body_limit.py`).
 - **Wallet:** `POST /v1/auth/register` acepta `walletAddress` opcional; si no se envía, la API genera una (`app/security/wallets.py`) y guarda **solo la dirección** (la clave privada se descarta; los ECO quedan on-chain pero no se pueden transferir). El ciudadano puede poner la suya con `PATCH /v1/users/me`.
 - **Access token** JWT HS256, 15 min, claims `iss`, `sub`, `roles`, `entityId`, `iat`, `exp`, `jti`.
   Los roles se leen de la BD al hacer login/refresh: un cambio de roles se aplica en el siguiente refresh.
@@ -123,7 +125,7 @@ curl http://localhost:8000/v1/dpp/$DPP_ID/events        # historial, público
 
 - **Doble reciclaje:** se bloquea la fila del DPP mientras se evalúa; de dos depósitos simultáneos, el segundo ve `ALREADY_RECYCLED`. El índice `one_accepted_deposit_per_dpp` es la última defensa.
 - **Reintentos:** la misma `Idempotency-Key` con los mismos datos devuelve el mismo depósito; con otros datos, `422`.
-- **Sesión:** el punto no envía ningún id; la API usa la sesión abierta en ese punto. Si no hay exactamente una → `409` (`NO_OPEN_SESSION` o `MULTIPLE_OPEN_SESSIONS`) y no se registra nada. Solo un ciudadano a la vez por punto (limitación del prototipo, `../docs/seguridad.md` §4).
+- **Sesión:** el punto no envía ningún id; la API usa la sesión abierta en ese punto. Si no hay exactamente una → `409` (`NO_OPEN_SESSION` o `MULTIPLE_OPEN_SESSIONS`) y no se registra nada. Solo un ciudadano a la vez por punto (limitación del prototipo, `../docs/seguridad.md` §5).
 - **Recompensa:** según el material del DPP (`REWARD_BY_MATERIAL` en `app/config.py`: pila 20, ropa 15, metal 10, vidrio 10, plástico 5, cartón 3 ECO), para la wallet del ciudadano. Los ciudadanos sin wallet propia reciben una generada al registrarse (`app/security/wallets.py`, solo la dirección); la migración `0005` se la da a los que ya existían.
 - **Blockchain:** la recompensa sale en `PENDING` y pasa a `CONFIRMED` (con `txHash`) cuando `recordRecycling` de PT5 se confirma. Ver «Blockchain (PT5)».
 

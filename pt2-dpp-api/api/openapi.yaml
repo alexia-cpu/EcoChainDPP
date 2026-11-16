@@ -24,7 +24,8 @@ info:
       puede tener varias funciones (p. ej. `[MANUFACTURER, LOGISTICS]`) y tiene los permisos de todas.
     - Administrador (`accountType: ADMIN`) → `[ADMIN]`.
 
-    Errores en formato RFC 9457 (`application/problem+json`).
+    Errores en formato RFC 9457 (`application/problem+json`). Cualquier petición cuyo cuerpo supere
+    64 KB (256 KB en las credenciales `application/vc+jwt`) recibe `413` sin procesarse.
 servers:
   - url: https://api.ecochain.local/v1
     description: Despliegue en Kubernetes (FIB) — host provisional
