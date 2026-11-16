@@ -119,7 +119,7 @@ def _replay(row, body: DepositCreate, point) -> Deposit:
 def _citizen_session(session: Session, point):
     """La sesión abierta en este punto: dice de quién es el envase y a quién va la recompensa.
 
-    El punto no envía ningún id de sesión (seguridad.md §4). Con dos abiertas no se puede saber de
+    El punto no envía ningún id de sesión (seguridad.md §5). Con dos abiertas no se puede saber de
     qué ciudadano es el envase, y antes que dar los tokens a quien no toca, no se registra nada.
     """
     sessions = repo.get_open_sessions_at_point(session, point.entity_id)
