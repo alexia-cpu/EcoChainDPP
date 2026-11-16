@@ -10,7 +10,7 @@
 # en la red 172.30.20.0/24. En el host solo se publican puertos en 127.0.0.1, con los mismos números
 # que el modo local: nodo RPC 8545, validadores 8546-8549 (para votar), métricas 9545-9549.
 # P2P (30303) no se publica: los nodos se hablan dentro de la red de Docker.
-name: ecochain-network
+# name: ecochain-network
 
 x-besu-node: &besu-node
   image: docker.io/hyperledger/besu:26.10.2
