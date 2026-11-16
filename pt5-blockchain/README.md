@@ -11,15 +11,21 @@ configurar: el gateway encuentra solo la red, el contrato y las claves.
 
 ### 1.1 Levantar la blockchain
 
-Desde la raíz del repo (necesita Docker, o Besu 26.10.2 + Java 21; y `jq`, `curl`, `openssl`):
+Desde la raíz del repo (necesita Docker o Podman, o Besu 26.10.2 + Java 21; y `jq`, `curl`, `openssl`).
+En la VM: [DESPLIEGUE_VM.md](DESPLIEGUE_VM.md).
 
 ```bash
 pt5-blockchain/ecochain.sh up       # 1ª vez ~1 min: genera la red, la arranca y despliega el contrato
 ```
 
 Se puede repetir siempre (lo que ya está se salta). `ecochain.sh status`, `down` (para, conserva la
-cadena) y `reset` (borra la cadena; el siguiente `up` redespliega). Deja la configuración de la API en
+cadena) y `reset` (borra la cadena; el siguiente `up` redespliega). Con Docker no hace falta nada más:
+ni Besu, ni Java, ni Node (el despliegue corre en un contenedor). `up --docker` / `up --local` cambia
+de modo. Deja la configuración de la API en
 `pt5-blockchain/network/data/api.env` (secreto, no se versiona).
+
+Para la demo: `ecochain.sh demo` (ciudadanos con ECO y envases con historial), `reward 0x<wallet> [n]`
+(ECO a una wallet de la app), `check`, `stop-node`/`start-node validator4` y `logs`.
 
 ### 1.2 Llamar desde la API
 

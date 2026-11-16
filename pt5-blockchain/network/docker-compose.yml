@@ -13,9 +13,12 @@
 name: ecochain-network
 
 x-besu-node: &besu-node
-  image: hyperledger/besu:26.10.2
+  image: docker.io/hyperledger/besu:26.10.2
   user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
   entrypoint: ["/bin/bash", "/network/besu-node.sh"]
+  environment:
+    BESU: /opt/besu/bin/besu   # binario de la imagen (no depender del PATH)
+    HOME: /tmp                 # el usuario del host no existe dentro del contenedor
   volumes:
     - ./:/network
   restart: unless-stopped
@@ -60,7 +63,7 @@ services:
   # su propio volumen (no se mezcla con el del host) y al acabar devuelve esos ficheros a tu usuario.
   # SCRIPT: scripts/deploy.js (por defecto) o scripts/entities.js. API_RPC_URL: la URL que queda en api.env.
   deploy:
-    image: node:22-bookworm-slim
+    image: docker.io/library/node:22-bookworm-slim
     profiles: ["deploy"]
     user: "0:0"
     working_dir: /pt5
@@ -73,13 +76,15 @@ services:
       API_RPC_URL: ${API_RPC_URL:-http://127.0.0.1:8545,http://rpcnode:8545}
       SCRIPT: ${SCRIPT:-scripts/deploy.js}
       OWNER: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+      REWARD_TO: ${REWARD_TO:-}            # ecochain.sh reward (scripts/demo.js)
+      REWARD_AMOUNT: ${REWARD_AMOUNT:-}
     command:
       - sh
       - -c
       - >-
         ([ -f node_modules/.package-lock.json ] || npm ci --no-audit --no-fund)
         && node scripts/wait-network.js && npx hardhat run "$$SCRIPT" --network ecochain;
-        status=$$?; chown -R "$$OWNER" deployments network/data/api.env 2>/dev/null; exit $$status
+        status=$$?; chown -R "$$OWNER" deployments artifacts cache network/data/api.env 2>/dev/null; exit $$status
     networks: [ecochain]
     depends_on: [rpcnode]
 

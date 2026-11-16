@@ -1,0 +1,13 @@
+# Solo con Podman (lo añade ecochain.sh): sin root, tu uid de fuera no es el mismo dentro del contenedor
+# y los nodos no podrían leer sus claves (data/, permisos 600). keep-id los hace coincidir.
+# Docker no conoce keep-id: por eso va aparte y no en docker-compose.yml.
+x-keep-id: &keep-id
+  userns_mode: keep-id
+
+services:
+  validator1: *keep-id
+  validator2: *keep-id
+  validator3: *keep-id
+  validator4: *keep-id
+  rpcnode: *keep-id
+  deploy: *keep-id
