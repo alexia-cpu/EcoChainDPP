@@ -17,11 +17,34 @@ services:
     restart: unless-stopped
     env_file:
       - .env.production
+    environment:
+      # Every request arrives through the web app's bridge: trust X-Forwarded-For so the
+      # login rate limit applies per citizen. Safe because the API only listens on 127.0.0.1.
+      FORWARDED_ALLOW_IPS: "*"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy
+
+  # Citizen web app: Go bridge to the API, and nginx serving the frontend (forwards /v1 to
+  # http://bridge:8080). Published only on 127.0.0.1:8081; exposed over HTTPS with Tailscale.
+  bridge:
+    image: ghcr.io/alexia-cpu/ecochaindpp-bridge:${IMAGE_TAG:?IMAGE_TAG must be set}
+    restart: unless-stopped
+    environment:
+      PT2_API_URL: http://api:8000
+      ML_API_URL: ${ML_API_URL:-}
+    depends_on:
+      - api
+
+  web:
+    image: ghcr.io/alexia-cpu/ecochaindpp-web:${IMAGE_TAG:?IMAGE_TAG must be set}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      - bridge
 
 volumes:
   postgres_data:
