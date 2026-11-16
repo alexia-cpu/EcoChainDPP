@@ -244,3 +244,34 @@ y pytest no puede cargarlos en la misma sesión.
 - Al arrancar, `alembic upgrade head` crea o actualiza el esquema, los usuarios de la demo (`0002`–`0004`), las wallets (`0005`), la cola de la blockchain (`0006`) y los DPP de demo (`0007`).
 - Healthcheck sobre `GET /health`, puerto 8000.
 - La imagen corre como usuario sin privilegios (`appuser`, uid 10001).
+- **Prueba de humo:** `python3 tools/smoke_vm2.py [URL]` (desde `pt2-dpp-api/`; solo librería estándar).
+  Por defecto usa `http://127.0.0.1:18000` (el túnel SSH de arriba). Comprueba `/health`, la clave de la
+  plataforma, los logins de CalvoCalvet y PuntVerd, que estén los 12 DPP de la `0007` y en qué estado, la
+  verificación de una lata y una sesión con un depósito **rechazado a propósito** (confianza 0.10 →
+  `LOW_CONFIDENCE`), para no gastar ningún envase de la demo. `--solo-lectura` se salta la sesión y el depósito.
+  Hace 2 logins: no lo lances más de dos veces por minuto (límite por IP).
+
+### HTTPS para la demo (túnel)
+
+La FIB no puede dar IP pública ni dominio (respuesta del 16/11). Sin HTTPS, el navegador del móvil del
+punto limpio no deja usar la cámara, así que no se podría leer el QR ni clasificar. La propuesta es un
+**túnel saliente** desde VM2: **Tailscale Funnel** (`https://<máquina>.<tailnet>.ts.net`, certificado
+válido y nombre fijo, gratis y sin abrir puertos). Como plan B, el túnel rápido de Cloudflare
+(`cloudflared tunnel --url …`), aunque su URL cambia en cada reinicio. Instalarlo es trabajo de PT3.
+
+Lo que necesita la API:
+
+- **El túnel apunta a la web app, no a la API.** La web app (nginx de `webapp/frontend`) sirve las
+  páginas y reenvía `/v1/` al puente Go, que a su vez lo pasa a la API. El navegador lo ve todo en el mismo
+  origen, así que **no hace falta CORS**: `CORS_ALLOWED_ORIGINS` puede quedarse vacía. Solo habría que poner
+  `https://<máquina>.<tailnet>.ts.net` si algún día el navegador llamara a la API directamente.
+- **`FORWARDED_ALLOW_IPS`:** la red desde la que el puente llega a la API (con Podman, la red del compose,
+  p. ej. `10.89.0.0/24`; con Docker, `172.16.0.0/12`, como en `webapp/pt2-api.override.yml`). El nginx de la
+  web app añade la IP del cliente a `X-Forwarded-For` y el puente la conserva. Hay que comprobarlo en
+  `podman logs` con un login desde fuera: tiene que salir la IP del móvil, no la de una red interna. Si no
+  sale, todos comparten el límite de 5 logins/min.
+- **Ojo:** hoy en VM2 solo corren `db` y `api` (compose de la raíz). `webapp/docker-compose.yml` incluye
+  **su propia** copia de `db` y `api`. No se pueden levantar los dos: PT3 y PT4 tienen que decidir cómo se
+  añaden el puente y la web en VM2 contra la misma API y la misma BD.
+- Los DID siguen siendo `did:web:api.ecochain.local:…`. El túnel no los cambia, y la verificación de la
+  demo no los resuelve por red.
