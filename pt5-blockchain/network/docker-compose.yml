@@ -53,7 +53,7 @@ services:
     <<: *besu-node
     command: ["rpcnode", "docker"]
     networks: { ecochain: { ipv4_address: 172.30.20.15 } }
-    ports: ["127.0.0.1:8545:8545", "127.0.0.1:9549:9545"]
+    ports: ["127.0.0.1:8545:8545", "172.16.4.60:8545:8545", "127.0.0.1:9549:9545"]
     depends_on: [validator1]
 
   # Despliegue del contrato desde un contenedor (no hace falta Node en el host). Lo lanza
