@@ -133,7 +133,7 @@ curl http://localhost:8000/v1/dpp/$DPP_ID/events        # historial, público
 
 La API usa el gateway de Lucas (`vendor/pt5/`, copia sin cambios) desde `app/blockchain.py`, con una cola
 (`chain_jobs`): responde enseguida y un hilo de fondo envía las transacciones en orden (`../docs/interfaces.md` §2.4).
-Sin variables `ECOCHAIN_*` no se envía nada y todo queda en `PENDING` (así van los tests y el CI).
+Sin variables `ECOCHAIN_*` no se envía nada y todo queda en `PENDING` (así van los tests y el CI). Si están a medias o mal (p. ej. `ECOCHAIN_CONTRACT_ADDRESS` sin `ECOCHAIN_ADMIN_KEY`), la API hace lo mismo: no da 500, lo avisa **una vez** en el log (`configuración de la blockchain incompleta o no válida (falta …)`) y hay que corregir las variables y reiniciar.
 
 | Variable | Qué es |
 |---|---|

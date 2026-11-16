@@ -38,6 +38,7 @@ VENDOR = Path(__file__).resolve().parent.parent / "vendor" / "pt5"
 PLATFORM_DID = "did:web:api.ecochain.local:v1:platform"
 
 _gateway = None
+_config_error: str | None = None  # configuración ECOCHAIN_* incompleta o mal formada (no se reintenta)
 _gateway_lock = threading.Lock()
 _process_lock = threading.Lock()
 _wake = threading.Event()
@@ -59,23 +60,35 @@ def gateway_module():
 
 
 def get_gateway():
-    """El gateway compartido, o None si no hay blockchain configurada o aún no se puede crear."""
-    global _gateway
-    if _gateway is None and enabled():
+    """El gateway compartido, o None si no hay blockchain configurada o aún no se puede crear.
+
+    Si la configuración está incompleta o mal formada (p. ej. ECOCHAIN_CONTRACT_ADDRESS sin
+    ECOCHAIN_ADMIN_KEY), la API sigue funcionando como sin blockchain: lo dice una vez en el log
+    y no lo reintenta (las variables no cambian sin reiniciar). Nunca un 500 por esto.
+    """
+    global _gateway, _config_error
+    if _gateway is None and _config_error is None and enabled():
         with _gateway_lock:
-            if _gateway is None:
+            if _gateway is None and _config_error is None:
                 module = gateway_module()
                 try:
                     _gateway = module.EcoChainGateway.from_env()
                 except module.ChainUnavailable as e:
                     log.warning("Blockchain no disponible: %s", e)
+                except Exception as e:  # noqa: BLE001 - KeyError, ValueError (clave o dirección mal)...
+                    # Sin el valor: el mensaje de un KeyError es solo el nombre, pero el de otros errores
+                    # podría incluir una clave privada.
+                    detail = f"falta {e}" if isinstance(e, KeyError) else e.__class__.__name__
+                    _config_error = f"configuración de la blockchain incompleta o no válida ({detail})"
+                    log.error("%s: la API sigue sin blockchain (todo en PENDING). Revisa las variables "
+                              "ECOCHAIN_* y reinicia.", _config_error)
     return _gateway
 
 
 def set_gateway(gateway) -> None:
     """Para los tests: un gateway falso (o None para volver a no tener blockchain)."""
-    global _gateway
-    _gateway = gateway
+    global _gateway, _config_error
+    _gateway, _config_error = gateway, None
 
 
 def _unavailable_errors() -> tuple[type[BaseException], ...]:
