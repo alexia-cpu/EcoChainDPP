@@ -6,3 +6,4 @@ backend/bin/
 .superpowers/
 .DS_Store
 frontend/mock/openapi.mock.yaml
+.vite/
