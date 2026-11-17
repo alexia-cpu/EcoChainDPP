@@ -10,6 +10,8 @@ import { LoginPage } from './pages/LoginPage'
 import { ScanPage } from './pages/ScanPage'
 import { RecyclePage } from './pages/RecyclePage'
 import { RegisterPage } from './pages/RegisterPage'
+import { RegisterDppPage } from './pages/RegisterDppPage'
+import { RoleRoute } from './auth/RoleRoute'
 
 export default function App() {
   return (
@@ -22,6 +24,7 @@ export default function App() {
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/identify" element={<IdentifyPage />} />
         <Route path="/recycle" element={<RecyclePage />} />
+        <Route path="/register-dpp" element={<RoleRoute role="MANUFACTURER"><RegisterDppPage /></RoleRoute>} />
       </Route>
       <Route element={<PublicLayout />}>
         <Route path="/dpp/:dppId" element={<DppPage />} />

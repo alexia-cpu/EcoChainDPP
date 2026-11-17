@@ -49,3 +49,6 @@ export const XIcon = (p: SVGProps<SVGSVGElement>) => (
 export const RecycleIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="M7 19H4.8a1.8 1.8 0 0 1-1.6-2.7L7.2 9.5" /><path d="M11 19h8.2a1.8 1.8 0 0 0 1.6-2.7l-1.2-2.1" /><path d="m14 16-3 3 3 3" /><path d="M8.3 13.6 7.2 9.5 3.1 10.6" /><path d="m9.3 5.6 1.1-1.8a1.8 1.8 0 0 1 3.1 0l4.1 6.9" /><path d="m13.4 10.7 4.1 1.1 1.1-4.1" /></Icon>
 )
+export const UploadIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m17 8-5-5-5 5" /><path d="M12 3v12" /></Icon>
+)

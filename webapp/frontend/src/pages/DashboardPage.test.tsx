@@ -7,7 +7,7 @@ import { AuthProvider } from '../auth/AuthContext'
 import { DashboardPage } from './DashboardPage'
 
 // The map needs a real browser (Leaflet); it isn't what these tests look at.
-vi.mock('../features/points/RecyclingPointsSection', () => ({ RecyclingPointsSection: () => null }))
+vi.mock('../features/points/RecyclingPointsSection', () => ({ RecyclingPointsSection: () => 'points-map' }))
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean
@@ -44,5 +44,25 @@ describe('DashboardPage', () => {
     const el = await renderAs({ userId: 'c', email: 'c@x', displayName: 'Calvo', accountType: 'CITIZEN', roles: ['CITIZEN'], entityId: null })
     expect(el.textContent).not.toContain("Your point's QR")
     expect(el.textContent).toContain('Start recycling')
+  })
+
+  const entity = (roles: string[]) => ({ userId: 'e', email: 'e@x', displayName: 'Empresa', accountType: 'ENTITY', roles, entityId: PUNT_VERD })
+
+  it('shows the recycling points map only to citizens and admins', async () => {
+    expect((await renderAs({ ...entity(['CITIZEN']), accountType: 'CITIZEN', entityId: null })).textContent).toContain('points-map')
+    container.remove()
+    expect((await renderAs({ ...entity(['ADMIN']), accountType: 'ADMIN', entityId: null })).textContent).toContain('points-map')
+    container.remove()
+    expect((await renderAs(entity(['RECYCLING_POINT']))).textContent).not.toContain('points-map')
+    container.remove()
+    expect((await renderAs(entity(['MANUFACTURER']))).textContent).not.toContain('points-map')
+  })
+
+  it('links manufacturers to the DPP registration, and nobody else', async () => {
+    const el = await renderAs(entity(['MANUFACTURER']))
+    expect(el.querySelector('a[href="/register-dpp"]')).not.toBeNull()
+    expect(el.textContent).not.toContain('Recycling and rewards are available')
+    container.remove()
+    expect((await renderAs(entity(['LOGISTICS']))).querySelector('a[href="/register-dpp"]')).toBeNull()
   })
 })

@@ -61,6 +61,22 @@ const id = encodeURIComponent
 export const getDpp = (dppId: string) =>
   request<DppRecord>(`/dpp/${id(dppId)}`, { headers: { Accept: 'application/json' } })
 
+export interface DppPage {
+  items: DppRecord[]
+  nextCursor?: string | null
+}
+
+/** Uploads a signed DPP credential. The JWT goes as the raw body: PT2 hashes those exact bytes. */
+export const registerDpp = (jwt: string) =>
+  request<DppRecord>('/dpp', { method: 'POST', body: jwt, headers: { 'Content-Type': 'application/vc+jwt' } })
+
+/** The DPPs the signed-in entity can see (a manufacturer only gets its own). */
+export function listDpps(cursor?: string | null, limit = 20) {
+  const q = new URLSearchParams({ limit: String(limit) })
+  if (cursor) q.set('cursor', cursor)
+  return request<DppPage>(`/dpp?${q}`)
+}
+
 export const listDppEvents = (dppId: string) => request<DppEvent[]>(`/dpp/${id(dppId)}/events`)
 
 export const createDeposit = (body: DepositCreate, idempotencyKey: string) =>
