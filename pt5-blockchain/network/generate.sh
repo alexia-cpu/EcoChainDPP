@@ -17,7 +17,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-BESU_IMAGE="${BESU_IMAGE:-hyperledger/besu:26.10.2}"
+BESU_IMAGE="${BESU_IMAGE:-docker.io/hyperledger/besu:26.10.2}"
 DATA=data
 CHAIN_ID=$(jq -r '.genesis.config.chainId' qbftConfigFile.json)
 # Saldo inicial de admin y platform: 10^24 wei = 1.000.000 ETH de la red privada. Con gas a precio 0
@@ -26,8 +26,13 @@ INITIAL_BALANCE=0xd3c21bcecceda1000000
 
 besu() {
   if [ -n "${BESU:-}" ]; then "$BESU" "$@"
-  elif command -v besu >/dev/null 2>&1; then command besu "$@"
-  else docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/network" -w /network "$BESU_IMAGE" "$@"
+  elif type -P besu >/dev/null; then command besu "$@"   # type -P: solo el PATH (command -v vería esta función)
+  elif command -v docker >/dev/null && ! docker --version 2>/dev/null | grep -qi podman; then
+    docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/network" -w /network "$BESU_IMAGE" "$@"
+  elif command -v podman >/dev/null; then   # Podman sin root: keep-id = tu mismo uid dentro
+    podman run --rm --userns=keep-id -u "$(id -u):$(id -g)" -v "$PWD:/network" -w /network "$BESU_IMAGE" "$@"
+  else
+    echo "Hace falta Besu, Docker o Podman para generar la red" >&2; exit 1
   fi
 }
 

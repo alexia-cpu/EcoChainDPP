@@ -72,6 +72,7 @@ curl -s -H 'content-type: application/json' \
 
 ```bash
 # Tolerancia a fallos: con 3 de 4 validadores la red sigue; con 2 se para y se recupera sola
+# (tras un parón QBFT dobla la espera de cada ronda: al volver los nodos puede tardar ~1 min)
 ./local.sh stop-node validator4      # (Docker: docker compose stop validator4)
 ./local.sh status
 ./local.sh start-node validator4

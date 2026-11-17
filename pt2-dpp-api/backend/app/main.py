@@ -25,6 +25,7 @@ Blockchain (PT5): app/blockchain.py. Las escrituras on-chain van por una cola (c
 hilo de fondo; sin configuración de la blockchain, quedan en PENDING.
 
 CORS: solo para los orígenes de CORS_ALLOWED_ORIGINS (la web app de PT4); ver config.py.
+Cuerpos de más de 64 KB (credenciales: 256 KB) → 413; ver app/security/body_limit.py.
 """
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import blockchain, config, errors
 from .routers import auth, dpp, entities, lifecycle, platform, recycling, users
+from .security.body_limit import BodySizeLimit
 from .security.credentials import check_platform_key
 
 
@@ -53,6 +55,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 errors.install(app)
+# Tamaño máximo del cuerpo (413). Se añade antes que CORS para que CORS quede por fuera y el
+# navegador de la web app también pueda leer el 413.
+app.add_middleware(BodySizeLimit)
 
 if config.CORS_ALLOWED_ORIGINS:
     # Autenticación con "Authorization: Bearer", no con cookies: allow_credentials=False.

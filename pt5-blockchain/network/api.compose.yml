@@ -11,8 +11,7 @@ services:
   api:
     networks: [default, ecochain]
     env_file:
-      - path: ../../pt5-blockchain/network/data/api.env
-        required: false
+      - ../../pt5-blockchain/network/data/api.env   # lo crea ecochain.sh up
     volumes:
       - ../../pt5-blockchain:/pt5:ro
 

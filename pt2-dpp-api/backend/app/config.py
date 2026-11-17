@@ -43,6 +43,7 @@ REFRESH_TOKEN_TTL = int(os.getenv("REFRESH_TOKEN_TTL", "604800"))
 LOGIN_RATE_LIMIT = int(os.getenv("LOGIN_RATE_LIMIT", "5"))
 PLATFORM_PRIVATE_JWK = os.getenv("PLATFORM_PRIVATE_JWK", "")
 MAX_CREDENTIAL_BYTES = 256 * 1024  # los DPP de ejemplo ocupan ~5 KB
+MAX_JSON_BODY_BYTES = 64 * 1024  # resto de cuerpos; los reales ocupan < 1 KB (app/security/body_limit.py)
 RECYCLING_SESSION_TTL = int(os.getenv("RECYCLING_SESSION_TTL", "300"))
 CHAIN_RETRY_INTERVAL = float(os.getenv("CHAIN_RETRY_INTERVAL", "30"))
 ML_CONFIDENCE_THRESHOLD = float(os.getenv("ML_CONFIDENCE_THRESHOLD", "0.80"))

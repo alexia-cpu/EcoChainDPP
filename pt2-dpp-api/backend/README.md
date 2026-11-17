@@ -23,12 +23,14 @@ backend/
 ├── app/security/        PT6: passwords.py (argon2id), tokens.py (JWT + refresh),
 │                        ratelimit.py (429 en el login), deps.py (rol → 403, token → 401),
 │                        credentials.py (verificación de firmas: reutiliza ../tools/dpp_vc.py),
-│                        wallets.py (wallet del ciudadano: solo la dirección)
+│                        wallets.py (wallet del ciudadano: solo la dirección),
+│                        body_limit.py (cuerpo > 64 KB, o 256 KB en credenciales → 413)
 ├── app/blockchain.py    Cola de transacciones (chain_jobs) hacia el contrato de PT5; ver «Blockchain (PT5)»
 ├── vendor/pt5/          Gateway Python de Lucas (copia sin cambios)
 ├── migrations/          Alembic. 0001 aplica ../db/schema.sql tal cual (una sola fuente del esquema);
 │                        0002–0004 crean los usuarios de la demo; 0005 da wallet a los ciudadanos sin ella;
-│                        0006 crea la cola de la blockchain
+│                        0006 crea la cola de la blockchain; 0007 carga 12 DPP de demo firmados
+├── migrations/demo_dpps/ Los JWT de esos DPP (los genera ../tools/demo_dpps.py)
 ├── tests/               pytest (uno por regla: test_auth, test_entities_dpp, test_supply_chain, test_recycling…)
 ├── Dockerfile           Imagen ecochain-api (contexto: pt2-dpp-api/)
 └── docker-compose.yml   Desarrollo local: PostgreSQL 16 + API
@@ -55,6 +57,7 @@ Generar un secreto: `head -c 32 /dev/urandom | base64`.
 ## Autenticación (resumen; detalle en `../docs/seguridad.md` §2)
 
 - Contraseñas con **argon2id**. El login responde igual si el email no existe o la contraseña es mala.
+- **Tamaño del cuerpo:** como máximo 64 KB (256 KB en las credenciales `application/vc+jwt`); por encima, `413` sin procesar nada (`app/security/body_limit.py`).
 - **Wallet:** `POST /v1/auth/register` acepta `walletAddress` opcional; si no se envía, la API genera una (`app/security/wallets.py`) y guarda **solo la dirección** (la clave privada se descarta; los ECO quedan on-chain pero no se pueden transferir). El ciudadano puede poner la suya con `PATCH /v1/users/me`.
 - **Access token** JWT HS256, 15 min, claims `iss`, `sub`, `roles`, `entityId`, `iat`, `exp`, `jti`.
   Los roles se leen de la BD al hacer login/refresh: un cambio de roles se aplica en el siguiente refresh.
@@ -122,7 +125,7 @@ curl http://localhost:8000/v1/dpp/$DPP_ID/events        # historial, público
 
 - **Doble reciclaje:** se bloquea la fila del DPP mientras se evalúa; de dos depósitos simultáneos, el segundo ve `ALREADY_RECYCLED`. El índice `one_accepted_deposit_per_dpp` es la última defensa.
 - **Reintentos:** la misma `Idempotency-Key` con los mismos datos devuelve el mismo depósito; con otros datos, `422`.
-- **Sesión:** el punto no envía ningún id; la API usa la sesión abierta en ese punto. Si no hay exactamente una → `409` (`NO_OPEN_SESSION` o `MULTIPLE_OPEN_SESSIONS`) y no se registra nada. Solo un ciudadano a la vez por punto (limitación del prototipo, `../docs/seguridad.md` §4).
+- **Sesión:** el punto no envía ningún id; la API usa la sesión abierta en ese punto. Si no hay exactamente una → `409` (`NO_OPEN_SESSION` o `MULTIPLE_OPEN_SESSIONS`) y no se registra nada. Solo un ciudadano a la vez por punto (limitación del prototipo, `../docs/seguridad.md` §5).
 - **Recompensa:** según el material del DPP (`REWARD_BY_MATERIAL` en `app/config.py`: pila 20, ropa 15, metal 10, vidrio 10, plástico 5, cartón 3 ECO), para la wallet del ciudadano. Los ciudadanos sin wallet propia reciben una generada al registrarse (`app/security/wallets.py`, solo la dirección); la migración `0005` se la da a los que ya existían.
 - **Blockchain:** la recompensa sale en `PENDING` y pasa a `CONFIRMED` (con `txHash`) cuando `recordRecycling` de PT5 se confirma. Ver «Blockchain (PT5)».
 
@@ -130,7 +133,7 @@ curl http://localhost:8000/v1/dpp/$DPP_ID/events        # historial, público
 
 La API usa el gateway de Lucas (`vendor/pt5/`, copia sin cambios) desde `app/blockchain.py`, con una cola
 (`chain_jobs`): responde enseguida y un hilo de fondo envía las transacciones en orden (`../docs/interfaces.md` §2.4).
-Sin variables `ECOCHAIN_*` no se envía nada y todo queda en `PENDING` (así van los tests y el CI).
+Sin variables `ECOCHAIN_*` no se envía nada y todo queda en `PENDING` (así van los tests y el CI). Si están a medias o mal (p. ej. `ECOCHAIN_CONTRACT_ADDRESS` sin `ECOCHAIN_ADMIN_KEY`), la API hace lo mismo: no da 500, lo avisa **una vez** en el log (`configuración de la blockchain incompleta o no válida (falta …)`) y hay que corregir las variables y reiniciar.
 
 | Variable | Qué es |
 |---|---|
@@ -200,6 +203,11 @@ Si ya existen, no se tocan. **Credenciales solo de prueba**, no las uséis en na
   `RECYCLING_POINT`): el ciudadano abre la sesión con `POST /v1/recycling/sessions {"pointId": "1b6f675f-…"}` y el
   móvil del punto (token de PuntVerd) registra el depósito con `POST /v1/recycling/deposits`. Los DTE de reciclaje los
   firma la plataforma, así que su clave de `examples/demo-keys/` no se usa en la demo.
+- **DPP de demo ya cargados** (migración `0007`): 12 envases de Hacendado, 2 por clase del modelo de PT1
+  (lata → `metal`, botella PET → `plastic`, botella de vidrio → `glass`, brick → `cardboard`, pila → `battery`,
+  camiseta → `clothes`). Sus QR para imprimir están en `examples/demo-dpps/` (`hoja-qr.png`, los 12 juntos);
+  cada QR contiene el `productId` (`https://id.ecochain.local/dpp/3f0a6c1e-…`). Un envase aceptado queda
+  `RECYCLED` y ya no se puede volver a reciclar: en local, `docker compose down -v` deja la BD como nueva.
 - CalvoCalvet recibe una wallet generada con la migración `0005` (cada BD, una dirección distinta).
 - Más ciudadanos: `POST /v1/auth/register` (contraseña de 10 caracteres o más); sin `walletAddress`, se les genera una.
 
@@ -235,6 +243,37 @@ y pytest no puede cargarlos en la misma sesión.
   un proxy que pase la IP real. Propuesta: nginx en el host, en el 8080, con
   `proxy_set_header X-Forwarded-For $remote_addr` hacia `127.0.0.1:8000`, y `FORWARDED_ALLOW_IPS=10.89.0.0/24`.
   Si la FIB da HTTPS, se configura en el mismo nginx.
-- Al arrancar, `alembic upgrade head` crea o actualiza el esquema, los usuarios de la demo (`0002`–`0004`) y las wallets (`0005`).
+- Al arrancar, `alembic upgrade head` crea o actualiza el esquema, los usuarios de la demo (`0002`–`0004`), las wallets (`0005`), la cola de la blockchain (`0006`) y los DPP de demo (`0007`).
 - Healthcheck sobre `GET /health`, puerto 8000.
 - La imagen corre como usuario sin privilegios (`appuser`, uid 10001).
+- **Prueba de humo:** `python3 tools/smoke_vm2.py [URL]` (desde `pt2-dpp-api/`; solo librería estándar).
+  Por defecto usa `http://127.0.0.1:18000` (el túnel SSH de arriba). Comprueba `/health`, la clave de la
+  plataforma, los logins de CalvoCalvet y PuntVerd, que estén los 12 DPP de la `0007` y en qué estado, la
+  verificación de una lata y una sesión con un depósito **rechazado a propósito** (confianza 0.10 →
+  `LOW_CONFIDENCE`), para no gastar ningún envase de la demo. `--solo-lectura` se salta la sesión y el depósito.
+  Hace 2 logins: no lo lances más de dos veces por minuto (límite por IP).
+
+### HTTPS para la demo (túnel)
+
+La FIB no puede dar IP pública ni dominio (respuesta del 16/11). Sin HTTPS, el navegador del móvil del
+punto limpio no deja usar la cámara, así que no se podría leer el QR ni clasificar. La propuesta es un
+**túnel saliente** desde VM2: **Tailscale Funnel** (`https://<máquina>.<tailnet>.ts.net`, certificado
+válido y nombre fijo, gratis y sin abrir puertos). Como plan B, el túnel rápido de Cloudflare
+(`cloudflared tunnel --url …`), aunque su URL cambia en cada reinicio. Instalarlo es trabajo de PT3.
+
+Lo que necesita la API:
+
+- **El túnel apunta a la web app, no a la API.** La web app (nginx de `webapp/frontend`) sirve las
+  páginas y reenvía `/v1/` al puente Go, que a su vez lo pasa a la API. El navegador lo ve todo en el mismo
+  origen, así que **no hace falta CORS**: `CORS_ALLOWED_ORIGINS` puede quedarse vacía. Solo habría que poner
+  `https://<máquina>.<tailnet>.ts.net` si algún día el navegador llamara a la API directamente.
+- **`FORWARDED_ALLOW_IPS`:** la red desde la que el puente llega a la API (con Podman, la red del compose,
+  p. ej. `10.89.0.0/24`; con Docker, `172.16.0.0/12`, como en `webapp/pt2-api.override.yml`). El nginx de la
+  web app añade la IP del cliente a `X-Forwarded-For` y el puente la conserva. Hay que comprobarlo en
+  `podman logs` con un login desde fuera: tiene que salir la IP del móvil, no la de una red interna. Si no
+  sale, todos comparten el límite de 5 logins/min.
+- **Ojo:** hoy en VM2 solo corren `db` y `api` (compose de la raíz). `webapp/docker-compose.yml` incluye
+  **su propia** copia de `db` y `api`. No se pueden levantar los dos: PT3 y PT4 tienen que decidir cómo se
+  añaden el puente y la web en VM2 contra la misma API y la misma BD.
+- Los DID siguen siendo `did:web:api.ecochain.local:…`. El túnel no los cambia, y la verificación de la
+  demo no los resuelve por red.

@@ -153,6 +153,35 @@ def test_without_blockchain_on_chain_fields_are_null(client, citizen):  # noqa: 
     assert client.get("/v1/users/me", headers=citizen["headers"]).json()["tokenBalance"] is None
 
 
+@pytest.fixture
+def half_configured(monkeypatch):
+    """Como VM2 el 16/11: dirección del contrato y RPC, pero sin ECOCHAIN_ADMIN_KEY ni PLATFORM_KEY."""
+    monkeypatch.setattr(gateway_module, "DEFAULT_ENV_FILE", Path("/no/existe/api.env"))  # ni el api.env local
+    for name in ("ECOCHAIN_ENV_FILE", "ECOCHAIN_ADMIN_KEY", "ECOCHAIN_PLATFORM_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("ECOCHAIN_RPC_URL", "http://127.0.0.1:9")
+    monkeypatch.setenv("ECOCHAIN_CHAIN_ID", "202611")
+    monkeypatch.setenv("ECOCHAIN_CONTRACT_ADDRESS", "0x" + "11" * 20)
+    blockchain.set_gateway(None)
+    yield
+    blockchain.set_gateway(None)
+
+
+def test_incomplete_blockchain_config_is_like_no_blockchain(client, citizen, half_configured, caplog):  # noqa: F811
+    """Sin las claves la API no da 500: /users/me y /verify responden con null y la cola espera."""
+    give_wallet(engine, citizen["id"])
+    product_id = new_dpp(client)
+    with caplog.at_level("ERROR", logger="ecochain.blockchain"):
+        r = client.get("/v1/users/me", headers=citizen["headers"])
+        assert r.status_code == 200 and r.json()["tokenBalance"] is None
+        r = client.post(f"/v1/dpp/{dpp_id(product_id)}/verify", headers=ADMIN)
+        assert r.status_code == 200 and r.json()["checks"]["onChainAnchorMatches"] is None
+        assert blockchain.process_pending() == 0
+    assert ("ANCHOR", 1, "DPP_ISSUED", "PENDING") in jobs(engine)
+    errors = [rec.getMessage() for rec in caplog.records]
+    assert len(errors) == 1 and "ECOCHAIN_ADMIN_KEY" in errors[0]  # avisa una vez, no en cada petición
+
+
 # --- Anclaje: DPP, versiones y eventos --------------------------------------------------------
 
 def test_new_dpp_is_anchored_as_stage_1_by_its_manufacturer(client, world, fake):

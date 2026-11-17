@@ -20,7 +20,7 @@ services:
     environment:
       # Every request arrives through the web app's bridge: trust X-Forwarded-For so the
       # login rate limit applies per citizen. Safe because the API only listens on 127.0.0.1.
-      FORWARDED_ALLOW_IPS: "*"
+      FORWARDED_ALLOW_IPS: "10.89.0.0/24"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
