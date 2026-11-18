@@ -1,0 +1,144 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://vocabulary.uncefact.org/untp/0.8.0/context/",
+    "https://api.ecochain.local/contexts/ecochain/0.2.0/context.jsonld"
+  ],
+  "type": [
+    "DigitalProductPassport",
+    "VerifiableCredential"
+  ],
+  "id": "https://api.ecochain.local/v1/dpp/3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a22",
+  "name": "Digital Product Passport — Agua mineral 500 ml (unidad 3f0a6c1e-2)",
+  "issuer": {
+    "type": [
+      "Party"
+    ],
+    "id": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5",
+    "name": "Hacendado"
+  },
+  "validFrom": "2026-11-18T09:00:00Z",
+  "credentialSubject": {
+    "type": [
+      "Product"
+    ],
+    "id": "https://alana.shark-caiman.ts.net/dpp/3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a22",
+    "name": "Agua mineral 500 ml",
+    "idScheme": {
+      "type": [
+        "IdentifierScheme"
+      ],
+      "id": "https://alana.shark-caiman.ts.net/dpp",
+      "name": "EcoChain item identifier"
+    },
+    "idGranularity": "item",
+    "itemNumber": "3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a22",
+    "batchNumber": "DEMO-2026-11",
+    "productionDate": "2026-11-18",
+    "productCategory": [
+      {
+        "type": [
+          "Classification"
+        ],
+        "code": "2441",
+        "name": "Aguas minerales y aguas gaseadas, sin azúcar ni aromatizar",
+        "idScheme": {
+          "type": [
+            "IdentifierScheme"
+          ],
+          "id": "https://unstats.un.org/unsd/classifications/Econ/cpc",
+          "name": "UN Central Product Classification (CPC) v2.1"
+        }
+      }
+    ],
+    "producedAtFacility": {
+      "type": [
+        "Facility"
+      ],
+      "id": "https://alana.shark-caiman.ts.net/facility/hacendado-barcelona",
+      "name": "Planta demo, Barcelona"
+    },
+    "countryOfProduction": {
+      "countryCode": "ES",
+      "countryName": "Spain"
+    },
+    "relatedParty": [
+      {
+        "role": "manufacturer",
+        "party": {
+          "type": [
+            "Party"
+          ],
+          "id": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5",
+          "name": "Hacendado",
+          "registeredId": "B00000000",
+          "idScheme": {
+            "type": [
+              "IdentifierScheme"
+            ],
+            "id": "https://sede.agenciatributaria.gob.es/nif",
+            "name": "NIF (Agencia Tributaria)"
+          },
+          "registrationCountry": {
+            "countryCode": "ES"
+          }
+        }
+      }
+    ],
+    "packaging": {
+      "description": "Botella PET transparente con tapón HDPE",
+      "dimensions": {
+        "weight": {
+          "value": 18.5,
+          "unit": "GRM"
+        },
+        "volume": {
+          "value": 500,
+          "unit": "MLT"
+        }
+      },
+      "materialUsed": [
+        {
+          "name": "Cuerpo",
+          "originCountry": {
+            "countryCode": "ES"
+          },
+          "materialType": {
+            "code": "PET",
+            "name": "Polietileno tereftalato",
+            "idScheme": {
+              "id": "https://api.ecochain.local/voc/material",
+              "name": "EcoChain material codes"
+            }
+          },
+          "massFraction": 0.92,
+          "recycledMassFraction": 0.25,
+          "hazardous": false
+        },
+        {
+          "name": "Tapón",
+          "originCountry": {
+            "countryCode": "ES"
+          },
+          "materialType": {
+            "code": "HDPE",
+            "name": "Polietileno de alta densidad",
+            "idScheme": {
+              "id": "https://api.ecochain.local/voc/material",
+              "name": "EcoChain material codes"
+            }
+          },
+          "massFraction": 0.08,
+          "recycledMassFraction": 0.0,
+          "hazardous": false
+        }
+      ]
+    },
+    "characteristics": {
+      "packagingType": "PET_BOTTLE_CLEAR",
+      "wasteStream": "YELLOW",
+      "recyclable": true,
+      "recyclingInstructions": "Vaciar y depositar con el tapón puesto."
+    }
+  }
+}

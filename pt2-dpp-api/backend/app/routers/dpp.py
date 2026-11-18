@@ -78,8 +78,8 @@ def _extract_fields(vc: dict) -> _DppFields:
         )
     except (KeyError, TypeError, ValueError, AttributeError):
         raise _invalid(["Faltan campos obligatorios de la credencial"]) from None
-    if fields.product_id != f"https://id.ecochain.local/dpp/{fields.dpp_id}":
-        raise _invalid(["credentialSubject.id no corresponde a credentialSubject.itemNumber"])
+    if fields.product_id != f"{config.ID_BASE_URL}/dpp/{fields.dpp_id}":
+        raise _invalid([f"credentialSubject.id tiene que ser {config.ID_BASE_URL}/dpp/{{itemNumber}}"])
     if "\\u0000" in json.dumps(vc):  # PostgreSQL no admite NUL en text ni en jsonb
         raise _invalid(["La credencial contiene caracteres NUL"])
     return fields

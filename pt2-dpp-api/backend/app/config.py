@@ -11,6 +11,11 @@
                        Sin ella, GET /platform/did.json responde 503 y no se pueden aceptar depósitos
   RECYCLING_SESSION_TTL duración de una sesión de reciclaje en segundos (300 = 5 min)
   ML_CONFIDENCE_THRESHOLD confianza mínima de la clasificación para aceptar un depósito (0.80)
+  ID_BASE_URL          dominio de los identificadores de envase: el QR (= credentialSubject.id) de un DPP
+                       nuevo tiene que ser {ID_BASE_URL}/dpp/{itemNumber}. Por defecto
+                       "https://id.ecochain.local" (ficticio). En VM2, la URL pública (Tailscale Funnel),
+                       donde /dpp/{id} es la página del DPP de la web app: así el QR también se abre
+                       con la cámara del móvil. https://host[/ruta], sin barra final
   ECOCHAIN_*           blockchain de PT5 (las deja pt5-blockchain/ecochain.sh up en network/data/api.env;
                        ECOCHAIN_ENV_FILE puede apuntar a ese fichero). Sin ellas, la blockchain queda
                        simulada: todo en PENDING (app/blockchain.py)
@@ -47,6 +52,7 @@ MAX_JSON_BODY_BYTES = 64 * 1024  # resto de cuerpos; los reales ocupan < 1 KB (a
 RECYCLING_SESSION_TTL = int(os.getenv("RECYCLING_SESSION_TTL", "300"))
 CHAIN_RETRY_INTERVAL = float(os.getenv("CHAIN_RETRY_INTERVAL", "30"))
 ML_CONFIDENCE_THRESHOLD = float(os.getenv("ML_CONFIDENCE_THRESHOLD", "0.80"))
+ID_BASE_URL = os.getenv("ID_BASE_URL", "https://id.ecochain.local")
 CORS_ALLOWED_ORIGINS = [o.strip() for o in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",") if o.strip()]
 # Solo para comprobarla al arrancar: quien la aplica es uvicorn (ProxyHeadersMiddleware).
 FORWARDED_ALLOW_IPS = [h.strip() for h in os.getenv("FORWARDED_ALLOW_IPS", "127.0.0.1").split(",") if h.strip()]
@@ -67,6 +73,10 @@ def check() -> None:
     """Falla al arrancar si falta configuración de seguridad (mejor que fallar en el primer login)."""
     if len(JWT_SECRET) < 32:
         raise RuntimeError("JWT_SECRET no definido o demasiado corto (mínimo 32 caracteres)")
+    # Lo mismo que exige la BD (CHECK dpps_product_id_check): https y nada detrás del dominio/ruta
+    if not re.fullmatch(r"https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*", ID_BASE_URL):
+        raise RuntimeError(f"ID_BASE_URL: URL no válida {ID_BASE_URL!r} "
+                           "(formato https://host[/ruta], sin barra final)")
     for origin in CORS_ALLOWED_ORIGINS:
         # Un origen es esquema://host[:puerto], sin barra final ni ruta: si no, el navegador no lo
         # reconoce y la web app falla sin pista. Mejor no arrancar.

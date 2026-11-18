@@ -17,7 +17,7 @@ cubre los requisitos del ESPR.
 
 | Requisito ESPR | Cómo lo cubre EcoChain |
 |---|---|
-| El DPP está vinculado a un **identificador único de producto** persistente | `credentialSubject.id` = `https://id.ecochain.local/dpp/{uuid}`, único por envase |
+| El DPP está vinculado a un **identificador único de producto** persistente | `credentialSubject.id` = `{ID_BASE_URL}/dpp/{uuid}` (en VM2, `https://alana.shark-caiman.ts.net/dpp/{uuid}`), único por envase |
 | **Granularidad** por modelo, lote o unidad (*item*) | `idGranularity: "item"` + `batchNumber`. Elegimos *item* para evitar el doble reciclaje |
 | Acceso mediante un **portador de datos** (QR, NFC…) en el producto o el envase | QR con el identificador. Lo resuelve el Identity Resolver (`api/resolver.openapi.yaml`). NFC opcional (PT4) |
 | Identificadores y portador según **normas reconocidas internacionalmente**, sin dependencia de un proveedor | URI HTTP abiertas, W3C Verifiable Credentials, DID, GS1 EPCIS, RFC 9264 (linkset) |

@@ -346,6 +346,41 @@ def test_register_duplicate_409(client, entities):
     assert post_dpp(client, sign(new_vc(dpp_id=DEMO_DPP_ID))).status_code == 409
 
 
+PUBLIC_BASE = "https://alana.shark-caiman.ts.net"
+
+
+def vc_with_base(base):
+    """Un DPP nuevo cuyo QR (credentialSubject.id) está en otro dominio."""
+    vc = new_vc()
+    item = vc["credentialSubject"]["itemNumber"]
+    vc["credentialSubject"]["id"] = f"{base}/dpp/{item}"
+    return vc
+
+
+def test_register_with_configured_public_domain(client, entities, monkeypatch):
+    """En VM2 el QR lleva la URL pública (ID_BASE_URL): se abre con la cámara del móvil."""
+    monkeypatch.setattr(config, "ID_BASE_URL", PUBLIC_BASE)
+    vc = vc_with_base(PUBLIC_BASE)
+    r = post_dpp(client, sign(vc))
+    assert r.status_code == 201, r.text
+    assert r.json()["productId"] == vc["credentialSubject"]["id"]
+
+
+@pytest.mark.parametrize("base", ["https://id.ecochain.local", "https://otro.example.com"])
+def test_register_rejects_domain_other_than_configured(client, entities, monkeypatch, base):
+    monkeypatch.setattr(config, "ID_BASE_URL", PUBLIC_BASE)
+    r = post_dpp(client, sign(vc_with_base(base)))
+    assert_rejected(r)
+    assert PUBLIC_BASE in r.json()["errors"][0]
+
+
+@pytest.mark.parametrize("bad", ["http://id.ecochain.local", "https://id.ecochain.local/", "id.ecochain.local"])
+def test_app_does_not_start_with_invalid_id_base_url(monkeypatch, bad):
+    monkeypatch.setattr(config, "ID_BASE_URL", bad)
+    with pytest.raises(RuntimeError, match="ID_BASE_URL"):
+        config.check()
+
+
 # --- POST /dpp: autorización y formato --------------------------------------------------------
 
 def test_register_requires_token(client, entities):

@@ -2286,8 +2286,10 @@ components:
         id:
           type: string
           format: uri
-          pattern: ^https://id\.ecochain\.local/dpp/[0-9a-f-]{36}$
-          description: Identificador del envase = URL que va en el QR y que resuelve el Identity Resolver.
+          pattern: ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*/dpp/[0-9a-f-]{36}$
+          description: 'Identificador del envase = URL que va en el QR: {ID_BASE_URL}/dpp/{itemNumber}. El dominio lo fija
+            cada despliegue (la API exige el suyo; por defecto https://id.ecochain.local). Con un dominio público, la cámara
+            del móvil abre la página del DPP o el Identity Resolver.'
         name:
           type: string
           minLength: 1

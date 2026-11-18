@@ -84,7 +84,9 @@ CREATE TABLE dpps (
     status            lifecycle_status NOT NULL DEFAULT 'MANUFACTURED',
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CHECK (product_id = 'https://id.ecochain.local/dpp/' || dpp_id::text)
+    -- El QR del envase: {ID_BASE_URL}/dpp/{dpp_id}. El dominio es configurable (app/config.py) y la
+    -- API exige el suyo al registrar; aquí solo se comprueba la forma (migración 0008).
+    CONSTRAINT dpps_product_id_check CHECK (product_id LIKE 'https://%/dpp/' || dpp_id::text)
 );
 CREATE INDEX dpps_manufacturer_batch_idx ON dpps (manufacturer_id, batch_number);
 CREATE INDEX dpps_status_idx ON dpps (status);
