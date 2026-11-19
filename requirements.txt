@@ -7,6 +7,7 @@ uvicorn==0.32.1
 SQLAlchemy==2.0.36              # accés a PostgreSQL
 psycopg[binary]==3.2.3          # driver de PostgreSQL
 alembic==1.14.0                 # migracions de la base de dades
+web3==8.0.0                     # blockchain de PT5 (gateway del Lucas, via pt2-dpp-api/backend/app/blockchain.py)
 
 # --- Seguretat (PT6) ---
 argon2-cffi==25.1.0             # hash de contrasenyes (argon2id)
@@ -23,4 +24,3 @@ openapi-spec-validator==0.9.0   # valida l'OpenAPI (tools/build_api.py; a més n
 # --- Tests ---
 pytest==9.2.0
 httpx==0.28.1                   # el necessita el TestClient de FastAPI
-
