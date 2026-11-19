@@ -6,6 +6,7 @@ export const classify: ((frame: ImageData) => Promise<Classification>) | null = 
   return {
     materialCategory: prediction.category,
     confidence: prediction.confidence,
-    modelVersion: 'yolo26n-cls_v1.0',
+    //modelVersion: 'yolo26n-cls_v1.0',
+    modelVersion: 'yolo26s-cls_v1.5',
   }
 }

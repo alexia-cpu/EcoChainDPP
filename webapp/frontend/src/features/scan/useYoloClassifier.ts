@@ -14,7 +14,7 @@ export interface YoloPrediction {
 let session: ort.InferenceSession | null = null
 async function getSession(): Promise<ort.InferenceSession> {
     if(!session){
-        session = await ort.InferenceSession.create('/models/yolo26n-cls_v1.0.onnx', { //yolo26n-cls_v1.0_int8.onnx
+        session = await ort.InferenceSession.create('/models/yolo26s-cls_v1.5.onnx', { //yolo26n-cls_v1.0_int8.onnx
             executionProviders: ['wasm'],
         })
         console.log('Model carregat. Inputs:', session.inputMetadata, 'Outputs:', session.outputMetadata) //PROVES!!
