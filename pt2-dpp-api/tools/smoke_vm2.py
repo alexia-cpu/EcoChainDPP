@@ -96,8 +96,8 @@ def main():
         check("GET /users/me (ciudadano)", s == 200,
               f"wallet {b.get('walletAddress')}, ECO {b.get('tokenBalance')}" if s == 200 else f"{s} {b}")
 
-    # Migración 0007: los 12 DPP de demo y en qué estado están.
-    print("\nDPP de demo (migración 0007):")
+    # Migraciones 0007/0008: los 12 DPP de demo y en qué estado están.
+    print("\nDPP de demo (migraciones 0007/0008):")
     libres, encontrados = [], 0
     for suf, (nombre, cat) in DEMO_DPPS.items():
         s, b = pedir("GET", f"{api}/dpp/{DEMO}{suf}")
@@ -105,14 +105,14 @@ def main():
             encontrados += 1
             print(f"    {nombre:17} {b['status']:12} ancla: {'sí' if b.get('anchorTxHash') else 'no'}")
             if b["status"] != "RECYCLED":
-                libres.append((suf, nombre, cat))
+                libres.append((suf, nombre, cat, b["productId"]))
         else:
             check(f"GET /dpp/{DEMO}{suf} ({nombre})", False, f"{s} {b}")
-    check("los 12 DPP de demo existen (0007 aplicada)", encontrados == 12,
+    check("los 12 DPP de demo existen (0007/0008 aplicadas)", encontrados == 12,
           f"{encontrados}/12, {len(libres)} sin reciclar")
 
     if libres:
-        suf, nombre, cat = libres[0]
+        suf, nombre, cat, producto = libres[0]
         s, b = pedir("POST", f"{api}/dpp/{DEMO}{suf}/verify", token=tokens.get("punto"))
         ok = s == 200 and isinstance(b, dict) and b.get("valid") is True
         check(f"verify {nombre} (firma ES256K + did:web)", ok, "" if ok else f"{s} {b}")
@@ -131,7 +131,7 @@ def main():
         return 1
     sesion = b["sessionId"]
     try:
-        deposito = {"productId": f"https://id.ecochain.local/dpp/{DEMO}{suf}",
+        deposito = {"productId": producto,  # el QR tal cual, sea cual sea el dominio (0007 o 0008)
                     "classification": {"materialCategory": cat, "confidence": 0.10,
                                        "modelVersion": "smoke-test"}}
         s, b = pedir("POST", api + "/recycling/deposits", deposito, token=tokens["punto"],

@@ -4,17 +4,22 @@
 Genera 12 envases de Hacendado (2 por cada clase del modelo de PT1: plastic, glass, cardboard,
 metal, battery, clothes) y los firma con su clave de demo (examples/demo-keys/0b6d7e3a-...):
 
-  backend/migrations/demo_dpps/<n>.vc.json   la credencial sin firmar (legible)
-  backend/migrations/demo_dpps/<n>.vc.jwt    la credencial firmada: la carga la migración 0007
+  backend/migrations/demo_dpps_0008/<n>.vc.json   la credencial sin firmar (legible)
+  backend/migrations/demo_dpps_0008/<n>.vc.jwt    la credencial firmada: la carga la migración 0008
   examples/demo-dpps/<n>.png                 el QR de cada envase (contenido = productId)
   examples/demo-dpps/hoja-qr.png             los 12 QR en una hoja para imprimir
+
+El QR (= credentialSubject.id) es {ID_BASE}/dpp/{itemNumber}. Por defecto ID_BASE es la URL pública
+de VM2 (Tailscale Funnel), donde /dpp/{id} es la página del DPP de la web app: así el QR también se
+abre con la cámara del móvil. La primera tanda (migración 0007, carpeta demo_dpps/) usaba el dominio
+ficticio https://id.ecochain.local; esos JWT no se tocan.
 
 Los JWT van junto a las migraciones porque la imagen Docker solo copia backend/migrations.
 Un JWT ya firmado no se vuelve a firmar (la firma ES256K es aleatoria: cambiaría el digest y
 dejaría de coincidir con el que haya en una BD o en la cadena). Para rehacerlos: --force.
 
 Uso (desde pt2-dpp-api/; necesita, además de lo de dpp_vc.py, el paquete qrcode[pil]):
-  python3 tools/demo_dpps.py [--force]
+  python3 tools/demo_dpps.py [--id-base https://host] [--force]
 """
 from __future__ import annotations
 
@@ -30,13 +35,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dpp_vc  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT_JWT = ROOT / "backend" / "migrations" / "demo_dpps"
+OUT_JWT = ROOT / "backend" / "migrations" / "demo_dpps_0008"
 OUT_QR = ROOT / "examples" / "demo-dpps"
 KEY = ROOT / "examples" / "demo-keys" / "0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5.private.jwk"
 
 MANUFACTURER_ID = "0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5"  # Hacendado (migración 0002)
 MANUFACTURER_DID = dpp_vc.did_for_entity(MANUFACTURER_ID)
-VALID_FROM = "2026-11-15T09:00:00Z"
+VALID_FROM = "2026-11-18T09:00:00Z"
+ID_BASE = "https://alana.shark-caiman.ts.net"  # VM2 por Tailscale Funnel (17/11)
 CPC = {"type": ["IdentifierScheme"], "id": "https://unstats.un.org/unsd/classifications/Econ/cpc",
        "name": "UN Central Product Classification (CPC) v2.1"}
 MATERIAL_SCHEME = {"id": "https://api.ecochain.local/voc/material", "name": "EcoChain material codes"}
@@ -77,7 +83,7 @@ PRODUCTS = [
 ]
 
 
-def build_vc(item_id: str, unit: int, p) -> dict:
+def build_vc(item_id: str, unit: int, p, id_base: str = ID_BASE) -> dict:
     _, _, name, (cpc_code, cpc_name), packaging, stream, description, materials, weight, volume, instr, _ = p
     dims = {"weight": {"value": weight, "unit": "GRM"}}
     if volume:
@@ -94,17 +100,17 @@ def build_vc(item_id: str, unit: int, p) -> dict:
         "validFrom": VALID_FROM,
         "credentialSubject": {
             "type": ["Product"],
-            "id": f"https://id.ecochain.local/dpp/{item_id}",
+            "id": f"{id_base}/dpp/{item_id}",
             "name": name,
-            "idScheme": {"type": ["IdentifierScheme"], "id": "https://id.ecochain.local/dpp",
+            "idScheme": {"type": ["IdentifierScheme"], "id": f"{id_base}/dpp",
                          "name": "EcoChain item identifier"},
             "idGranularity": "item",
             "itemNumber": item_id,
             "batchNumber": "DEMO-2026-11",
-            "productionDate": "2026-11-15",
+            "productionDate": "2026-11-18",
             "productCategory": [{"type": ["Classification"], "code": cpc_code, "name": cpc_name, "idScheme": CPC}],
             "producedAtFacility": {"type": ["Facility"],
-                                   "id": "https://id.ecochain.local/facility/hacendado-barcelona",
+                                   "id": f"{id_base}/facility/hacendado-barcelona",
                                    "name": "Planta demo, Barcelona"},
             "countryOfProduction": {"countryCode": "ES", "countryName": "Spain"},
             "relatedParty": [{"role": "manufacturer", "party": {
@@ -142,6 +148,7 @@ def qr_image(text: str, caption: str) -> Image.Image:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--id-base", default=ID_BASE, help=f"dominio de los QR (por defecto {ID_BASE})")
     ap.add_argument("--force", action="store_true", help="volver a firmar los que ya existen")
     a = ap.parse_args()
 
@@ -153,7 +160,7 @@ def main() -> int:
     for p in PRODUCTS:
         for unit, item_id in enumerate(p[-1], start=1):
             stem = f"{p[0]}-{unit}"
-            vc = build_vc(item_id, unit, p)
+            vc = build_vc(item_id, unit, p, a.id_base.rstrip("/"))
             (OUT_JWT / f"{stem}.vc.json").write_text(json.dumps(vc, indent=2, ensure_ascii=False) + "\n",
                                                      encoding="utf-8")
             jwt_path = OUT_JWT / f"{stem}.vc.jwt"

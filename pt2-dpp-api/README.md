@@ -32,7 +32,7 @@ pt2-dpp-api/
 ├── resolver/                         Identity Resolver (FastAPI, Dockerfile y tests)
 ├── tools/dpp_vc.py                   Emitir y verificar DPP y DTE como Verifiable Credentials (base del módulo de PT6)
 ├── tools/build_api.py                Genera dist/ (empaqueta, añade ejemplos, valida)
-├── tools/demo_dpps.py                Genera y firma los 12 DPP de demo (migración 0007) y sus QR
+├── tools/demo_dpps.py                Genera y firma los 12 DPP de demo (migración 0008) y sus QR
 ├── docs/espr-mapping.md              Requisitos del ESPR (UE) → campos del modelo
 ├── docs/seguridad.md                 Plan de seguridad: firmas, autenticación, matriz de permisos
 └── examples/                         DPP v1 y v2 y eventos DTE (envío, recepción, venta y reciclaje), en JSON y firmados; claves de demo; demo-dpps/ (QR de los DPP de demo)
@@ -45,7 +45,7 @@ pt2-dpp-api/
 | **Digital Product Passport** | El DPP es una *Verifiable Credential* (W3C VCDM 2.0) con `type: [DigitalProductPassport, VerifiableCredential]` y `credentialSubject` de tipo `Product`, con los nombres de campo de UNTP (`materialProvenance`, `packaging.materialUsed`, `massFraction`, `performanceClaim`…). | [product-passport](https://untp.unece.org/docs/specification/product-passport) |
 | **Verifiable Credentials profile** | Firma envolvente **JOSE** (`application/vc+jwt`), emisores con **did:web**. El JWT se guarda y se sirve byte a byte. | [VerifiableCredentials](https://untp.unece.org/docs/specification/VerifiableCredentials) |
 | **Digital Traceability Events** | Cada evento del ciclo de vida es una **credencial firmada** `DigitalTraceabilityEvent` que envuelve un **GS1 EPCIS 2.0 `ObjectEvent`**, siempre con hora y lugar. La firma la entidad que actúa; el reciclaje, la plataforma. | [traceability-event](https://untp.unece.org/docs/specification/traceability-event) |
-| **Identity Resolver** | El QR lleva `https://id.ecochain.local/dpp/{uuid}`; el resolver devuelve un linkset RFC 9264 o redirige a la credencial. | [IdentityResolver](https://untp.unece.org/docs/specification/IdentityResolver) |
+| **Identity Resolver** | El QR lleva `{ID_BASE_URL}/dpp/{uuid}` (por defecto `https://id.ecochain.local`; en VM2, la URL pública); el resolver devuelve un linkset RFC 9264 o redirige a la credencial. | [IdentityResolver](https://untp.unece.org/docs/specification/IdentityResolver) |
 | **Vocabularios** | Temas de conformidad UN/CEFACT (p. ej. `greenhouse-gas-emissions`), unidades UNECE Rec 20 (`GRM`, `MLT`, `KGM`), clasificación UN CPC, roles UN/CEFACT (`manufacturer`). | [vocabulary](https://untp.unece.org/docs/vocabulary/) |
 
 ## 2. Decisiones de diseño
@@ -63,7 +63,7 @@ pt2-dpp-api/
 
 ## 3. Identificador y QR
 
-- QR del envase: `https://id.ecochain.local/dpp/{itemNumber}` = `credentialSubject.id`.
+- QR del envase: `{ID_BASE_URL}/dpp/{itemNumber}` = `credentialSubject.id`. El dominio es configurable: por defecto el ficticio `https://id.ecochain.local`; en VM2, `https://alana.shark-caiman.ts.net`, donde la cámara del móvil abre la página del DPP de la web app.
 - El Identity Resolver (servicio aparte) responde:
   - sin parámetros → `302` al DPP, eligiendo el formato con `Accept` (negociación de contenido): un **navegador** (quien escanea el QR con la cámara del móvil) va a la página legible de la web app (`{WEBAPP_URL}/dpp/{id}`) y un **programa** recibe el JSON de la API;
   - `?linkType=linkset` → linkset con enlaces `dpp` (JSON de la API y página de la web app) y `dte` (eventos EPCIS).
