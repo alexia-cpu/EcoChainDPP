@@ -70,12 +70,15 @@ describe('StatusPanel', () => {
     expect(onChanged).toHaveBeenCalledOnce()
   })
 
-  it("shows PT2's detail when the change is refused", async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json(409, { title: 'Conflict', detail: 'Transition IN_STORE → IN_STORE not allowed' })))
+  it("explains a refusal in the app's words, with PT2's detail behind Show details", async () => {
+    const detail = 'Un DPP en estado IN_STORE no admite el evento RECEIVED'
+    vi.stubGlobal('fetch', vi.fn(async () => json(409, { title: 'Conflict', detail })))
     const onChanged = vi.fn()
     const el = await render(onChanged)
     await pick(el, 'a.b.c')
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('Transition IN_STORE → IN_STORE not allowed')
+    const alert = el.querySelector('[role="alert"]')!
+    expect(alert.querySelector('p')?.textContent).toBe("This product isn't in the right state for this action, or this event was already uploaded.")
+    expect(alert.querySelector('details')?.textContent).toContain(detail)
     expect(onChanged).not.toHaveBeenCalled()
   })
 })

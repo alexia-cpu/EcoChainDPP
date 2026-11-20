@@ -3,7 +3,7 @@ import { addDppEvent, type DppRecord, type User } from '../../api/endpoints'
 import { UploadIcon } from '../../components/icons'
 import { statusLabel } from '../../lib/dpp'
 import { nextStep } from './nextStep'
-import { registerDppError, type RegisterFailure } from './registerError'
+import { eventError, type EventFailure } from './eventError'
 
 /**
  * "Change status" for the companies in the chain: uploads the event credential (DTE, a vc+jwt
@@ -11,7 +11,7 @@ import { registerDppError, type RegisterFailure } from './registerError'
  */
 export function StatusPanel({ dpp, user, onChanged }: { dpp: DppRecord; user: User | null; onChanged(): void }) {
   const [sending, setSending] = useState(false)
-  const [error, setError] = useState<RegisterFailure | null>(null)
+  const [error, setError] = useState<EventFailure | null>(null)
   const step = nextStep(dpp, user)
   if (!step) return null
 
@@ -24,7 +24,7 @@ export function StatusPanel({ dpp, user, onChanged }: { dpp: DppRecord; user: Us
       await addDppEvent(dpp.dppId, (await file.text()).trim())
       onChanged()
     } catch (err) {
-      setError(registerDppError(err))
+      setError(eventError(err))
     } finally {
       setSending(false)
     }
@@ -45,7 +45,10 @@ export function StatusPanel({ dpp, user, onChanged }: { dpp: DppRecord; user: Us
         <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           <p className="font-semibold">{error.message}</p>
           {error.details.length > 0 && (
-            <ul className="mt-1 list-disc pl-5">{error.details.map((d) => <li key={d}>{d}</li>)}</ul>
+            <details className="mt-2 text-xs text-red-700">
+              <summary className="cursor-pointer font-medium">Show details</summary>
+              <ul className="mt-1 list-disc pl-5">{error.details.map((d) => <li key={d}>{d}</li>)}</ul>
+            </details>
           )}
         </div>
       )}
