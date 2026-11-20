@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
 import { closeRecyclingSession, getEntity, openRecyclingSession, type Entity, type RecyclingSession } from '../api/endpoints'
 import { useAuth } from '../auth/AuthContext'
@@ -7,7 +7,7 @@ import { ClockIcon, QrIcon } from '../components/icons'
 import { useCamera } from '../features/scan/useCamera'
 import { formatCountdown, useCountdown } from '../features/scan/useCountdown'
 import { useQrScanner } from '../features/scan/useQrScanner'
-import { parsePointId } from '../lib/qr'
+import { parseDppId, parsePointId } from '../lib/qr'
 
 type Step = 'scanning' | 'opening' | 'session' | 'ended'
 
@@ -20,6 +20,7 @@ function openErrorMessage(err: unknown): string {
 export function ScanPage() {
   const camera = useCamera()
   const { refreshUser } = useAuth()
+  const navigate = useNavigate()
   const [step, setStep] = useState<Step>('scanning')
   const [session, setSession] = useState<RecyclingSession | null>(null)
   const [point, setPoint] = useState<Entity | null>(null)
@@ -75,6 +76,12 @@ export function ScanPage() {
 
   useQrScanner(camera, step === 'scanning', (text) => {
     if (text === rejectedQr.current) return
+    // A package's QR also holds a UUID: open its passport rather than a session with that id.
+    const dppId = parseDppId(text)
+    if (dppId) {
+      navigate(`/dpp/${dppId}`)
+      return
+    }
     const pointId = parsePointId(text)
     if (pointId) {
       openSession(pointId, text)
