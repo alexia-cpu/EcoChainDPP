@@ -6,6 +6,7 @@ import type { DppRecord, User } from '../../api/endpoints'
 import { DppView } from './DppView'
 import { DEMO_DPP } from './fixtures'
 import { RecyclePanel } from './RecyclePanel'
+import { formatDateTime } from '../../lib/format'
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean
@@ -93,6 +94,16 @@ describe('DppView', () => {
     const text = (await render(<DppView dpp={DEMO_DPP} events={events} />)).textContent!
     expect(text).toContain('Journey')
     expect(text).toContain('Manufactured')
+  })
+
+  it("dates each step by the signed event's time, not by when it was uploaded", async () => {
+    const events = [
+      { eventId: 'e1', dppId: DEMO_DPP.dppId, newStatus: 'IN_TRANSIT', recordedAt: '2026-11-20T16:23:00Z',
+        epcisEvent: { eventTime: '2026-11-20T14:00:00+01:00' } },
+    ] as unknown as Parameters<typeof DppView>[0]['events']
+    const text = (await render(<DppView dpp={DEMO_DPP} events={events} />)).textContent!
+    expect(text).toContain(formatDateTime('2026-11-20T14:00:00+01:00'))
+    expect(text).not.toContain(formatDateTime('2026-11-20T16:23:00Z'))
   })
 })
 

@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { DppView } from '../features/dpp/DppView'
 import { dppLoadError } from '../features/dpp/loadError'
 import { RecyclePanel } from '../features/dpp/RecyclePanel'
+import { StatusPanel } from '../features/dpp/StatusPanel'
 
 // Each result remembers which id it is for, so a new id shows "loading" instead of the old passport.
 type State =
@@ -16,6 +17,8 @@ export function DppPage() {
   const { dppId = '' } = useParams()
   const { user } = useAuth()
   const [result, setResult] = useState<State | null>(null)
+  // Bumped after a status change: reloads the passport and its journey in place.
+  const [reload, setReload] = useState(0)
   const state = result?.id === dppId ? result : null
 
   useEffect(() => {
@@ -33,7 +36,7 @@ export function DppPage() {
     return () => {
       live = false
     }
-  }, [dppId])
+  }, [dppId, reload])
 
   if (!state) return <p className="py-12 text-center text-slate-500">Loading passport…</p>
   if (state.kind === 'error') {
@@ -45,6 +48,11 @@ export function DppPage() {
     )
   }
   return (
-    <DppView dpp={state.dpp} events={state.events} action={<RecyclePanel dpp={state.dpp} user={user} />} />
+    <DppView dpp={state.dpp} events={state.events} action={
+      <div className="space-y-4">
+        <StatusPanel dpp={state.dpp} user={user} onChanged={() => setReload((n) => n + 1)} />
+        <RecyclePanel dpp={state.dpp} user={user} />
+      </div>
+    } />
   )
 }

@@ -20,9 +20,9 @@ export default function App() {
       <Route path="/register" element={<RegisterPage />} />
       <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
         <Route path="/" element={<DashboardPage />} />
-        <Route path="/scan" element={<ScanPage />} />
-        <Route path="/history" element={<HistoryPage />} />
-        <Route path="/identify" element={<IdentifyPage />} />
+        <Route path="/scan" element={<RoleRoute role="CITIZEN"><ScanPage /></RoleRoute>} />
+        <Route path="/history" element={<RoleRoute role="CITIZEN"><HistoryPage /></RoleRoute>} />
+        <Route path="/identify" element={<RoleRoute role={['CITIZEN', 'RECYCLING_POINT']}><IdentifyPage /></RoleRoute>} />
         <Route path="/recycle" element={<RecyclePage />} />
         <Route path="/register-dpp" element={<RoleRoute role="MANUFACTURER"><RegisterDppPage /></RoleRoute>} />
       </Route>

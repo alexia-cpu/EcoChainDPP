@@ -181,6 +181,9 @@ function VerificationSection({ dpp }: { dpp: DppRecord }) {
   )
 }
 
+/** When it happened, as the signed event says; when PT2 recorded it only if the event has no time. */
+const eventTime = (e: DppEvent) => e.epcisEvent?.eventTime ?? e.recordedAt
+
 function Journey({ events }: { events: DppEvent[] }) {
   if (events.length === 0) return null
   return (
@@ -190,7 +193,7 @@ function Journey({ events }: { events: DppEvent[] }) {
           <li key={e.eventId} className="relative mb-4 pl-5 last:mb-0">
             <span className="absolute top-1.5 -left-[7px] h-3 w-3 rounded-full bg-brand-600 ring-4 ring-white" aria-hidden="true" />
             <p className="text-sm font-semibold text-slate-900">{statusLabel(e.newStatus)}</p>
-            <p className="text-xs text-slate-500">{formatDateTime(e.recordedAt)}</p>
+            <p className="text-xs text-slate-500">{formatDateTime(eventTime(e))}</p>
           </li>
         ))}
       </ol>
