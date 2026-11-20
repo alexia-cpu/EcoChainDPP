@@ -79,6 +79,10 @@ export function listDpps(cursor?: string | null, limit = 20) {
 
 export const listDppEvents = (dppId: string) => request<DppEvent[]>(`/dpp/${id(dppId)}/events`)
 
+/** Uploads a signed lifecycle event (DTE). PT2 works out the new status from it; the JWT goes as is. */
+export const addDppEvent = (dppId: string, jwt: string) =>
+  request<DppEvent>(`/dpp/${id(dppId)}/events`, { method: 'POST', body: jwt, headers: { 'Content-Type': 'application/vc+jwt' } })
+
 export const createDeposit = (body: DepositCreate, idempotencyKey: string) =>
   request<Deposit>('/recycling/deposits', { ...json('POST', body), headers: { 'Idempotency-Key': idempotencyKey } })
 
