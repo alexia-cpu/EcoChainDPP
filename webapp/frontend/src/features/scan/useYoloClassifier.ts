@@ -11,7 +11,7 @@ export interface YoloPrediction {
 }
 
 //Es guarda la sessió per tal que el model només es carregui una vegada
-let session: ort.InferenceSession | null = null
+/*let session: ort.InferenceSession | null = null
 async function getSession(): Promise<ort.InferenceSession> {
     if(!session){
         session = await ort.InferenceSession.create('/models/yolo26s-cls_v1.5.onnx', { //yolo26n-cls_v1.0_int8.onnx
@@ -20,7 +20,67 @@ async function getSession(): Promise<ort.InferenceSession> {
         console.log('Model carregat. Inputs:', session.inputMetadata, 'Outputs:', session.outputMetadata) //PROVES!!
     }
     return session
+}*/
+//Funció per precarregar el model de ML:
+
+// Sessió del model YOLO
+let session: ort.InferenceSession | null = null
+
+// Promesa compartida per evitar càrregues simultànies
+let sessionPromise: Promise<ort.InferenceSession> | null = null
+
+async function getSession(): Promise<ort.InferenceSession> {
+
+    // Si el model ja està carregat, retornem la sessió
+    if (session) {
+        return session
+    }
+
+    // Si s'està carregant, reutilitzem la mateixa promesa
+    if (!sessionPromise) {
+
+        sessionPromise = ort.InferenceSession.create(
+            '/models/yolo26s-cls_v1.5.onnx',
+            {
+                executionProviders: ['wasm'],
+            }
+        )
+        .then((createdSession) => {
+
+            session = createdSession
+
+            console.log(
+                'Model YOLO carregat.',
+                'Inputs:', session.inputMetadata,
+                'Outputs:', session.outputMetadata
+            )
+
+            return createdSession
+        })
+        .catch((error) => {
+
+            // Si falla la càrrega, permetem tornar-ho a intentar
+            sessionPromise = null
+
+            throw error
+        })
+    }
+
+    return sessionPromise
 }
+
+// Funció pública per precarregar el model
+export async function preloadYoloModel(): Promise<void> {
+
+    console.time('YOLO - precàrrega del model')
+
+    await getSession()
+
+    console.timeEnd('YOLO - precàrrega del model')
+
+    console.log('YOLO preparat per classificar')
+}
+//Fi test
 
 function softmax(logits: Float32Array): number[] {
   const max = Math.max(...logits)
