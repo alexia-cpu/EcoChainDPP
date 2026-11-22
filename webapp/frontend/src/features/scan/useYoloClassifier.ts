@@ -1,8 +1,16 @@
-import * as ort from 'onnxruntime-web'
+//import * as ort from 'onnxruntime-web'
+import type * as ort from 'onnxruntime-web' //Per donar suport també a WEB-GPU
+
+type OrtRuntime =
+    | typeof import('onnxruntime-web')
+    | typeof import('onnxruntime-web/webgpu')
 import type { MaterialCategory } from '../../api/endpoints'
+
 
 const CLASSES: MaterialCategory[] = ['battery', 'cardboard', 'clothes', 'glass', 'metal', 'plastic']
 const MODEL_INPUT_SIZE = 224
+
+const MODEL_PATH = '/models/yolo26s-cls_v1.5.onnx'
 
 export interface YoloPrediction {
   category: MaterialCategory
@@ -26,10 +34,59 @@ async function getSession(): Promise<ort.InferenceSession> {
 // Sessió del model YOLO
 let session: ort.InferenceSession | null = null
 
+let ortRuntime: OrtRuntime | null = null //Runtime d'ONXX que tenim carregat
+
+let activeProvider: 'webgpu' | 'wasm' | null = null //Quin provider estem utilitzant (webgpu o wasm(CPU))
 // Promesa compartida per evitar càrregues simultànies
 let sessionPromise: Promise<ort.InferenceSession> | null = null
 
-async function getSession(): Promise<ort.InferenceSession> {
+// Escollim el runtime d'ONNX segons el suport del navegador i del dispositiu:
+
+async function createSession(): Promise<ort.InferenceSession> {
+    const gpuAvailable =
+        typeof navigator !== 'undefined' &&
+        'gpu' in navigator &&
+        Boolean((navigator as Navigator & { gpu?: unknown }).gpu)
+    // 1. Intentem utilitzar WebGPU
+    if (gpuAvailable) {
+        try {
+            console.log('Intentant inicialitzar YOLO amb WebGPU...')
+            const webgpuOrt = await import('onnxruntime-web/webgpu')
+            ortRuntime = webgpuOrt
+            const gpuSession = await webgpuOrt.InferenceSession.create(
+                MODEL_PATH,
+                {
+                    executionProviders: ['webgpu', 'wasm'],
+                }
+            )
+            activeProvider = 'webgpu'
+            console.log('YOLO inicialitzat amb WebGPU')
+            return gpuSession
+        } catch (error) {
+            console.warn(
+                'No s ha pogut inicialitzar WebGPU. Utilitzarem WASM.',
+                error
+            )
+        }
+    }
+
+    // 2. Alternativa: executar amb WASM
+    console.log('Inicialitzant YOLO amb WASM...')
+    const wasmOrt = await import('onnxruntime-web')
+    ortRuntime = wasmOrt
+    const cpuSession = await wasmOrt.InferenceSession.create(
+        MODEL_PATH,
+        {
+            executionProviders: ['wasm'],
+        }
+    )
+    activeProvider = 'wasm'
+    console.log('YOLO inicialitzat amb WASM')
+    return cpuSession
+}
+
+
+/*async function getSession(): Promise<ort.InferenceSession> {
 
     // Si el model ja està carregat, retornem la sessió
     if (session) {
@@ -38,7 +95,6 @@ async function getSession(): Promise<ort.InferenceSession> {
 
     // Si s'està carregant, reutilitzem la mateixa promesa
     if (!sessionPromise) {
-
         sessionPromise = ort.InferenceSession.create(
             '/models/yolo26s-cls_v1.5.onnx',
             {
@@ -46,28 +102,46 @@ async function getSession(): Promise<ort.InferenceSession> {
             }
         )
         .then((createdSession) => {
-
             session = createdSession
-
             console.log(
                 'Model YOLO carregat.',
                 'Inputs:', session.inputMetadata,
                 'Outputs:', session.outputMetadata
             )
-
             return createdSession
         })
         .catch((error) => {
-
             // Si falla la càrrega, permetem tornar-ho a intentar
             sessionPromise = null
-
             throw error
         })
     }
+    return sessionPromise
+}*/
 
+async function getSession(): Promise<ort.InferenceSession> {
+    if (session) {
+        return session
+    }
+    if (!sessionPromise) {
+        sessionPromise = createSession()
+            .then((createdSession) => {
+                session = createdSession
+                console.log(
+                    'Model YOLO carregat. Provider:',
+                    activeProvider
+                )
+                return createdSession
+            })
+            .catch((error) => {
+                sessionPromise = null
+                ortRuntime = null
+                throw error
+            })
+    }
     return sessionPromise
 }
+
 
 // Funció pública per precarregar el model
 export async function preloadYoloModel(): Promise<void> {
@@ -139,7 +213,17 @@ export async function classifyImageData(frame: ImageData): Promise<YoloPredictio
         floatData[2*pixelCount+i]=resizedData[i*4+2]/255.0
 
     }
-    const inputTensor = new ort.Tensor('float32', floatData, [1,3,MODEL_INPUT_SIZE, MODEL_INPUT_SIZE])
+    //const inputTensor = new ort.Tensor('float32', floatData, [1,3,MODEL_INPUT_SIZE, MODEL_INPUT_SIZE])
+
+    if (!ortRuntime) {
+    throw new Error('ONNX Runtime no està inicialitzat')
+    }
+//Utilitzem el runtime d'ONNX carregat (webgpu o wasm)
+    const inputTensor = new ortRuntime.Tensor( 
+        'float32',
+        floatData,
+        [1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE]
+    )
 
     //Executem la predicció amb el model YOLO passat a onnx
     const inptName = inferenceSession.inputNames[0]
