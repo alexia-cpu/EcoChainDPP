@@ -1,11 +1,27 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { listMyDeposits, type Deposit } from '../api/endpoints'
+import { listMyDeposits, type Deposit, type User } from '../api/endpoints'
 import { useAuth } from '../auth/AuthContext'
 import { DepositSummaryRow } from '../components/DepositRow'
 import { ArrowRightIcon, CameraIcon, HistoryIcon, QrIcon, UploadIcon } from '../components/icons'
 import { PointQrCard } from '../features/points/PointQrCard'
 import { RecyclingPointsSection } from '../features/points/RecyclingPointsSection'
+
+type Role = User['roles'][number]
+
+/** What each role comes here to do; with several roles, the first match wins (Hacendado is maker and logistics). */
+const GREETINGS: [Role, string][] = [
+  ['CITIZEN', 'What are you recycling today?'],
+  ['RECYCLING_POINT', 'Scan the items citizens bring in to recycle them.'],
+  ['MANUFACTURER', 'Register your products and ship them to the stores.'],
+  ['RETAILER', 'Record the packages that reach your store and the ones you sell.'],
+  ['LOGISTICS', 'Record the packages you ship and deliver.'],
+  ['ADMIN', 'Here are the recycling points of the network.'],
+]
+
+function greeting(roles: Role[]): string {
+  return GREETINGS.find(([r]) => roles.includes(r))?.[1] ?? 'Welcome to EcoChainDPP.'
+}
 
 export function DashboardPage() {
   const { user } = useAuth()
@@ -13,6 +29,8 @@ export function DashboardPage() {
   const isCitizen = user?.roles.includes('CITIZEN') ?? false
   const isPoint = user?.roles.includes('RECYCLING_POINT') ?? false
   const isManufacturer = user?.roles.includes('MANUFACTURER') ?? false
+  // Companies in the supply chain move packages along it by uploading signed events (DTE).
+  const inSupplyChain = user?.roles.some((r) => r === 'MANUFACTURER' || r === 'LOGISTICS' || r === 'RETAILER') ?? false
   // Points and companies don't need the map of recycling points.
   const seesPoints = isCitizen || (user?.roles.includes('ADMIN') ?? false)
 
@@ -27,14 +45,8 @@ export function DashboardPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Hi, {firstName} 👋</h1>
-        <p className="mt-1 text-slate-600">What are you recycling today?</p>
+        <p className="mt-1 text-slate-600">{greeting(user?.roles ?? [])}</p>
       </div>
-
-      {!isCitizen && !isPoint && !isManufacturer && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          You're signed in with a {user?.accountType.toLowerCase()} account. Recycling and rewards are available to citizen accounts.
-        </p>
-      )}
 
       {isCitizen && <div className="grid gap-4 md:grid-cols-2">
         <Link to="/scan"
@@ -103,6 +115,20 @@ export function DashboardPage() {
           <span className="min-w-0 flex-1">
             <span className="block text-xl font-bold text-slate-900">Register a DPP</span>
             <span className="block text-sm text-slate-500">Upload a signed product passport, print its QR and see your DPPs.</span>
+          </span>
+          <ArrowRightIcon className="h-5 w-5 shrink-0 text-brand-700 transition group-hover:translate-x-0.5" />
+        </Link>
+      )}
+
+      {inSupplyChain && (
+        <Link to="/update-status"
+          className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100">
+            <UploadIcon className="h-7 w-7" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xl font-bold text-slate-900">Update a package's status</span>
+            <span className="block text-sm text-slate-500">Upload the signed event (DTE) when a package is shipped, received or sold, and see your packages.</span>
           </span>
           <ArrowRightIcon className="h-5 w-5 shrink-0 text-brand-700 transition group-hover:translate-x-0.5" />
         </Link>

@@ -65,4 +65,29 @@ describe('DashboardPage', () => {
     container.remove()
     expect((await renderAs(entity(['LOGISTICS']))).querySelector('a[href="/register-dpp"]')).toBeNull()
   })
+
+  it('greets each role with what it comes here to do', async () => {
+    const cases: [string[], string][] = [
+      [['CITIZEN'], 'What are you recycling today?'],
+      [['RECYCLING_POINT'], 'Scan the items citizens bring in'],
+      [['MANUFACTURER', 'LOGISTICS'], 'Register your products'],
+      [['RETAILER'], 'reach your store'],
+      [['LOGISTICS'], 'you ship and deliver'],
+      [['ADMIN'], 'recycling points of the network'],
+    ]
+    for (const [roles, text] of cases) {
+      expect((await renderAs(entity(roles))).textContent).toContain(text)
+      container.remove()
+    }
+  })
+
+  it('gives retailers, logistics and manufacturers the signed-event upload, not the citizen notice', async () => {
+    for (const roles of [['RETAILER'], ['LOGISTICS'], ['MANUFACTURER']]) {
+      const el = await renderAs(entity(roles))
+      expect(el.querySelector('a[href="/update-status"]')).not.toBeNull()
+      expect(el.textContent).not.toContain('Recycling and rewards are available')
+      container.remove()
+    }
+    expect((await renderAs(entity(['RECYCLING_POINT']))).querySelector('a[href="/update-status"]')).toBeNull()
+  })
 })
