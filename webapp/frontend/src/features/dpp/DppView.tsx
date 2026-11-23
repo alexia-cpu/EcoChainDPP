@@ -20,7 +20,7 @@ const STATUS_STYLES: Record<LifecycleStatus, string> = {
 
 export function StatusBadge({ status }: { status: LifecycleStatus }) {
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLES[status] ?? STATUS_STYLES.MANUFACTURED}`}>
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs leading-5 font-semibold ${STATUS_STYLES[status] ?? STATUS_STYLES.MANUFACTURED}`}>
       {statusLabel(status)}
     </span>
   )
@@ -57,9 +57,9 @@ export function DppHeader({ dpp }: { dpp: DppRecord }) {
   return (
     <div className="rounded-2xl bg-gradient-to-br from-brand-600 to-emerald-800 p-6 text-white shadow-lg shadow-brand-900/10">
       <p className="text-xs font-semibold tracking-wide text-brand-100 uppercase">Digital product passport</p>
-      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold sm:text-3xl">{p?.name ?? 'Unnamed product'}</h1>
-        <span className="rounded-full bg-white px-1 py-0.5"><StatusBadge status={dpp.status} /></span>
+        <span className="inline-flex shrink-0 rounded-full bg-white p-1"><StatusBadge status={dpp.status} /></span>
       </div>
       <p className="mt-1 text-brand-50/90">
         {[maker, p?.batchNumber && `Batch ${p.batchNumber}`].filter(Boolean).join(' · ')}
