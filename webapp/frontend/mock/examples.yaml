@@ -125,12 +125,12 @@ listMyDeposits:
 getEntity:
   '200':
     entityId: 731721ef-ec73-4ade-b48d-74f8afa4a6af
-    name: Punt Verd Les Corts
+    name: Punt Verd Les Corts-Pedralbes
     roles: [RECYCLING_POINT]
     registeredId: P0801900B
     did: did:web:api.ecochain.local:v1:entities:731721ef-ec73-4ade-b48d-74f8afa4a6af
     ethAddress: '0x488b27faabacfe7a337fc452e01f115a46b8c2f6'
-    location: C. de Joan Güell, 220, 08028 Barcelona
+    location: Av. d'Esplugues, 58-60, 08034 Barcelona
     active: true
     createdAt: '2026-09-01T08:00:00Z'
 

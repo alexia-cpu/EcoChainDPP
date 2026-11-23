@@ -77,11 +77,11 @@ export function RecyclingPointsSection() {
       {origin && (
         <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
           <div className="relative z-0 h-[380px] overflow-hidden rounded-xl ring-1 ring-slate-200">
-            <MapContainer center={[origin.position.lat, origin.position.lng]} zoom={15} scrollWheelZoom={false}
+            <MapContainer center={[origin.position.lat, origin.position.lng]} zoom={13} scrollWheelZoom={false}
               className="h-full w-full">
               <Recenter center={origin.position} />
               <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Punts verds: <a href="https://opendata-ajuntament.barcelona.cat/data/dataset/punts-verds">Open Data BCN</a>'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
               <CircleMarker center={[origin.position.lat, origin.position.lng]} radius={9}

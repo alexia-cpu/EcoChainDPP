@@ -185,7 +185,11 @@ An accepted deposit needs PT2's platform key, to sign the recycling DTE. Locally
 - **Recycling point QR codes:** the contract doesn't fix their format. The app takes the first
   UUID in the QR text, so a bare id, a URL or the point's `did:web` all work.
 - **Map:** the contract has no endpoint that lists recycling points with coordinates, so the map
-  uses local mock data (`src/features/points/points.ts`).
+  uses a static list (`src/features/points/points.ts`): the 7 Punts Verds de Zona (deixalleries)
+  of Barcelona from the Ajuntament's open data
+  ([Punts verds de la ciutat de Barcelona](https://opendata-ajuntament.barcelona.cat/data/dataset/punts-verds),
+  CC BY 4.0, cited on the map). The dataset doesn't list accepted materials, so every point takes
+  all categories. Punt Verd Les Corts-Pedralbes keeps the id of the demo point in `mock/examples.yaml`.
 - **Not in the contract:** change email, change password, and logout (the app logs out by
   deleting its tokens on the device).
 - **Login limit behind the bridge:** PT2 allows 5 logins per minute per IP. Every request reaches

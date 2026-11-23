@@ -26,7 +26,7 @@ flowchart LR
   ENT["Manufacturers · logistics · retailers<br/>sign DPPs and events (did:web)"]
   RES["Identity Resolver<br/>product QR → passport"]
   OSM["OpenStreetMap tiles"]
-  PTS["Recycling-point directory<br/>(no endpoint yet, mock data)"]
+  PTS["Recycling-point directory<br/>(no endpoint yet, static list<br/>from Open Data BCN)"]
 
   CAM --> PQR
   CAM --> UI
@@ -79,7 +79,8 @@ have yet: deposit history and recycling sessions. If PT2 is down, it answers 503
 ## Open points with other teams
 
 - **Recycling-point directory:** the map needs an endpoint that lists recycling points with
-  coordinates. The app uses local mock data until one exists.
+  coordinates. Until one exists, the app uses a static list of Barcelona's Punts Verds de Zona
+  taken from the Ajuntament's open data (CC BY 4.0).
 - **Point QR format:** the app accepts any QR text that contains the point's UUID.
 - **Token decimals:** the app assumes 18.
 - **Account changes:** there are no endpoints to change email or password, or to log out
