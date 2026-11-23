@@ -11,6 +11,7 @@ import { ScanPage } from './pages/ScanPage'
 import { RecyclePage } from './pages/RecyclePage'
 import { RegisterPage } from './pages/RegisterPage'
 import { RegisterDppPage } from './pages/RegisterDppPage'
+import { UpdateStatusPage } from './pages/UpdateStatusPage'
 import { RoleRoute } from './auth/RoleRoute'
 
 export default function App() {
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/identify" element={<RoleRoute role={['CITIZEN', 'RECYCLING_POINT']}><IdentifyPage /></RoleRoute>} />
         <Route path="/recycle" element={<RecyclePage />} />
         <Route path="/register-dpp" element={<RoleRoute role="MANUFACTURER"><RegisterDppPage /></RoleRoute>} />
+        <Route path="/update-status" element={<RoleRoute role={['MANUFACTURER', 'LOGISTICS', 'RETAILER']}><UpdateStatusPage /></RoleRoute>} />
       </Route>
       <Route element={<PublicLayout />}>
         <Route path="/dpp/:dppId" element={<DppPage />} />

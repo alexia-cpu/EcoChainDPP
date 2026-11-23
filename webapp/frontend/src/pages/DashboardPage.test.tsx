@@ -65,4 +65,14 @@ describe('DashboardPage', () => {
     container.remove()
     expect((await renderAs(entity(['LOGISTICS']))).querySelector('a[href="/register-dpp"]')).toBeNull()
   })
+
+  it('gives retailers, logistics and manufacturers the signed-event upload, not the citizen notice', async () => {
+    for (const roles of [['RETAILER'], ['LOGISTICS'], ['MANUFACTURER']]) {
+      const el = await renderAs(entity(roles))
+      expect(el.querySelector('a[href="/update-status"]')).not.toBeNull()
+      expect(el.textContent).not.toContain('Recycling and rewards are available')
+      container.remove()
+    }
+    expect((await renderAs(entity(['RECYCLING_POINT']))).querySelector('a[href="/update-status"]')).toBeNull()
+  })
 })

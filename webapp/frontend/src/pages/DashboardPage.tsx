@@ -13,6 +13,8 @@ export function DashboardPage() {
   const isCitizen = user?.roles.includes('CITIZEN') ?? false
   const isPoint = user?.roles.includes('RECYCLING_POINT') ?? false
   const isManufacturer = user?.roles.includes('MANUFACTURER') ?? false
+  // Companies in the supply chain move packages along it by uploading signed events (DTE).
+  const inSupplyChain = user?.roles.some((r) => r === 'MANUFACTURER' || r === 'LOGISTICS' || r === 'RETAILER') ?? false
   // Points and companies don't need the map of recycling points.
   const seesPoints = isCitizen || (user?.roles.includes('ADMIN') ?? false)
 
@@ -27,10 +29,10 @@ export function DashboardPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Hi, {firstName} 👋</h1>
-        <p className="mt-1 text-slate-600">What are you recycling today?</p>
+        <p className="mt-1 text-slate-600">{inSupplyChain && !isCitizen ? 'Keep your packages up to date.' : 'What are you recycling today?'}</p>
       </div>
 
-      {!isCitizen && !isPoint && !isManufacturer && (
+      {!isCitizen && !isPoint && !inSupplyChain && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           You're signed in with a {user?.accountType.toLowerCase()} account. Recycling and rewards are available to citizen accounts.
         </p>
@@ -103,6 +105,20 @@ export function DashboardPage() {
           <span className="min-w-0 flex-1">
             <span className="block text-xl font-bold text-slate-900">Register a DPP</span>
             <span className="block text-sm text-slate-500">Upload a signed product passport, print its QR and see your DPPs.</span>
+          </span>
+          <ArrowRightIcon className="h-5 w-5 shrink-0 text-brand-700 transition group-hover:translate-x-0.5" />
+        </Link>
+      )}
+
+      {inSupplyChain && (
+        <Link to="/update-status"
+          className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100">
+            <UploadIcon className="h-7 w-7" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xl font-bold text-slate-900">Update a package's status</span>
+            <span className="block text-sm text-slate-500">Upload the signed event (DTE) when a package is shipped, received or sold, and see your packages.</span>
           </span>
           <ArrowRightIcon className="h-5 w-5 shrink-0 text-brand-700 transition group-hover:translate-x-0.5" />
         </Link>
