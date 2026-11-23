@@ -1,11 +1,27 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { listMyDeposits, type Deposit } from '../api/endpoints'
+import { listMyDeposits, type Deposit, type User } from '../api/endpoints'
 import { useAuth } from '../auth/AuthContext'
 import { DepositSummaryRow } from '../components/DepositRow'
 import { ArrowRightIcon, CameraIcon, HistoryIcon, QrIcon, UploadIcon } from '../components/icons'
 import { PointQrCard } from '../features/points/PointQrCard'
 import { RecyclingPointsSection } from '../features/points/RecyclingPointsSection'
+
+type Role = User['roles'][number]
+
+/** What each role comes here to do; with several roles, the first match wins (Hacendado is maker and logistics). */
+const GREETINGS: [Role, string][] = [
+  ['CITIZEN', 'What are you recycling today?'],
+  ['RECYCLING_POINT', 'Scan the items citizens bring in to recycle them.'],
+  ['MANUFACTURER', 'Register your products and ship them to the stores.'],
+  ['RETAILER', 'Record the packages that reach your store and the ones you sell.'],
+  ['LOGISTICS', 'Record the packages you ship and deliver.'],
+  ['ADMIN', 'Here are the recycling points of the network.'],
+]
+
+function greeting(roles: Role[]): string {
+  return GREETINGS.find(([r]) => roles.includes(r))?.[1] ?? 'Welcome to EcoChainDPP.'
+}
 
 export function DashboardPage() {
   const { user } = useAuth()
@@ -29,14 +45,8 @@ export function DashboardPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Hi, {firstName} 👋</h1>
-        <p className="mt-1 text-slate-600">{inSupplyChain && !isCitizen ? 'Keep your packages up to date.' : 'What are you recycling today?'}</p>
+        <p className="mt-1 text-slate-600">{greeting(user?.roles ?? [])}</p>
       </div>
-
-      {!isCitizen && !isPoint && !inSupplyChain && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          You're signed in with a {user?.accountType.toLowerCase()} account. Recycling and rewards are available to citizen accounts.
-        </p>
-      )}
 
       {isCitizen && <div className="grid gap-4 md:grid-cols-2">
         <Link to="/scan"
