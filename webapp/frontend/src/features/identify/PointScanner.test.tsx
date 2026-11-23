@@ -51,20 +51,40 @@ async function render() {
   return container
 }
 
+/** Step 2: the operator steps back and takes the photo of the whole item. */
+async function capture(el: HTMLElement) {
+  const button = [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Take photo'))
+  expect(button).toBeDefined()
+  await act(async () => button!.click())
+}
+
 describe('PointScanner', () => {
-  it('with no classifier, a QR shows "not available" and does not navigate', async () => {
+  it('reading a QR only moves to the photo step: nothing is classified yet', async () => {
+    let calls = 0
+    h.classify = async () => { calls++; return classification }
     const el = await render()
     await act(async () => h.onCode(QR))
+    expect(el.textContent).toContain(QR)
+    expect(el.textContent).toContain('Take photo')
+    expect(calls).toBe(0)
+    expect(el.querySelector('#state')).toBeNull()
+  })
+
+  it('with no classifier, the photo shows "not available" and does not navigate', async () => {
+    const el = await render()
+    await act(async () => h.onCode(QR))
+    await capture(el)
     expect(el.textContent).toContain("Product recognition isn't available yet.")
     expect(el.textContent).toContain(QR)
     expect(el.querySelector('#state')).toBeNull()
   })
 
-  it('with a classifier, a QR goes to /recycle with the QR text, the classification and a key', async () => {
+  it('with a classifier, the photo goes to /recycle with the QR text, the classification and a key', async () => {
     const seen: unknown[] = []
     h.classify = async (frame) => { seen.push(frame); return classification }
     const el = await render()
     await act(async () => h.onCode(QR))
+    await capture(el)
     expect(seen).toEqual([h.frame])
     const state = JSON.parse(el.querySelector('#state')!.textContent!)
     expect(state.productId).toBe(QR)
@@ -72,20 +92,22 @@ describe('PointScanner', () => {
     expect(state.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/)
   })
 
-  it('a failing classifier shows the error and stays', async () => {
+  it('a failing classifier shows the error and stays on the photo step', async () => {
     h.classify = async () => { throw new Error('Model not loaded') }
     const el = await render()
     await act(async () => h.onCode(QR))
+    await capture(el)
     expect(el.textContent).toContain('Model not loaded')
+    expect(el.textContent).toContain('Take photo')
     expect(el.querySelector('#state')).toBeNull()
   })
 
-  it('the same QR is not retried after an error', async () => {
-    let calls = 0
-    h.classify = async () => { calls++; throw new Error('Model not loaded') }
-    await render()
+  it('"Change QR" goes back to reading a QR', async () => {
+    const el = await render()
     await act(async () => h.onCode(QR))
-    await act(async () => h.onCode(QR))
-    expect(calls).toBe(1)
+    const change = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Change QR')!
+    await act(async () => change.click())
+    expect(el.textContent).toContain('Step 1')
+    expect(el.textContent).not.toContain(QR)
   })
 })
