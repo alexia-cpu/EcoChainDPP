@@ -1,0 +1,48 @@
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://vocabulary.uncefact.org/untp/0.8.0/context/",
+    "https://ref.gs1.org/standards/epcis/2.0.0/epcis-context.jsonld"
+  ],
+  "type": [
+    "DigitalTraceabilityEvent",
+    "VerifiableCredential"
+  ],
+  "id": "https://api.ecochain.local/v1/dpp/3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a72/events/3c3b2cb6-898a-5388-9f17-f5d55126a00a",
+  "name": "Envío — Agua mineral 500 ml (unidad 3f0a6c1e) sale de fábrica",
+  "issuer": {
+    "type": [
+      "Party"
+    ],
+    "id": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5",
+    "name": "Hacendado"
+  },
+  "validFrom": "2026-11-25T07:30:00Z",
+  "credentialSubject": [
+    {
+      "type": "ObjectEvent",
+      "eventID": "urn:uuid:3c3b2cb6-898a-5388-9f17-f5d55126a00a",
+      "eventTime": "2026-11-25T08:30:00+01:00",
+      "eventTimeZoneOffset": "+01:00",
+      "epcList": [
+        "https://alana.shark-caiman.ts.net/dpp/3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a72"
+      ],
+      "action": "OBSERVE",
+      "bizStep": "shipping",
+      "disposition": "in_transit",
+      "readPoint": {
+        "id": "https://id.ecochain.local/facility/fabricante-demo-barcelona"
+      },
+      "sourceList": [
+        {
+          "type": "owning_party",
+          "source": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5"
+        },
+        {
+          "type": "possessing_party",
+          "source": "did:web:api.ecochain.local:v1:entities:0b6d7e3a-1f2c-4d5e-8a9b-c0d1e2f3a4b5"
+        }
+      ]
+    }
+  ]
+}
