@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { addDppEvent, type DppRecord, type User } from '../../api/endpoints'
 import { UploadIcon } from '../../components/icons'
 import { statusLabel } from '../../lib/dpp'
+import { credentialAccept } from '../../lib/fileAccept'
 import { nextStep } from './nextStep'
 import { eventError, type EventFailure } from './eventError'
 
@@ -38,7 +39,7 @@ export function StatusPanel({ dpp, user, onChanged }: { dpp: DppRecord; user: Us
       </p>
       <label className={`mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 font-semibold text-white shadow-sm hover:bg-brand-700 sm:w-auto ${sending ? 'pointer-events-none opacity-50' : 'cursor-pointer'}`}>
         <UploadIcon className="h-5 w-5" /> {sending ? 'Uploading…' : step.label}
-        <input type="file" accept=".jwt,.txt,application/vc+jwt,text/plain" className="sr-only" disabled={sending}
+        <input type="file" accept={credentialAccept} className="sr-only" disabled={sending}
           onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = '' }} />
       </label>
       {error && (

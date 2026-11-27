@@ -6,6 +6,7 @@ import { DppList } from '../features/dpp/DppList'
 import { eventError, type EventFailure } from '../features/dpp/eventError'
 import { statusLabel } from '../lib/dpp'
 import { dteDppId } from '../lib/dte'
+import { credentialAccept } from '../lib/fileAccept'
 
 /**
  * Supply-chain companies (manufacturer, logistics, retailer) change a package's status by uploading
@@ -68,7 +69,7 @@ export function UpdateStatusPage() {
       <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 px-4 py-6 text-sm font-semibold text-slate-600 hover:border-brand-400 hover:text-brand-700">
           <UploadIcon className="h-5 w-5" /> Choose a .jwt file
-          <input type="file" accept=".jwt,.txt,application/vc+jwt,text/plain" className="sr-only"
+          <input type="file" accept={credentialAccept} className="sr-only"
             onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = '' }} />
         </label>
         <div>
