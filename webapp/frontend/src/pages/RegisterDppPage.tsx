@@ -4,6 +4,7 @@ import { registerDpp, type DppRecord } from '../api/endpoints'
 import { UploadIcon } from '../components/icons'
 import { DppList } from '../features/dpp/DppList'
 import { registerDppError, type RegisterFailure } from '../features/dpp/registerError'
+import { credentialAccept } from '../lib/fileAccept'
 import { qrSvg } from '../lib/pointQr'
 
 const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
@@ -52,7 +53,7 @@ export function RegisterDppPage() {
       <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm print:hidden">
         <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 px-4 py-6 text-sm font-semibold text-slate-600 hover:border-brand-400 hover:text-brand-700">
           <UploadIcon className="h-5 w-5" /> Choose a .jwt file
-          <input type="file" accept=".jwt,.txt,application/vc+jwt,text/plain" className="sr-only"
+          <input type="file" accept={credentialAccept} className="sr-only"
             onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = '' }} />
         </label>
         <div>
