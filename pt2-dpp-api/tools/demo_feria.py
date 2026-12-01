@@ -23,8 +23,13 @@ Genera, en examples/demo-feria/<juego>/:
   1-shipped.vc.json / .vc.jwt               lo sube Hacendado ("Ship to store")
   2-received.vc.json / .vc.jwt              lo sube Cal Jordi ("Mark as received")
   3-sold.vc.json / .vc.jwt                  lo sube Cal Jordi ("Mark as sold")
-  qr.png                                    el QR de la botella
-y examples/demo-feria/hoja-qr.png con los dos QR, grandes, para imprimir.
+  qr.png                                    el QR de la botella (grande, para la mesa o la pantalla)
+  qr-pequeno.png                            el mismo QR en pequeño para pegarlo en la botella:
+                                            3 cm de ancho a 300 ppp, con el juego bien visible
+y en examples/demo-feria/:
+  hoja-qr.png             los dos QR grandes, para imprimir
+  hoja-qr-pequeno.png     A4 a 300 ppp con los dos QR pequeños; imprimir al 100 % (sin "ajustar a la
+                          página") para que salgan a 3 cm, y recortar por la línea discontinua
 
 Un JWT ya firmado no se vuelve a firmar (la firma ES256K es aleatoria y el digest cambiaría);
 para rehacerlos, --force. Al acabar, verifica cada JWT con las claves de examples/demo-keys/.
@@ -40,7 +45,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from PIL import Image
+import qrcode
+from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import demo_dpps  # noqa: E402
@@ -50,6 +56,63 @@ import dpp_vc  # noqa: E402
 OUT = demo_dpps.ROOT / "examples" / "demo-feria"
 TZ = demo_dtes.TZ
 PET = next(p for p in demo_dpps.PRODUCTS if p[0] == "botella-pet")
+
+
+DPI = 300
+SMALL_CM = 3.0  # ancho del QR pequeño (con su margen blanco): cabe en la etiqueta de una botella de 500 ml
+
+
+def cm(x: float) -> int:
+    return round(x / 2.54 * DPI)
+
+
+def font(size: int):
+    try:
+        return ImageFont.truetype("DejaVuSans-Bold.ttf", size)
+    except OSError:
+        return ImageFont.load_default()
+
+
+def small_qr(text: str, label: str) -> Image.Image:
+    """QR de SMALL_CM de ancho a DPI ppp, con el nombre del juego debajo (para no confundir botellas).
+
+    Mismo contenido que qr.png. Corrección de errores Q (25 %): aguanta mejor una etiqueta curva,
+    arrugada o con brillos que la M del grande. El margen blanco de 4 módulos es el que pide el estándar.
+    """
+    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_Q, box_size=1, border=4)
+    qr.add_data(text)
+    qr.make(fit=True)
+    modules = qr.modules_count + 8
+    box = max(1, cm(SMALL_CM) // modules)
+    qr.box_size = box
+    img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
+    side = cm(SMALL_CM)
+    caption_h = cm(0.45)
+    out = Image.new("RGB", (side, side + caption_h), "white")
+    out.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
+    ImageDraw.Draw(out).text((side // 2, side + caption_h // 2 - cm(0.05)), label, fill="black",
+                             font=font(cm(0.32)), anchor="mm")
+    return out
+
+
+def small_sheet(tiles: list[tuple[str, Image.Image]]) -> Image.Image:
+    """A4 a DPI ppp con los QR pequeños a tamaño real y una línea discontinua para recortar."""
+    sheet = Image.new("RGB", (cm(21.0), cm(29.7)), "white")
+    d = ImageDraw.Draw(sheet)
+    d.text((cm(2), cm(2)), "EcoChain DPP · QR pequeños para pegar en la botella (imprimir al 100 %)",
+           fill="black", font=font(cm(0.4)))
+    x, y, gap = cm(2), cm(3.5), cm(1)
+    for name, tile in tiles:
+        sheet.paste(tile, (x, y))
+        x0, y0, x1, y1 = x - cm(0.3), y - cm(0.3), x + tile.width + cm(0.3), y + tile.height + cm(0.3)
+        for a in range(x0, x1, cm(0.4)):  # recorte, discontinuo
+            d.line([(a, y0), (min(a + cm(0.2), x1), y0)], fill="gray", width=2)
+            d.line([(a, y1), (min(a + cm(0.2), x1), y1)], fill="gray", width=2)
+        for b in range(y0, y1, cm(0.4)):
+            d.line([(x0, b), (x0, min(b + cm(0.2), y1))], fill="gray", width=2)
+            d.line([(x1, b), (x1, min(b + cm(0.2), y1))], fill="gray", width=2)
+        x += tile.width + gap
+    return sheet
 
 
 def at(day: int, hour: int, minute: int = 0) -> datetime:
@@ -101,7 +164,7 @@ def main() -> int:
     dte_schema = json.loads(dpp_vc.DTE_SCHEMA.read_text(encoding="utf-8"))
     hacendado_did = dpp_vc.did_for_entity(demo_dtes.HACENDADO[0])
 
-    failed, tiles = 0, []
+    failed, tiles, smalls = 0, [], []
     for name, (item_id, unit, batch, made, times) in SETS.items():
         # Se verifica como lo hará la API al subirlo: hoy, o justo después de la venta si aún no ha llegado
         # (los DTE de "demo" llevan validFrom del 25-26/11 y hoy fallarían "fuera de su periodo de validez")
@@ -135,6 +198,9 @@ def main() -> int:
         tile = demo_dpps.qr_image(dpp["credentialSubject"]["id"], f"{stem} · plastic")
         tile.save(out / "qr.png")
         tiles.append(tile)
+        small = small_qr(dpp["credentialSubject"]["id"], "DEMO 27/11" if name == "demo" else name.upper())
+        small.save(out / "qr-pequeno.png", dpi=(DPI, DPI))
+        smalls.append((name, small))
         print(f"{name:7} QR = {dpp['credentialSubject']['id']}")
 
     w, h = tiles[0].width, tiles[0].height
@@ -142,6 +208,7 @@ def main() -> int:
     for i, tile in enumerate(tiles):
         sheet.paste(tile, (i * w, 0))
     sheet.save(OUT / "hoja-qr.png")
+    small_sheet(smalls).save(OUT / "hoja-qr-pequeno.png", dpi=(DPI, DPI))
     return 1 if failed else 0
 
 
