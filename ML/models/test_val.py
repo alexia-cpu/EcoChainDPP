@@ -3,7 +3,7 @@ from ultralytics import YOLO
 
 
 def main():
-    model = YOLO("./YOLOmodels/yolo26n-cls_v1.3.pt")
+    model = YOLO("./YOLOmodels/yolo26s-cls_v1.4.pt")
 
     # Definim la ruta absoluta del projecte
     base_dir = Path(__file__).resolve().parent
@@ -15,7 +15,7 @@ def main():
         imgsz=224,
         workers=2,
         project=str(base_dir / "val" / "yolo26"),
-        name="26_V1.3",
+        name="26s_V1.4",
         exist_ok=False,
     )
 
