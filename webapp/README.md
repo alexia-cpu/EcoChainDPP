@@ -2,14 +2,18 @@
 
 Recycling app for the UPC PTI EcoChain project. A citizen scans the QR code on a recycling
 point to open a session and drops items into the machine. Each accepted item earns **ECO** tokens.
-The app also shows the citizen's deposit history and the nearest recycling points.
+The app also shows the citizen's deposit history and the nearest recycling points. Supply-chain
+companies use it too: manufacturers register product passports (DPP), and manufacturers,
+logistics and retailers update a package's status.
 
 - **API contract:** [`pt2-dpp-api/api/openapi.yaml`](../pt2-dpp-api/api/openapi.yaml), the PT2
   team's *EcoChain DPP API* (OpenAPI 3.1, aligned with UNTP). The webapp reads it in place and
   keeps no copy.
 - **Backend:** a Go bridge (`backend/`) between the app and
   [`pt2-dpp-api`](../pt2-dpp-api/backend). It forwards every operation the app uses to PT2,
-  unchanged. The ML module will plug in here later.
+  unchanged.
+- **ML:** the PT1 material classifier (YOLO, `yolo26s-cls_v1.5.onnx`) runs in the browser with
+  ONNX Runtime Web.
 - **Frontend:** React + TypeScript + Vite + Tailwind CSS (`frontend/`). The API types are
   generated from the contract.
 - **Mock API:** [Stoplight Prism](https://stoplight.io/open-source/prism) serves the contract
@@ -19,6 +23,8 @@ Demo logins with `./deploy.sh` (PT2's demo users; all of them are in
 [PT2's README](../pt2-dpp-api/backend/README.md#usuarios-de-prueba)):
 - citizen: **`calvocalvet@ecochain.local` / `CalvoCalvet-Demo-2026`**
 - recycling point (Punt Verd Demo): **`puntverd@ecochain.local` / `PuntVerd-Demo-2026`**
+- manufacturer and logistics (Hacendado): **`fabricante@ecochain.local` / `Fabricante-Demo-2026`**
+- retailer (CalJordi): **`caljordi@ecochain.local` / `CalJordi-Demo-2026`**
 
 With the mock, any credentials work.
 
@@ -26,8 +32,9 @@ With the mock, any credentials work.
 1. At the recycling point, the citizen opens **Start recycling** (`/scan`) and scans the point's QR.
    The point shows it on its dashboard ("Your point's QR", its entity id). This opens a 5-minute
    session.
-2. The point scans the item's QR in **Scan an item** (`/identify`). The ML model classifies the
-   same camera frame in the browser, and **Mark as recycled** (`/recycle`) sends the only
+2. The point scans the item's QR in **Scan an item** (`/identify`), then moves the camera back
+   and takes a photo of the whole item. The ML model classifies that photo in the browser, and
+   **Mark as recycled** (`/recycle`) sends the only
    `POST /recycling/deposits`: the QR text exactly as read, plus the classification. PT2 knows the
    point from its login and answers with the DPP.
 3. PT2 gives the deposit and its ECO to the citizen whose session is open at that point. The
@@ -55,9 +62,9 @@ PT2's migrations create the demo users, and the database is kept between runs (v
 `pgdata`). To start from an empty database: `docker compose -f docker-compose.yml down -v`.
 
 Everything goes to PT2: register, log in, profile and wallet, recycling sessions and the deposit
-history. To open a session you need an entity with the `RECYCLING_POINT` role; PT2's demo data
-doesn't create one, so an admin (La_Coordi) has to register it with `POST /v1/entities`. The
-balance shows "—" until PT5 issues the rewards.
+history. To open a session you need an entity with the `RECYCLING_POINT` role: PT2's migrations
+create Punt Verd Demo (see "Recycling point user" below). The balance shows "—" until PT5 issues
+the rewards.
 
 ## Run locally (for development)
 
@@ -126,10 +133,19 @@ because `deploy.sh` doesn't publish the bridge's port 8080.
 
 ## Products and passports
 
-- **`/identify`, recycling point staff** (`RECYCLING_POINT` role): the camera reads the item's QR,
-  and the same frame goes to the ML classifier (see "For the ML module"). Then comes `/recycle`.
-- **`/identify`, citizens** (on hold, unchanged): a photo goes to the bridge's `POST /v1/ml/identify`
-  and opens the passport page.
+- **`/identify`, recycling point staff** (`RECYCLING_POINT` role): in two steps. The camera reads
+  the item's QR, then the staff member moves back and takes a photo of the whole item, which goes
+  to the ML classifier (see "ML classifier"). Then comes `/recycle`.
+- **`/identify`, citizens:** the camera reads the QR on the package and opens its passport
+  (`/dpp/:dppId`). `/scan` does the same when the QR it reads belongs to a package and not to a
+  recycling point.
+- **`/register-dpp`** (`MANUFACTURER`): the manufacturer uploads a signed DPP credential
+  (`vc+jwt`) and gets the QR to print on the package, plus the list of its DPPs.
+- **`/update-status`** (`MANUFACTURER`, `LOGISTICS`, `RETAILER`): changes a package's status by
+  uploading the signed event (DTE, a `vc+jwt`). The package comes from the DTE itself, and PT2
+  checks the rest. Demo chain: Hacendado creates and ships, CalJordi receives and sells, the
+  recycling point recycles. On iPhone/iPad the file picker accepts any file, because iOS doesn't
+  know `.jwt`.
 - **`/dpp/:dppId`** (public, no sign-in): the passport, readable. It shows recycling, product,
   manufacturer, packaging and materials, carbon footprint, verification, the journey (lifecycle
   events) and every field under "All data". **Recycle** says which container the item goes in
@@ -140,15 +156,18 @@ because `deploy.sh` doesn't publish the bridge's port 8080.
   with a single idempotency key per scan, and then shows the result and the DPP. PT2 sets the DPP
   to `RECYCLED` and rewards the citizen who has a session open at that point.
 
-**For the ML module (PT1).** The model runs in the browser. Its only spot is
-[`frontend/src/features/identify/classifier.ts`](frontend/src/features/identify/classifier.ts):
-replace `classify = null` with `classify(frame: ImageData) → Promise<{ materialCategory, confidence,
-modelVersion }>`, and load the `.tflite` from `frontend/public/`. It must **not** call the API:
-`/recycle` sends the only deposit. Until it is plugged in, the point can read QR codes and the app
-says "Product recognition isn't available yet".
+**ML classifier (PT1).** The model runs in the browser with ONNX Runtime Web
+(`onnxruntime-web`). It uses WebGPU when the device supports it and WASM (CPU) otherwise.
+[`frontend/src/features/identify/classifier.ts`](frontend/src/features/identify/classifier.ts)
+exposes `classify(frame: ImageData) → Promise<{ materialCategory, confidence, modelVersion }>`. It
+calls `features/scan/useYoloClassifier.ts`, which loads `frontend/public/models/yolo26s-cls_v1.5.onnx`.
+`YoloModelPreloader` loads the model as soon as a `RECYCLING_POINT` user signs in, so the first
+scan doesn't wait. To change the model, put the `.onnx` in `public/models/` and update the path in
+`useYoloClassifier.ts` and `modelVersion` in `classifier.ts`. The classifier must **not** call the
+API: `/recycle` sends the only deposit.
 
-The citizens' photo path still uses the bridge's `POST /v1/ml/identify` (503 without
-`ML_API_URL`), until the team decides what to do with it.
+The bridge still has `POST /v1/ml/identify` (503 without `ML_API_URL`), but the app no longer
+uses it.
 
 **Recycling point user:** PT2's migrations create the demo point, Punt Verd Demo
 (`1b6f675f-765b-4971-b8d4-bc8fe279d84d`), with the user `puntverd@ecochain.local`. Other points are
@@ -175,6 +194,7 @@ An accepted deposit needs PT2's platform key, to sign the recycling DTE. Locally
 | `npm run mock` | Builds `mock/openapi.mock.yaml` (PT2 contract + demo examples) and starts Prism |
 | `npm run gen:api` | Regenerates the TypeScript types from `pt2-dpp-api/api/openapi.yaml` |
 | `npm run lint:api` | Lints the contract (Redocly) |
+| `npm run lint` | Lints the code (oxlint) |
 | `npm test` | Unit tests (Vitest) |
 | `npm run build` | Typecheck + production build into `dist/` |
 
@@ -190,6 +210,7 @@ An accepted deposit needs PT2's platform key, to sign the recycling DTE. Locally
   ([Punts verds de la ciutat de Barcelona](https://opendata-ajuntament.barcelona.cat/data/dataset/punts-verds),
   CC BY 4.0, cited on the map). The dataset doesn't list accepted materials, so every point takes
   all categories. Punt Verd Les Corts-Pedralbes keeps the id of the demo point in `mock/examples.yaml`.
+  The map is shown to citizens and admins only.
 - **Not in the contract:** change email, change password, and logout (the app logs out by
   deleting its tokens on the device).
 - **Login limit behind the bridge:** PT2 allows 5 logins per minute per IP. Every request reaches
@@ -211,10 +232,15 @@ frontend/               with its Dockerfile and nginx.conf (serves the app, forw
   mock/examples.yaml    demo data for the Prism mock
   scripts/              builds the mock spec from the PT2 contract + examples
   src/api/              generated types, HTTP client (tokens, refresh, errors), endpoints
-  src/auth/             session state
+  public/models/        ML models (.onnx) loaded in the browser
+  src/auth/             session state, routes protected by role
   src/components/       top bar, wallet, account menu, deposit rows
-  src/features/scan/    camera, QR scanner, session countdown
-  src/features/points/  recycling points map (Leaflet + OpenStreetMap)
-  src/pages/            login, register, dashboard, scan, history
-docs/                   design specs, plans, architecture diagram, demo QR
+  src/features/scan/    camera, QR scanner, session countdown, YOLO classifier and preloader
+  src/features/identify/  recycling point scanner (QR + photo), classifier.ts
+  src/features/dpp/     passport view, recycle panel, status panel, DPP list
+  src/features/points/  recycling points map (Leaflet + OpenStreetMap), point QR card
+  src/lib/              QR, DPP, DTE, tokens, wallet and geo helpers
+  src/pages/            login, register, dashboard, scan, history, identify, recycle, dpp,
+                        register-dpp, update-status
+docs/                   architecture.md, demo-point-qr.png, superpowers/ (design specs and plans)
 ```
