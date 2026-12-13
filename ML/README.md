@@ -2,85 +2,68 @@
 
 > EcoChainDPP · Classificació de residus
 
-El directori `ML` conté el conjunt de dades principal, conjunts alternatius, models entrenats i scripts auxiliars per preparar i validar el sistema de classificació.
+El directori `ML` conté el conjunt de dades utilitzat per al projecte, els scripts d’entrenament i inferència, els models entrenats i les eines auxiliars per preparar i validar el sistema de classificació.
 
-El conjunt principal és `dataset_final`, organitzat en tres particions: `train`, `val` i `test`.
+El conjunt principal és `models/dataset_EcoChainDPP`, organitzat en tres particions: `train`, `val` i `test`.
 
 ---
 
 ## Visió general
 
-### Estructura del conjunt de dades
+### Estructura del repositori ML
 
 ```text
 ML/
-└── dataset_final/
-    ├── train/
-    │   ├── battery/
-    │   ├── cardboard/
-    │   ├── clothes/
-    │   ├── glass/
-    │   ├── metal/
-    │   └── plastic/
-    ├── val/
-    │   ├── battery/
-    │   ├── cardboard/
-    │   ├── clothes/
-    │   ├── glass/
-    │   ├── metal/
-    │   └── plastic/
-    └── test/
-        ├── battery/
-        ├── cardboard/
-        ├── clothes/
-        ├── glass/
-        ├── metal/
-        └── plastic/
-```
-
-### Estructura complementària
-
-```text
-ML/
-├── datasets_alternatius/
-│   └── [conjunts complementaris o versions alternatives]
+├── README.md
 ├── models/
+│   ├── dataset_EcoChainDPP/
+│   │   ├── train/{battery, cardboard, clothes, glass, metal, plastic}/
+│   │   ├── val/{battery, cardboard, clothes, glass, metal, plastic}/
+│   │   └── test/{battery, cardboard, clothes, glass, metal, plastic}/
 │   ├── YOLOmodels/
-│   │   ├── yolo11n-cls.pt
-│   │   ├── yolo26n-cls.pt
-│   │   ├── yolo26n-cls_v1.0.pt
-│   │   ├── yolo26n-cls_v1.1.pt
-│   │   ├── yolo26n-cls_v1.2.pt
-│   │   └── ...
+│   │   ├── *.pt
+│   │   ├── *.onnx
+│   │   └── *.tflite
+│   ├── trains/yolo26/
+│   │   ├── 26_V1.0/
+│   │   ├── 26_V1.1/
+│   │   ├── 26_V1.2/
+│   │   ├── 26_V1.3/
+│   │   ├── 26s_V1.4/
+│   │   └── 26s_V1.5/
+│   ├── val/yolo26/
+│   │   ├── 26_V1.0/
+│   │   ├── 26_V1.1/
+│   │   ├── 26_V1.2/
+│   │   ├── 26_V1.3/
+│   │   ├── 26s_V1.4/
+│   │   └── 26s_V1.5[_quantize16]/
+│   ├── runs/classify/trains/yolo26/
 │   ├── train.py
 │   ├── predict.py
+│   ├── inference_ultralytics.py
+│   ├── inference_onnx.py
+│   ├── export.py
 │   ├── test_val.py
+│   ├── test_quantitzation.py
 │   ├── detect_corrupted.py
-│   ├── trainenv/
-│   ├── dataset_EcoChainDPP/
-│   │   ├── train/
-│   │   ├── val/
-│   │   └── test/
-│   └── val/
-│       └── yolo26/
+│   └── requirements.txt
 ├── scripts_dataset/
 │   ├── directory_rename.py
 │   ├── google_download.py
 │   ├── randomize_images.py
 │   └── rename_format.py
-├── EvaluationV1.1.png
-├── lossV1.0.png
-├── lossV1.1.png
-├── README.md
-└── requirements.txt
 ```
 
 L’estructura separa clarament:
 
-- `datasets_alternatius`: versions complementàries o conjunts de prova.
-- `models`: scripts d’entrenament, inferència i validació, així com els pesos entrenats.
+- `models/dataset_EcoChainDPP`: conjunt principal de dades, partit en entrenament, validació i prova.
+- `models/YOLOmodels`: pesos originals i exportats del model en formats PyTorch (`.pt`), ONNX i TFLite.
+- `models/trains`: registres i mètriques generats durant els entrenaments.
+- `models/val`: informes d’avaluació, matrius de confusió i exemples de classificació.
+- `models/runs`: execucions auxiliars registrades per Ultralytics.
+- `models/*.py`: scripts d’entrenament, predicció, exportació, inferència i validació.
 - `scripts_dataset`: eines per preparar, reanomenar i normalitzar les imatges.
-- `Evaluation*.png` i `loss*.png`: gràfics i resultats d’entrenament i validació.
 - `README.md`: documentació del directori `ML`.
 
 Cada subdirectori de `train`, `val` i `test` conté les imatges de la classe corresponent.
@@ -194,6 +177,15 @@ Resultat de continuar l’entrenament de `yolo26n-clsV1.0.pt` durant 300 èpoque
 ### `yolo26n-clsV1.3.pt`
 
 Resultat d’entrenar `yolo26n-cls.pt` durant 400 èpoques.
+
+### `yolo26s-clsV1.4.pt`
+
+Resultat d’entrenar `yolo26s-cls.pt` durant 300 èpoques i abortar el l'entrenament per falta de millora.
+
+### `yolo26s-clsV1.5.pt`
+
+Resultat d’entrenar `yolo26s-cls.pt` durant 80 èpoques sense cap error i millorant a cada època.
+
 
 ## Avaluació dels models
 
@@ -379,7 +371,7 @@ Tot i haver passat a un model amb més paràmetres (versió `s`), el rendiment n
 Segon model entrenat a partir del model preentrenat d’Ultralytics (YOLO26s-cls). S’ha forçat l’ús de l’optimitzador AdamW, que actualitza els pesos de manera diferent de l’SGD utilitzat anteriorment. El canvi d’optimitzador ha permès millorar els resultats fins a obtenir valors gairebé perfectes. Tot i haver utilitzat menys èpoques que en altres entrenaments, el model ha assolit molt bons resultats.
 
 <p align="center">
-  <img src="./models/trains/yolo26/26s_V1.5/results.png" alt="Loss V1.5" width="500" />
+  <img src="./models/trains/yolo26/26s_V1.5/26s_V1.5_fase1-4/results.png" alt="Loss V1.5" width="500" />
 </p>
 
 <p align="center"><strong>Gràfica de pèrdua — V1.5</strong></p>
@@ -406,7 +398,9 @@ Inicialment, es va escollir la V1.0 perquè les versions V1.1 i V1.2 presentaven
 1. Augmentar les dades de les classes que el model confon més (opció no viable).
 2. Provar una versió superior de YOLO, com ara la `s`, sempre que la mida del model permeti executar-lo en un dispositiu mòbil.
 
-En una segona iteració, com que les proves no van assolir els resultats esperats, es va entrenar una versió superior (`s`). La YOLO26s-cls_V1.5 va proporcionar els millors resultats i no va mostrar indicis de sobreajustament. Una possible explicació és que les 80 èpoques no van ser suficients perquè el model memoritzés les imatges i, per tant, va poder aprendre’n característiques més generals.
+En una segona iteració, com que les proves no van assolir els resultats esperats, es va entrenar una versió superior (`s`). La YOLO26s-cls_V1.5 va proporcionar els millors resultats i no va mostrar indicis de sobreajustament. Una possible explicació és que les 80 èpoques no van ser suficients perquè el model memoritzés les imatges i, per tant, va poder aprendre’n característiques més generals. En un principi esperèvem que el rendiment en el dispositiu objectiu (edge) fos bastant lent i poc eficient, però després de fer proves hem vist que no s'aprecia pràcticament diferència de rendiment entre les versions `n` i les versions `s`. No obstant això, en quant a rendiment de classificació si que s'aprecien millores bastant importants. 
+
+A partir d'aquest punt es planteja que per millorar la detecció es plantegi utilitzar un model superior del model YOLO. Si bé hi ha la possibilitat que el rendiment ja no sigui acceptable, creiem que provar-ho seria un dels principals punts de millora. També es pot plantejar ampliar el dataset amb imatges més variades i a poguer ser amb més imatges reals amb iluminacions, tipologies d'envasos i perspectives diferents a les que ja estan incorporades dins del dataset.
 
 ## Quantització
 
