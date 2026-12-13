@@ -33,7 +33,7 @@ async function main() {
   } else {
     console.log("Anclaje: ya estaba registrado");
   }
-  console.log("Firmante recuperado on-chain:", await registry.signerOf(v1.dppKey, 1));
+  console.log("Hash anclado on-chain:", await registry.getAnchor(v1.dppKey, 1));
 
   if (!(await registry.recycled(v1.dppKey))) {
     const tx = await registry.recordRecycling(v1.dppKey, citizen, 10);

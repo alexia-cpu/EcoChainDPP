@@ -40,7 +40,7 @@ describe("EcoChainRegistry", () => {
         companyA.address
       );
 
-    const step = await registry.getStep(v1.dppKey, 1);
+    const [step] = await registry.getSteps(v1.dppKey);
     expect(step.version).to.equal(1);
     expect(step.companyId).to.equal(companyAId);
     expect(step.stepType).to.equal(manufacture);
@@ -61,7 +61,7 @@ describe("EcoChainRegistry", () => {
     const steps = await registry.getSteps(v1.dppKey);
     expect(steps).to.have.length(2);
     expect(steps[1].companyId).to.equal(companyBId);
-    expect((await registry.getLatestStep(v1.dppKey)).version).to.equal(2);
+    expect(steps[1].version).to.equal(2);
   });
 
   it("no permite anclar dos veces la misma versión", async () => {
@@ -105,7 +105,8 @@ describe("EcoChainRegistry", () => {
         v1.r,
         v1.s
       );
-    expect(await registry.signerOf(v1.dppKey, 1)).to.equal(issuer);
+    // Si ecrecover no diera un emisor de confianza, la transacción habría revertido
+    expect(await registry.getAnchor(v1.dppKey, 1)).to.equal(v1.credentialDigest);
   });
 
   it("rechaza una firma no confiable o que no corresponde al hash", async () => {

@@ -21,8 +21,6 @@ contract EcoChainRegistry is ERC20, AccessControl {
 
     // Hash de cada etapa indexada por producto y version.
     mapping(bytes32 => mapping(uint16 => bytes32)) private _anchors;
-    // Emisor de la credencial de cada etapa.
-    mapping(bytes32 => mapping(uint16 => address)) public signerOf;
     // Historial de etapas por producto.
     mapping(bytes32 => DppStep[]) private _steps;
     // Productos que ya han recibido recompensa.
@@ -31,8 +29,6 @@ contract EcoChainRegistry is ERC20, AccessControl {
     mapping(address => bool) public trustedIssuers;
     // Empresa asociada a cada cuenta autorizada.
     mapping(address => bytes32) public companyIdOf;
-    // Empresas registradas.
-    mapping(bytes32 => bool) public registeredCompanies;
 
     // Eventos emitidos al registrar etapas, empresas, emisores y reciclajes.
     event DppAnchored(
@@ -80,7 +76,6 @@ contract EcoChainRegistry is ERC20, AccessControl {
         if (enabled) {
             require(companyIdOf[account] == bytes32(0), "account already assigned");
             companyIdOf[account] = companyId;
-            registeredCompanies[companyId] = true;
             _grantRole(RELAYER_ROLE, account);
         } else {
             require(companyIdOf[account] == companyId, "company mismatch");
@@ -121,7 +116,6 @@ contract EcoChainRegistry is ERC20, AccessControl {
         address signer = ecrecover(signingHash, v, r, s);
         require(signer != address(0) && trustedIssuers[signer], "untrusted signer");
         _anchor(dppKey, version, companyId, stepType, credentialDigest);
-        signerOf[dppKey][version] = signer;
     }
 
     // Guarda el hash y anade la etapa al historial del producto.
@@ -154,27 +148,9 @@ contract EcoChainRegistry is ERC20, AccessControl {
         return _anchors[dppKey][version];
     }
 
-    // Devuelve una etapa concreta del historial.
-    function getStep(bytes32 dppKey, uint16 version) external view returns (DppStep memory) {
-        uint256 length = _steps[dppKey].length;
-        for (uint256 index = 0; index < length; index++) {
-            if (_steps[dppKey][index].version == version) {
-                return _steps[dppKey][index];
-            }
-        }
-        revert("step not found");
-    }
-
     // Devuelve todas las etapas de un producto.
     function getSteps(bytes32 dppKey) external view returns (DppStep[] memory) {
         return _steps[dppKey];
-    }
-
-    // Devuelve la etapa mas reciente de un producto.
-    function getLatestStep(bytes32 dppKey) external view returns (DppStep memory) {
-        uint256 length = _steps[dppKey].length;
-        require(length > 0, "no steps");
-        return _steps[dppKey][length - 1];
     }
 
     // Marca el producto como reciclado y emite tokens ECO al ciudadano.
