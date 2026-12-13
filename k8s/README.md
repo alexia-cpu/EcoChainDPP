@@ -1,68 +1,68 @@
-# Kubernetes manifests for EcoChainDPP
+# Manifests de Kubernetes per a EcoChainDPP
 
-This folder contains the initial Kubernetes configuration for the EcoChainDPP platform. It is meant to provide the base deployment setup for the services developed in the project, especially the identity resolver component.
+Aquesta carpeta conté la configuració inicial de Kubernetes per a la plataforma EcoChainDPP. Proporciona una base per desplegar els serveis del projecte, especialment el servei Identity Resolver.
 
-## Contents
+## Contingut
 
-| File | Description |
+| Fitxer | Descripció |
 | --- | --- |
-| `deployment.yaml` | Simple placeholder pod example using `nginx:alpine`. Useful as a basic test, but not part of the final application deployment. |
-| `identity-resolver-deployment.yaml` | Deployment for the `identity-resolver` application. It runs a single replica and injects secrets for database and blockchain configuration. |
-| `identity-resolver-service.yaml` | Service exposing the identity resolver inside the cluster via a `ClusterIP` service. |
+| `deployment.yaml` | Pod de prova amb `nginx:alpine`. Serveix per validar Kubernetes, però no forma part del desplegament final de l'aplicació. |
+| `identity-resolver-deployment.yaml` | Desplegament del servei `identity-resolver`. Executa una rèplica i injecta variables d'entorn des d'un Secret de Kubernetes. |
+| `identity-resolver-service.yaml` | Servei que exposa l'Identity Resolver dins del clúster mitjançant un `ClusterIP`. |
 
-## Current architecture
+## Arquitectura actual
 
-The project currently includes:
+Actualment, el projecte inclou:
 
-- a test pod (`test-pod`) used for basic validation of Kubernetes behavior
-- an `identity-resolver` deployment that exposes an app on port `8080`
-- a service named `identity-resolver-service` routing traffic to the application container
+- un pod de prova (`test-pod`) per a validacions bàsiques de Kubernetes;
+- un desplegament `identity-resolver` que exposa l'aplicació al port `8000`;
+- un servei `identity-resolver-service` que encaminа el trànsit del port `80` al port del contenidor.
 
-## Identity Resolver deployment
+## Desplegament de l'Identity Resolver
 
-The main runtime configuration is defined in `identity-resolver-deployment.yaml`.
+La configuració principal d'execució es troba a `identity-resolver-deployment.yaml`.
 
-### Key details
+### Detalls principals
 
-- Deployment name: `identity-resolver`
+- Nom del desplegament: `identity-resolver`
 - Namespace: `default`
-- Replicas: `1`
-- Container image: `ecochain-identity-resolver:latest`
+- Rèpliques: `1`
+- Imatge del contenidor: `ecochain-identity-resolver:latest`
 - `imagePullPolicy: Never`
-- Exposed port: `8080`
+- Port del contenidor: `8000`
 
-The container reads secrets from a Kubernetes secret named `ecochain-secrets`:
+El manifest llegeix dues claus d'un Secret de Kubernetes anomenat `ecochain-secrets` i les exposa al contenidor com a variables d'entorn:
 
-- `DATABASE_URL`
-- `BLOCKCHAIN_NODE_URL`
+- Clau del Secret `database-url` → `DATABASE_URL`
+- Clau del Secret `blockchain-node-url` → `BLOCKCHAIN_NODE_URL`
 
-These values are expected to be created in the cluster before applying the manifests.
+El codi actual del resolver no llegeix cap d'aquestes variables; la seva configuració fa servir `API_BASE_URL`, `ID_BASE_URL` i `WEBAPP_URL`. Tot i així, el Secret continua sent necessari per al manifest actual, llevat que se'n canviïn les referències.
 
-## Service exposure
+## Exposició del servei
 
-The service defined in `identity-resolver-service.yaml` selects pods with label `app: identity-resolver` and forwards traffic from port `80` to the container port `8080`.
+El servei definit a `identity-resolver-service.yaml` selecciona els pods amb l'etiqueta `app: identity-resolver` i encaminа el trànsit del port `80` al port `8000` del contenidor.
 
-This is an internal service (`ClusterIP`), so it is not exposed externally by default.
+És un servei intern (`ClusterIP`) i, per defecte, no està exposat externament.
 
-## Prerequisites
+## Requisits previs
 
-Before applying these manifests, ensure that:
+Abans d'aplicar aquests manifests, cal disposar de:
 
-- a Kubernetes cluster is available (`k3s`, `kind`, `minikube`, etc.)
-- `kubectl` is installed and configured
-- the Docker image `ecochain-identity-resolver:latest` exists locally if using `imagePullPolicy: Never`
-- the secret `ecochain-secrets` exists in the `default` namespace
+- un clúster Kubernetes (`k3s`, `kind`, `minikube`, etc.);
+- `kubectl` instal·lat i configurat;
+- la imatge Docker `ecochain-identity-resolver:latest` disponible localment si es fa servir `imagePullPolicy: Never`;
+- el Secret `ecochain-secrets` al namespace `default`, amb les claus `database-url` i `blockchain-node-url`.
 
-## Deploy
+## Desplegament
 
-From the repository root:
+Des de l'arrel del repositori:
 
 ```bash
 kubectl apply -f k8s/identity-resolver-deployment.yaml
 kubectl apply -f k8s/identity-resolver-service.yaml
 ```
 
-To inspect the resources:
+Per consultar els recursos:
 
 ```bash
 kubectl get pods
@@ -70,9 +70,9 @@ kubectl get svc
 kubectl describe deployment identity-resolver
 ```
 
-## Secret example
+## Exemple de Secret
 
-Example secret definition:
+Només és un exemple; substituïu els valors de mostra si el manifest o l'aplicació els necessiten:
 
 ```yaml
 apiVersion: v1
@@ -88,21 +88,20 @@ type: Opaque
 
 ## Notes
 
-- `deployment.yaml` is currently a placeholder and should be replaced or removed in a production-ready setup.
-- This folder is a starting point for Kubernetes deployment and should be expanded with:
-  - ingress or load balancer configuration
-  - health checks and readiness probes
-  - environment variables for all services
-  - proper namespace isolation
-  - storage and persistent volume configuration if required
+- `deployment.yaml` és un marcador de posició i s'hauria de substituir o eliminar en una configuració preparada per a producció.
+- Aquesta carpeta és un punt de partida per al desplegament amb Kubernetes. Es pot ampliar amb:
+  - configuració d'Ingress o d'un balancejador de càrrega;
+  - comprovacions de salut i de disponibilitat (`readiness probes`);
+  - variables d'entorn per a tots els serveis;
+  - aïllament adequat dels namespaces;
+  - emmagatzematge persistent, si cal.
 
-## Next steps
+## Passos següents
 
-The Kubernetes setup should evolve to include:
+La configuració de Kubernetes es pot ampliar amb:
 
-1. deployment manifests for the main EcoChainDPP API services
-2. configuration via `ConfigMap` and `Secret` objects
-3. network policies and ingress rules
-4. production-grade resource limits and autoscaling
-5. CI/CD automation for image build and deployment
-
+1. manifests de desplegament per als serveis principals de l'API EcoChainDPP;
+2. configuració mitjançant objectes `ConfigMap` i `Secret`;
+3. polítiques de xarxa i regles d'Ingress;
+4. límits de recursos i escalat automàtic preparats per a producció;
+5. automatització de CI/CD per construir i desplegar les imatges.
