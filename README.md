@@ -22,9 +22,9 @@ La diferència respecte a altres solucions DPP és que cobrim **tot el cicle de 
 
 1. **Fabricació:** el fabricant emet un DPP per envàs, signat (Verifiable Credential UNTP, ES256K) i registrat a l'API.
 2. **Cadena de subministrament:** els actors registren esdeveniments de traçabilitat (DTE) signats.
-3. **Punt net:** el ciutadà obre una sessió de reciclatge. El mòbil del punt llegeix el QR i classifica el material amb el model YOLO (TFLite).
+3. **Punt net:** el ciutadà obre una sessió de reciclatge. El mòbil del punt llegeix el QR i classifica el material amb el model YOLO (TFLite), executat al navegador amb ONNX Runtime Web (WebGPU si està disponible; altrament, CPU/WASM).
 4. **Validació:** l'API verifica la signatura del DPP, compara el material del DPP amb la classificació del model (confiança ≥ 0,80) i comprova que l'envàs no s'hagi reciclat abans.
-5. **Recompensa:** el reciclatge queda registrat en blockchain i el ciutadà rep 10 tokens ECO.
+5. **Recompensa:** el reciclatge queda registrat en blockchain i el ciutadà rep tokens ECO segons el material: piles 20, roba 15, metall 10, vidre 10, plàstic 5 i cartró 3. La recompensa queda pendent fins que es confirma la transacció. Vegeu els detalls a `pt2-dpp-api/backend/README.md`.
 
 ## Organització del repositori
 
@@ -43,13 +43,27 @@ La coordinació (PT7) la porta Alèxia Perera. Cada carpeta té el seu propi `RE
 - **API:** Python 3.10, FastAPI, SQLAlchemy, Alembic, PostgreSQL 16.
 - **Credencials:** UNTP Digital Product Passport (W3C Verifiable Credentials), signatura JOSE `vc+jwt` amb ES256K, identitats `did:web`.
 - **Seguretat:** contrasenyes amb argon2id, JWT d'accés de 15 minuts, refresh tokens d'un sol ús, rols i límit d'intents de login.
-- **ML:** YOLO de classificació, quantitzat a INT16 i exportat a model ONNX per executar-se al mòbil de forma independent.
+- **ML:** YOLO de classificació, quantitzat a INT16 i exportat a ONNX. La web app l'executa amb ONNX Runtime Web al dispositiu; el paquet ML també conté altres exportacions, inclòs TFLite.
 - **Blockchain:** Solidity + Hardhat.
 - **Infraestructura:** Docker, GitHub Actions, GitHub Container Registry.
 
 ## Com executar-ho en local
 
-**API + PostgreSQL** (cal Docker), des de l'arrel del repositori:
+**Requisits:** Docker amb el plugin Docker Compose v2. Per executar les proves Python cal Python 3.10. Cada component pot tenir requisits addicionals; consulteu el seu README.
+
+**Demo completa** (PostgreSQL + API + web app i bridge), des de l'arrel del repositori:
+
+```bash
+./webapp/deploy.sh
+```
+
+Obriu `http://localhost:8081`. L'API respon a `http://localhost:8000/health`. Per aturar els serveis:
+
+```bash
+./webapp/deploy.sh down
+```
+
+**Només API + PostgreSQL**, des de l'arrel del repositori:
 
 ```bash
 docker compose -f pt2-dpp-api/backend/docker-compose.yml up --build
@@ -75,18 +89,21 @@ python3 -m pytest pt2-dpp-api/resolver/tests
 
 ## CI/CD
 
-Cada push a `main` executa `.github/workflows/ci_cd.yml`:
+El workflow `.github/workflows/ci_cd.yml` s'executa en pushes i pull requests a `main`. Les proves de l'API (amb PostgreSQL 16) i de l'Identity Resolver s'executen a GitHub Actions. En un push a `main` o una execució manual del workflow, si les proves passen:
 
-1. **Tests** de l'API (amb PostgreSQL 16) i de l'Identity Resolver, als servidors de GitHub.
-2. Si passen, el runner propi (`vm1`) **construeix la imatge** de l'API i la publica a `ghcr.io/alexia-cpu/ecochaindpp-api:<commit>`.
-3. **Desplegament** a la màquina virtual VM2 per SSH amb `scripts/deploy.sh` (Docker Compose).
+1. El runner propi (`vm1`) construeix i publica les imatges de l'API, el bridge i la web app a GitHub Container Registry, etiquetades amb el SHA del commit.
+2. El runner desplega a la màquina virtual VM2 per SSH. `scripts/deploy.sh` actualitza el checkout al commit corresponent i aixeca els serveis amb Podman Compose.
 
 ## Documentació
 
 - Disseny del DPP i de l'API: `pt2-dpp-api/README.md`
+- Configuració i execució de l'API: `pt2-dpp-api/backend/README.md`
 - Contracte de l'API: `pt2-dpp-api/api/openapi.yaml` (versió empaquetada a `pt2-dpp-api/dist/`)
 - Seguretat: `pt2-dpp-api/docs/seguridad.md`
 - Interfícies entre paquets: `pt2-dpp-api/docs/interfaces.md`
 - Model de ML: `ML/README.md`
+- Aplicació web: `webapp/README.md`
 - Smart contract: `pt5-blockchain/README.md`
 - Kubernetes: `k8s/README.md`
+
+> **Nota:** el repositori no inclou actualment un fitxer de llicència. Consulteu l'equip abans de reutilitzar o redistribuir el codi.
