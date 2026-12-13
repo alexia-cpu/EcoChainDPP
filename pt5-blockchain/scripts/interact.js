@@ -5,7 +5,7 @@
 //   npm run interact:ecochain
 //
 // Se puede repetir: lo que ya está hecho se salta. CITIZEN_ADDRESS cambia el destinatario.
-// El anclaje desaparecerá con el nuevo contrato (AMPLIACIONES.md §1); se mantiene mientras exista.
+// El anclaje desaparecerá con el nuevo contrato (README.md §9); se mantiene mientras exista.
 const fs = require("fs");
 const path = require("path");
 const { ethers, network } = require("hardhat");

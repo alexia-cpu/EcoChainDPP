@@ -6,7 +6,6 @@
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
-    "vector": "python3 tools/make_vector.py",
     "network:generate": "network/generate.sh",
     "network:start": "network/local.sh start",
     "network:stop": "network/local.sh stop",

@@ -20,7 +20,7 @@ module.exports = {
     settings: { evmVersion: "cancun" },
   },
   networks: {
-    // Red privada EcoChain: Besu + QBFT, 4 validadores y un nodo RPC (network/README.md)
+    // Red privada EcoChain: Besu + QBFT, 4 validadores y un nodo RPC (README.md §4)
     ecochain: {
       url: process.env.ECOCHAIN_RPC_URL || "http://127.0.0.1:8545",
       chainId: 202611,

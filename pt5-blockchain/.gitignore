@@ -7,3 +7,6 @@ coverage
 coverage.json
 .venv
 __pycache__
+# Documentación: el único .md que se versiona es README.md
+*.md
+!/README.md

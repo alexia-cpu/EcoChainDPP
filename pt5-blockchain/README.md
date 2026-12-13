@@ -1,431 +1,585 @@
-# EcoChain DPP - Blockchain (PT5)
+# EcoChain DPP — Blockchain (PT5)
 
-Este paquete contiene el smart contract que registra el ciclo de vida de un producto y emite la recompensa de reciclaje. El contrato se ejecuta en **nuestra propia red privada EVM** (Hyperledger Besu, consenso QBFT, 4 validadores + 1 nodo RPC, chainId `202611`), definida en [`network/`](network/). Hardhat se sigue usando como herramienta para compilar, testear y desplegar. Cómo funciona la red: [RED_PRIVADA.md](RED_PRIVADA.md).
+PT5 es la capa blockchain de EcoChain. Hace dos cosas:
 
-La blockchain guarda una prueba verificable de cada etapa. Los datos completos del DPP y los datos ambientales deben permanecer en PT2 o en su base de datos; en el contrato se guarda su hash.
+1. **Registra cada etapa del ciclo de vida de un envase** (emisión del DPP, envío, venta, reciclaje…)
+   guardando un **hash** de los datos, no los datos.
+2. **Recompensa el reciclaje** con el token **ECO** (ERC-20, 0 decimales), una sola vez por envase.
 
-## 1. Guía rápida para PT2
+Todo vive en el contrato [`EcoChainRegistry`](contracts/EcoChainRegistry.sol), que se ejecuta en
+**nuestra propia red privada EVM**: Hyperledger Besu, consenso QBFT, 4 validadores + 1 nodo RPC,
+chainId `202611`, gas gratis y solo cuentas y nodos autorizados. Hardhat se usa como herramienta para
+compilar, testear y desplegar.
 
-Dos pasos: levantar la blockchain con un comando y llamar al gateway desde la API. No hay nada que
-configurar: el gateway encuentra solo la red, el contrato y las claves.
+La blockchain demuestra que un registro **no se ha modificado** después de publicarse. No demuestra que
+el dato original fuera verdadero, y no guarda datos personales: el DPP completo vive en la base de
+datos de PT2.
 
-### 1.1 Levantar la blockchain
+## Índice
 
-Desde la raíz del repo (necesita Docker o Podman, o Besu 26.10.2 + Java 21; y `jq`, `curl`, `openssl`).
-En la VM: [DESPLIEGUE_VM.md](DESPLIEGUE_VM.md).
+1. [Arranque rápido](#1-arranque-rápido)
+2. [Integración con la API (PT2)](#2-integración-con-la-api-pt2)
+3. [El contrato `EcoChainRegistry`](#3-el-contrato-ecochainregistry)
+4. [La red privada (Besu + QBFT)](#4-la-red-privada-besu--qbft)
+5. [Despliegue en la VM](#5-despliegue-en-la-vm)
+6. [Demo y herramientas](#6-demo-y-herramientas)
+7. [Seguridad y limitaciones](#7-seguridad-y-limitaciones)
+8. [Estructura del paquete](#8-estructura-del-paquete)
+9. [Trabajo futuro](#9-trabajo-futuro)
+
+---
+
+## 1. Arranque rápido
+
+Requisitos: Docker o Podman (o, en modo local, Besu 26.10.2 + Java 21), `jq`, `curl` y `openssl`.
 
 ```bash
-pt5-blockchain/ecochain.sh up       # 1ª vez ~1 min: genera la red, la arranca y despliega el contrato
+pt5-blockchain/ecochain.sh up       # 1.ª vez ~1-5 min: genera la red, la arranca y despliega el contrato
 ```
 
-Se puede repetir siempre (lo que ya está se salta). `ecochain.sh status`, `down` (para, conserva la
-cadena) y `reset` (borra la cadena; el siguiente `up` redespliega). Con Docker no hace falta nada más:
-ni Besu, ni Java, ni Node (el despliegue corre en un contenedor). `up --docker` / `up --local` cambia
-de modo. Deja la configuración de la API en
-`pt5-blockchain/network/data/api.env` (secreto, no se versiona).
+`up` se puede repetir siempre (salta lo que ya está hecho). Al final deja la configuración de la API en
+`network/data/api.env` (secreto, no se versiona).
 
-Para la demo: `ecochain.sh demo` (ciudadanos con ECO y envases con historial), `reward 0x<wallet> [n]`
-(ECO a una wallet de la app), `check`, `stop-node`/`start-node validator4` y `logs`.
+| Comando `ecochain.sh` | Qué hace |
+|---|---|
+| `up` (`--docker` / `--local`) | Genera, arranca, despliega, registra empresas y escribe `api.env` |
+| `status` | Estado de los nodos y dirección del contrato |
+| `down` | Para la red (conserva la cadena) |
+| `reset` | Borra la cadena (mantiene claves); el siguiente `up` redespliega |
+| `check` | chainId, validadores, ritmo de bloques, peers y permisos |
+| `demo` | Ciudadanos con ECO y envases con historial (`deployments/demo.json`) |
+| `reward 0x<wallet> [n]` | Da `n` ECO a una wallet (p. ej. la de un usuario de la app) |
+| `stop-node` / `start-node validatorN` | Tumbar y levantar un validador (tolerancia a fallos) |
+| `logs [nodo]` | Ver los logs |
 
-### 1.2 Llamar desde la API
+Desarrollo del contrato (sin red, usa la red en memoria de Hardhat):
 
-Añadir `web3==8.0.0` a `backend/requirements.txt` (compatible con `eth-utils 6.0.0`) y:
+```bash
+nvm use && npm install
+npm run compile
+npm test                    # 8 passing
+```
+
+Scripts `npm` contra la red privada: `network:generate | network:start | network:status |
+network:stop | network:reset | network:check`, `deploy:ecochain`, `entities:ecochain` e
+`interact:ecochain`.
+
+---
+
+## 2. Integración con la API (PT2)
+
+La API no calcula hashes ni firma transacciones: lo hace el **gateway**
+[`clients/python/ecochain_gateway.py`](clients/python/ecochain_gateway.py), que encuentra solo la red,
+el contrato y las claves.
+
+### 2.1 Uso desde Python
+
+Añadir `web3==8.0.0` a `backend/requirements.txt` y:
 
 ```python
 import sys
 from pathlib import Path
-# El gateway de PT5: en el contenedor (api.compose.yml) en /pt5; si no, en pt5-blockchain/ del repo
+# El gateway: en el contenedor (api.compose.yml) en /pt5; si no, en pt5-blockchain/ del repo
 for pt5 in (Path("/pt5"), *(d / "pt5-blockchain" for d in Path(__file__).resolve().parents)):
     if (pt5 / "clients/python/ecochain_gateway.py").is_file():
         sys.path.insert(0, str(pt5 / "clients/python"))
         break
 from ecochain_gateway import get_gateway, ChainUnavailable  # noqa: E402
 
-chain = get_gateway()          # una instancia para toda la API; se configura sola
+chain = get_gateway()          # una instancia para toda la API
 
-chain_account = chain.register_entity(entity_did, entity_eth_address)   # POST /entities → entities.chain_account
-r = chain.anchor(product_id, version, jwt, issuer_did, "DPP_ISSUED")    # DPP, versión o DTE → anchor_tx_hash / tx_hash
-r = chain.record_recycling(product_id, citizen_wallet, amount)          # depósito aceptado → reward_tx_hash
-chain.anchor_matches(product_id, version, jwt)                          # onChainAnchorMatches: True / False / None
-chain.balance_of(wallet)                                                # tokenBalance
+chain_account = chain.register_entity(entity_did, entity_eth_address)   # POST /entities
+r = chain.anchor(product_id, version, jwt, issuer_did, "DPP_ISSUED")    # DPP, versión o DTE
+r = chain.record_recycling(product_id, citizen_wallet, amount)          # depósito aceptado
+chain.anchor_matches(product_id, version, jwt)                          # True / False / None
+chain.balance_of(wallet)                                                # saldo ECO
 ```
 
-- `version`: contador de etapas del envase (1, 2, 3…). `issuer_did`: quien firma el JWT (en el DTE
-  de reciclaje, la plataforma). `stepType`: `DPP_ISSUED`, `DPP_VERSION`, `SHIPPED`, `RECEIVED`,
-  `SOLD`, `REUSED` o `RECYCLED`.
-- El JWT, exacto como se guardó. El gateway calcula todos los hashes y la firma, y elige la cuenta
-  de la empresa.
-- La dirección de firma de la plataforma se registra sola desde `PLATFORM_PRIVATE_JWK`.
+- `version`: contador de etapas **por envase** (1, 2, 3…). El contrato solo exige que no se repita.
+- `stepType`: `DPP_ISSUED`, `DPP_VERSION`, `SHIPPED`, `RECEIVED`, `SOLD`, `REUSED` o `RECYCLED`.
+- El JWT se pasa **exacto** como se guardó: cualquier cambio de un byte cambia el hash.
+- `amount` lo decide la API según el material: pila 20, ropa 15, metal 10, vidrio 10, plástico 5, cartón 3.
 
 | Resultado | Qué hace la API |
 |---|---|
-| `r.status == "CONFIRMED"` | Guardar `r.tx_hash`. Reintentar algo ya anclado con el mismo JWT da `CONFIRMED` con el `tx_hash` original |
-| `r.status == "FAILED"` | `r.reason` dice por qué (`already recycled`, `untrusted signer`, `company not registered: …`) |
+| `r.status == "CONFIRMED"` | Guardar `r.tx_hash`. Repetir algo ya anclado con el mismo JWT devuelve el `tx_hash` original |
+| `r.status == "FAILED"` | `r.reason` dice por qué (`already recycled`, `untrusted signer`, …) |
 | `wait=False` → `"PENDING"` | Responde enseguida; más tarde `chain.confirm(r.tx_hash)` |
 | excepción `ChainUnavailable` | Red parada: dejar `PENDING` y reintentar |
 
-**Si la API corre en Docker** (`backend/docker-compose.yml`), añadir el fichero de PT5, que la une a
-la red de los nodos, le pasa `api.env` y monta el gateway en `/pt5`:
+Prueba del flujo completo contra la red: `python clients/python/smoke_test.py` → `Todo correcto`.
+
+### 2.2 Variables `ECOCHAIN_*`
+
+`ecochain.sh up` las escribe en `network/data/api.env`. **Salen de la red donde está desplegado el
+contrato**: las claves de un portátil no sirven en la VM (cada red genera las suyas).
+
+| Variable | Qué es |
+|---|---|
+| `ECOCHAIN_RPC_URL` | Nodo RPC; admite varias separadas por comas (el gateway usa la que responde) |
+| `ECOCHAIN_CHAIN_ID` | `202611` |
+| `ECOCHAIN_CONTRACT_ADDRESS` | Dirección del contrato (cambia tras cada `reset`) |
+| `ECOCHAIN_ADMIN_KEY` | Clave del admin: registra empresas y emisores |
+| `ECOCHAIN_PLATFORM_KEY` | Clave de la plataforma: reciclajes y DTE de reciclaje |
+| `ECOCHAIN_RELAYER_KEYS` | Claves de las empresas, separadas por comas |
+
+Sin comillas en los valores, y reiniciar la API tras cambiarlas. Son **claves privadas**: nunca al
+repo, a la imagen Docker ni a un chat.
+
+| La API corre… | `ECOCHAIN_RPC_URL` |
+|---|---|
+| En el mismo host, sin contenedor | `http://127.0.0.1:8545` |
+| En un contenedor unido a la red `ecochain-network_ecochain` | `http://rpcnode:8545` |
+| En otra VM con el RPC publicado en la IP de la VM | `http://<IP>:8545` |
+
+### 2.3 API en contenedor
+
+[`network/api.compose.yml`](network/api.compose.yml) une la API a la red de los nodos, le pasa
+`api.env` y monta el gateway en `/pt5`:
 
 ```bash
 docker compose -f pt2-dpp-api/backend/docker-compose.yml -f pt5-blockchain/network/api.compose.yml up --build
 ```
 
-Comprobar que todo funciona (el ciclo de vida de la demo con los JWT de `examples/`, la recompensa y
-el alta de una entidad):
+En la VM (compose propio) basta con añadir al servicio `api`:
 
-```bash
-python pt5-blockchain/clients/python/smoke_test.py        # → "Todo correcto"
+```yaml
+services:
+  api:
+    env_file: [.env.production, pt5-blockchain/network/data/api.env]
+    networks: [default, ecochain]
+networks:
+  ecochain:
+    external: true
+    name: ecochain-network_ecochain     # la crea ecochain.sh up → arrancar la red ANTES que la API
 ```
 
-### 1.3 Cuentas y empresas
+### 2.4 Cuentas y empresas
 
-| Cuenta | `companyId` | Rol | La usa la API para |
+| Cuenta | `companyId` | Rol | Para qué |
 |---|---|---|---|
 | `admin` | — | `DEFAULT_ADMIN_ROLE` | `setCompany` / `setIssuer` (alta y baja de entidades) |
 | `platform` | `keccak256("did:web:api.ecochain.local:v1:platform")` | `RELAYER_ROLE` | DTE de reciclaje y `recordRecycling` |
-| `hacendado`, `caljordi`, `puntverd` | `keccak256(DID de la entidad)` | `RELAYER_ROLE` | anclar los DPP y DTE de esa entidad |
-| `entity01` … `entity08` | libre hasta `register_entity` | — | entidades nuevas creadas por el ADMIN |
+| `hacendado`, `caljordi`, `puntverd` | `keccak256(DID de la entidad)` | `RELAYER_ROLE` | Anclar los DPP y DTE de esa entidad |
+| `entity01` … `entity08` | libre hasta `register_entity` | — | Entidades nuevas creadas por el admin |
 
-Las entidades de la demo (migraciones 0002–0004) y la plataforma ya quedan registradas al
-desplegar, con sus emisores (claves de `pt2-dpp-api/examples/demo-keys/`). Solo las cuentas de `network/data/accounts/` pueden enviar transacciones (la red rechaza
-las demás); por eso hay cuentas de reserva. Las claves están todas en `api.env`: `ECOCHAIN_ADMIN_KEY`,
-`ECOCHAIN_PLATFORM_KEY` y `ECOCHAIN_RELAYER_KEYS`. Nunca al repositorio ni a la imagen Docker.
+Las empresas de la demo ([`config/entities.json`](config/entities.json)) y la plataforma quedan
+registradas al desplegar, con sus emisores. Solo las cuentas de `network/data/accounts/` pueden enviar
+transacciones (la red rechaza las demás): por eso hay cuentas de reserva.
 
-### 1.4 Validar el contrato
+### 2.5 Errores frecuentes al conectar
 
-```bash
-npm run compile && npm test        # 8 passing (red en memoria de Hardhat)
-npm run network:check              # chainId, validadores, bloques y permisos de la red
-npm run interact:ecochain          # demo en JS: ancla el DPP de ejemplo y acuña 10 ECO
-```
+| Mensaje | Causa → solución |
+|---|---|
+| `configuración ... incompleta (falta 'ECOCHAIN_...')` | Falta una variable: la API arranca **sin** blockchain (todo `PENDING`) |
+| `sin conexión con el nodo (ConnectionError)` | URL incorrecta (ver tabla 2.2) |
+| `sin conexión con el nodo (HTTPError)` | 403 `Host not authorized`: host fuera de `--host-allowlist` (`network/besu-node.sh`) |
+| `chainId ... != 202611` | La URL apunta a otra red |
+| `no hay contrato en 0x...` | Contrato de otra red, o la red se borró: volver a coger `api.env` |
+| `AccessControlUnauthorizedAccount` / `not authorized by the network` | Claves de otra red |
+| `company mismatch` | La empresa no tiene cuenta asignada en `ECOCHAIN_RELAYER_KEYS` |
+| Todo en `PENDING` sin errores | La API no carga el `env_file` (`env \| grep -c ECOCHAIN_` debe dar ≥ 6) |
 
-## 2. Detalle del contrato (lo que hace el gateway por dentro)
+---
 
-Esta sección es de referencia: con el gateway no hace falta calcular nada de esto a mano.
+## 3. El contrato `EcoChainRegistry`
 
-### Identificador del producto
+Solidity `0.8.24` (`evmVersion: cancun`). Hereda de OpenZeppelin `ERC20` (token ECO) y
+`AccessControl` (roles).
 
-El backend calcula el identificador común del producto:
-
-```text
-dppKey = keccak256(productId)
-```
-
-Con ethers:
-
-```js
-const dppKey = ethers.keccak256(ethers.toUtf8Bytes(productId));
-```
-
-El `dppKey` debe ser siempre el mismo para todas las empresas y para todas las etapas del mismo producto.
-
-### Identificador de empresa, versión y tipo de etapa
-
-El contrato compara el `companyId` enviado con el ID asociado a la cuenta que envía la transacción.
-
-```python
-company_id = Web3.keccak(text=did)                      # did:web de la entidad (o de la plataforma)
-step_type  = "SHIPPED".encode().ljust(32, b"\0")        # = ethers.encodeBytes32String("SHIPPED")
-```
-
-- `version`: contador de etapas **por envase** que lleva la API (1, 2, 3...), común a versiones del
-  DPP y eventos. El contrato solo exige que no se repita.
-- `stepType`: `DPP_ISSUED`, `DPP_VERSION`, `SHIPPED`, `RECEIVED`, `SOLD`, `REUSED` o `RECYCLED`,
-  como `bytes32` (texto en ASCII rellenado con ceros).
-
-No conviene cambiar el DID de una empresa una vez que ya ha escrito etapas: su `companyId` cambiaría.
-
-### Hashes que debe calcular PT2
-
-Para un JWT recibido:
+### 3.1 Modelo de datos
 
 ```text
-credentialDigest = sha256(JWT completo)
-signingHash      = sha256(cabecera.payload)
+dppKey    = keccak256(productId)          # mismo valor para todas las etapas y empresas
+companyId = keccak256(DID de la entidad)  # no cambiar el DID una vez que la empresa ha escrito
+stepType  = "SHIPPED" en ASCII rellenado a bytes32
 ```
 
-El JWT debe conservarse exactamente como llegó, sin volver a serializarlo antes de calcular `credentialDigest`.
-
-El contrato no recibe el JSON completo, el JWT completo ni los datos personales. `credentialDigest` o `dataDigest` funcionan como huella del contenido guardado fuera de la cadena.
-
-### Registrar una etapa sin firma on-chain
-
-Solo una cuenta con `RELAYER_ROLE` y empresa registrada puede hacerlo:
-
-```js
-const tx = await registry.connect(companyWallet).anchorDpp(
-  dppKey,
-  version,
-  companyId,
-  stepType,
-  dataDigest
-);
-const receipt = await tx.wait();
-```
-
-Usar `anchorDpp` únicamente si PT2 ya ha validado completamente la credencial fuera de la cadena.
-
-### Registrar una etapa con firma on-chain
-
-Es la operación recomendada para el flujo normal:
-
-```js
-const tx = await registry.connect(companyWallet).anchorDppSigned(
-  dppKey,
-  version,
-  credentialDigest,
-  companyId,
-  stepType,
-  signingHash,
-  v,
-  r,
-  s
-);
-const receipt = await tx.wait();
-```
-
-El contrato recupera el firmante mediante `ecrecover` y exige que esté en `trustedIssuers`. La cuenta de la empresa que envía la transacción debe corresponder al `companyId` indicado.
-
-Después de confirmar la transacción, PT2 debe guardar:
+Una etapa se identifica por `(dppKey, version)` y se guarda como:
 
 ```text
-anchorTxHash
-dppKey
-version
-companyId
-stepType
-credentialDigest
+DppStep {
+    version:    uint16   // nº de etapa
+    companyId:  bytes32  // empresa responsable
+    stepType:   bytes32  // DPP_ISSUED, SHIPPED, SOLD, RECYCLED…
+    dataDigest: bytes32  // hash de los datos guardados fuera de la cadena
+    recordedAt: uint64   // timestamp del bloque
+    recordedBy: address  // cuenta que envió la transacción
+}
 ```
 
-### Leer el historial
-
-Para verificar una versión concreta:
-
-```js
-const digest = await registry.getAnchor(dppKey, version);
-const step = await registry.getStep(dppKey, version);
-```
-
-Para obtener todas las etapas:
-
-```js
-const steps = await registry.getSteps(dppKey);
-```
-
-Para la vista final del ciudadano:
-
-```js
-const finalStep = await registry.getLatestStep(dppKey);
-```
-
-`getLatestStep` devuelve la última etapa en el orden en que fue registrada. La API debe decidir qué información mostrar al ciudadano.
-
-### Registrar el reciclaje
-
-Después de que la API acepte el depósito (con la clasificación que envía PT1):
-
-```js
-const tx = await registry.connect(platformWallet).recordRecycling(
-  dppKey,
-  citizenAddress,
-  amount        // según el material (pila 20, ropa 15, metal 10, vidrio 10, plástico 5, cartón 3)
-);
-const receipt = await tx.wait();
-```
-
-Después de confirmar:
-
-```js
-const balance = await registry.balanceOf(citizenAddress);
-```
-
-El contrato impide una segunda recompensa para el mismo `dppKey` mediante `recycled[dppKey]`. PT2 debe guardar `reward_tx_hash` y actualizar su estado de `PENDING` a `CONFIRMED` o `FAILED`.
-
-### Flujo recomendado de PT2
-
-1. Recibir el JWT y validar su estructura y firma con PT6.
-2. Obtener `productId` y calcular `dppKey`.
-3. Guardar el DPP y sus datos completos en la base de datos.
-4. Calcular `credentialDigest` y `signingHash`.
-5. Registrar la etapa con `anchorDppSigned`.
-6. Guardar el hash de transacción después de recibir el recibo.
-7. Recibir el depósito: el nodo del punto limpio (PT1) lo envía ya con su clasificación (`materialCategory`, `confidence`); la API no llama al ML.
-8. Aplicar las reglas de negocio de PT2.
-9. Si el depósito es válido, llamar a `recordRecycling`.
-10. Guardar el hash de recompensa y devolver el resultado a PT4.
-
-## 3. Modelo del contrato
-
-### Producto y etapas
-
-Un producto se identifica mediante `dppKey`. Cada etapa se identifica mediante:
+Ejemplo de historial de un envase:
 
 ```text
-(dppKey, version)
+(dppKey, 1) → Hacendado  / DPP_ISSUED
+(dppKey, 2) → Hacendado  / SHIPPED
+(dppKey, 3) → Cal Jordi  / SOLD
+(dppKey, 4) → plataforma / RECYCLED
 ```
 
-La versión es un número de orden técnico. La información relevante está en `DppStep`:
+Hashes de un JWT (los calcula el gateway):
 
 ```text
-version    -> número de etapa
-companyId  -> empresa responsable
-stepType   -> fabricación, transporte, venta, reciclaje...
-dataDigest -> hash de los datos detallados fuera de la cadena
-recordedAt -> timestamp del bloque
-recordedBy -> cuenta que envió la transacción
+credentialDigest = sha256(JWT completo)            # huella de la credencial
+signingHash      = sha256(cabecera.payload)        # lo que firmó el emisor
 ```
 
-Ejemplo:
+La firma JWS ES256K trae `r || s` pero no `v`: el gateway prueba `v = 27` y `v = 28` y se queda con el
+que recupera al emisor esperado.
 
-```text
-(dppKey, 1) -> keccak256(DID Hacendado) / DPP_ISSUED
-(dppKey, 2) -> keccak256(DID Hacendado) / SHIPPED
-(dppKey, 3) -> keccak256(DID Cal Jordi) / SOLD
-(dppKey, 4) -> keccak256(DID plataforma) / RECYCLED
-```
+### 3.2 Estado
 
-El contrato impide repetir la misma versión, pero no obliga a usar versiones consecutivas. PT2 debe controlar el orden y el significado de las etapas.
+| Variable | Tipo | Uso |
+|---|---|---|
+| `RELAYER_ROLE` | `bytes32` | Permiso de escritura de las empresas |
+| `_anchors` | `mapping(bytes32 => mapping(uint16 => bytes32))` | Digest por producto y versión |
+| `_steps` | `mapping(bytes32 => DppStep[])` | Historial ordenado de etapas |
+| `recycled` | `mapping(bytes32 => bool)` | Evita cobrar dos veces el mismo envase |
+| `trustedIssuers` | `mapping(address => bool)` | Emisores de credenciales autorizados |
+| `companyIdOf` | `mapping(address => bytes32)` | Empresa asociada a cada cuenta |
 
-### Empresas y permisos
+El **constructor** (`relayer`, `companyId`) da `DEFAULT_ADMIN_ROLE` a quien despliega y registra la
+primera empresa (la plataforma). El despliegue registra después el resto de `config/entities.json`.
 
-El admin utiliza:
+### 3.3 Funciones
 
-```solidity
-setCompany(companyId, account, true)
-```
+| Función | Quién | Qué hace |
+|---|---|---|
+| `setIssuer(issuer, trusted)` | admin | Autoriza o revoca un emisor de credenciales |
+| `setCompany(companyId, account, enabled)` | admin | Asocia (o quita) una cuenta a una empresa y le da (o quita) `RELAYER_ROLE` |
+| `anchorDpp(dppKey, version, companyId, stepType, dataDigest)` | relayer | Registra una etapa ya validada fuera de la cadena |
+| `anchorDppSigned(dppKey, version, credentialDigest, companyId, stepType, signingHash, v, r, s)` | relayer | Igual, pero comprueba la firma con `ecrecover` y exige un emisor de `trustedIssuers`. **Es la recomendada** |
+| `recordRecycling(dppKey, citizen, amount)` | relayer | Marca el envase como reciclado y acuña `amount` ECO al ciudadano |
+| `getAnchor(dppKey, version)` | cualquiera (`view`) | Digest de una etapa |
+| `getSteps(dppKey)` | cualquiera (`view`) | Historial completo, en orden de registro (la última es `steps[length-1]`) |
+| `recycled(dppKey)`, `balanceOf(addr)`, `companyIdOf(addr)`, `trustedIssuers(addr)` | cualquiera (`view`) | Getters públicos |
 
-Esto hace dos cosas:
+Las escrituras internas siguen el patrón **externa protegida → interna con la lógica**
+(`setCompany` → `_setCompany`, `anchorDpp*` → `_anchor`), para poder reutilizar la lógica desde el
+constructor sin pasar por el control de rol. `recordRecycling` sigue *checks → effects →
+interactions*: marca `recycled` antes de acuñar.
 
-1. asocia `account` con `companyId`;
-2. concede `RELAYER_ROLE` a `account`.
+### 3.4 Eventos
 
-Para revocar una cuenta:
+| Evento | Se emite en |
+|---|---|
+| `DppAnchored(dppKey⁎, version, companyId⁎, stepType, digest, recordedBy⁎)` | `_anchor` |
+| `Recycled(dppKey⁎, citizen⁎, amount)` | `recordRecycling` |
+| `IssuerSet(issuer⁎, trusted)` | `setIssuer` |
+| `CompanySet(companyId⁎, account⁎, enabled)` | `_setCompany` |
 
-```solidity
-setCompany(companyId, account, false)
-```
+⁎ = `indexed` (se puede filtrar por ese campo). Los eventos van a los logs del recibo: el contrato no
+los puede leer, pero sí la API, el explorador y cualquier auditor. Sirven de **historial** de cambios
+de permisos que el estado (que solo guarda el valor actual) no conserva.
 
-Una cuenta de empresa solo puede escribir si:
+### 3.5 Invariantes y errores
 
-```text
-companyIdOf[msg.sender] == companyId enviado
-```
+El contrato garantiza:
 
-El admin también gestiona los emisores autorizados con:
-
-```solidity
-setIssuer(issuerAddress, true)
-```
-
-### Ciudadanos
-
-Los ciudadanos no reciben `RELAYER_ROLE`. Su dirección solo se usa como destinataria de los tokens ECO.
-
-La blockchain no puede ocultar lecturas. Aunque la API enseñe únicamente el resultado final, cualquier persona con acceso al nodo puede inspeccionar eventos, llamadas de lectura y datos públicos del contrato. Por eso:
-
-- no se deben guardar datos personales ni información detallada en claro;
-- `dataDigest` debe apuntar a datos protegidos fuera de la cadena;
-- la API debe exponer al ciudadano únicamente el resumen o la etapa final;
-- el contrato garantiza integridad, no privacidad.
-
-## 4. Arquitectura del sistema
-
-```text
-PT1: imagen y clasificación
-          |
-          v
-PT2: API, reglas de negocio y base de datos
-          |\
-          | \ calcula hashes y envía transacciones
-          v  v
-       PT6  EcoChainRegistry en la red Besu
-       firma      |
-                  | eventos y recibos
-                  v
-             PT2 guarda tx hashes
-                  |
-                  v
-             PT4 muestra el resultado
-```
-
-PT5 no decide si un objeto es reciclable, no analiza imágenes y no guarda el DPP completo. PT2 coordina esas decisiones y PT5 conserva una prueba verificable de lo que el sistema decidió registrar.
-
-## 5. Errores y comportamiento esperado
+- no se repite una etapa (`dppKey`, `version`);
+- una cuenta no puede escribir con el `companyId` de otra empresa, y una empresa no registrada no
+  puede escribir;
+- un emisor no autorizado (o revocado) no valida una etapa firmada;
+- un envase no cobra dos veces;
+- no se aceptan hashes vacíos ni la dirección cero.
 
 | Error | Significado |
-| --- | --- |
+|---|---|
 | `already anchored` | La pareja `dppKey + version` ya existe |
-| `company mismatch` | La cuenta intenta escribir con el ID de otra empresa |
-| `untrusted signer` | El firmante no está autorizado o la firma no corresponde al hash |
-| `already recycled` | Ya se emitió la recompensa para ese DPP |
-| `AccessControlUnauthorizedAccount` | La cuenta no tiene el rol requerido |
-| `empty digest` | Se ha enviado un hash vacío |
-| `zero address` | La dirección del ciudadano no es válida |
-| `step not found` | No existe esa versión para el DPP |
+| `company mismatch` | La cuenta escribe con el ID de otra empresa |
+| `untrusted signer` | Firmante no autorizado o firma que no corresponde al hash |
+| `already recycled` | Ese envase ya recibió recompensa |
+| `empty digest` / `empty company id` | Hash o ID vacío |
+| `zero address` | Dirección no válida |
+| `account already assigned` | La cuenta ya pertenece a una empresa |
+| `AccessControlUnauthorizedAccount` | Falta el rol requerido |
 
-Las operaciones de blockchain pueden confirmarse después de un tiempo. PT2 debe guardar primero el estado `PENDING`, esperar el recibo y actualizarlo después.
+Lo que **no** controla el contrato (lo decide PT2): el significado y el orden de los `stepType`, que
+las versiones sean consecutivas, que exista una etapa antes del reciclaje, el importe por material,
+los estados `PENDING` / `CONFIRMED` / `FAILED` y qué ve el ciudadano.
 
-## 6. Seguridad y limitaciones
+### 3.6 Flujos
 
-- Las claves de Hardhat son públicas y solo sirven para pruebas locales.
-- Nunca usar las claves de Hardhat ni una clave privada real en producción.
-- Nunca subir `.env` ni claves privadas al repositorio.
-- La cuenta admin puede registrar o revocar empresas y emisores.
-- El contrato no obliga a anclar una etapa antes de registrar el reciclaje.
-- El contrato no comprueba que las versiones sean consecutivas.
-- El relayer puede enviar datos incorrectos si la API no valida el flujo.
-- La blockchain demuestra que un registro no se ha modificado después de publicarse; no demuestra que el dato original fuese verdadero.
-- Los datos detallados y personales deben mantenerse fuera de la cadena.
-- `npm test` usa la red en memoria de Hardhat; la red Besu conserva la cadena entre reinicios.
+```text
+Etapa:     PT2 recibe DPP → PT6 valida JWT/DID → gateway calcula dppKey y hashes
+           → cuenta de la empresa llama anchorDppSigned → contrato valida rol, empresa, firma y duplicado
+           → guarda la etapa y emite DppAnchored → PT2 guarda anchor_tx_hash
 
-## 7. Archivos importantes
-
-| Archivo | Uso |
-| --- | --- |
-| `contracts/EcoChainRegistry.sol` | Contrato de etapas, empresas y recompensas |
-| `network/` | Red privada Besu + QBFT: generación, arranque local, Docker, votación de validadores |
-| `ecochain.sh` | **Un comando**: genera, arranca, despliega y deja `api.env` |
-| `clients/python/ecochain_gateway.py` | **Cliente para la API (PT2)**: el `BlockchainGateway` |
-| `network/api.compose.yml` | Une el contenedor de la API a la red y le pasa la configuración |
-| `clients/python/smoke_test.py` | Prueba del flujo de la API contra la red |
-| `network/data/api.env` | Configuración de la API para el despliegue actual (secreto, no versionado) |
-| `config/entities.json` | Empresas de la demo: cuenta, DID y dirección de firma; cuentas de reserva |
-| `scripts/deploy.js` | Despliegue y registro de empresas → `deployments/<red>.json` |
-| `scripts/entities.js` | Registrar empresas/emisores en el contrato ya desplegado |
-| `scripts/interact.js` | Demo: anclaje firmado, reciclaje y saldo |
-| `scripts/check-network.js` | Comprobación de la red (validadores, bloques, permisos) |
-| `abi/EcoChainRegistry.json` | ABI que debe consumir el backend |
-| `test/EcoChainRegistry.test.js` | Tests de permisos y comportamiento |
-| `deployments/ecochain.json` | Dirección desplegada, no versionada |
-| `RED_PRIVADA.md` | Cómo funciona la red privada |
-| `AMPLIACIONES.md` | Plan de ampliaciones de PT5 |
-| `DESIGN.md` | Decisiones de diseño del contrato |
-
-## 8. Comandos
-
-```bash
-nvm use
-npm install
-npm run compile
-npm test                  # los tests usan la red en memoria de Hardhat (rápida y desechable)
+Reciclaje: PT1 clasifica y envía el depósito → PT2 aplica reglas → platform llama recordRecycling
+           → recycled[dppKey] = true → _mint → emite Recycled → PT2 guarda reward_tx_hash → PT4 lo muestra
 ```
 
-Demo completa en la red privada:
+---
 
-```bash
-npm run network:generate  # solo la primera vez
-npm run network:start
-npm run deploy:ecochain
-npm run interact:ecochain
-npm run network:stop
+## 4. La red privada (Besu + QBFT)
+
+### 4.1 Por qué una red propia y no Hardhat
+
+| | Red de Hardhat | Red EcoChain |
+|---|---|---|
+| Nodos | 1 proceso | 5 nodos conectados por P2P |
+| Consenso | Ninguno | QBFT: 4 validadores votan cada bloque |
+| Tolerancia a fallos | Ninguna | Sigue con 3 de 4 validadores |
+| Persistencia | Se borra al pararla | Cadena en disco |
+| Quién escribe | Cualquiera (claves públicas) | Solo cuentas de la allowlist |
+| chainId | 31337 | 202611 (propio) |
+
+Es el modelo de los consorcios reales (Alastria, EBSI): los participantes se conocen, no se paga gas y
+no depende de una red pública. Los tests siguen usando la red en memoria de Hardhat (son tests del
+contrato, y así tardan 2 s).
+
+### 4.2 Arquitectura
+
+```
+                    Red P2P — malla completa, solo nodos autorizados
+   ┌─────────────┬─────────────┬─────────────┬─────────────┬───────────────┐
+   │ validator1  │ validator2  │ validator3  │ validator4  │   rpcnode     │
+   │ (bootnode)  │             │             │             │ (no valida)   │
+   │ RPC :8546   │ RPC :8547   │ RPC :8548   │ RPC :8549   │ RPC :8545 ◄───┼── Hardhat, API, explorador
+   │ métr :9545  │ métr :9546  │ métr :9547  │ métr :9548  │ métr :9549    │
+   └─────────────┴─────────────┴─────────────┴─────────────┴───────────────┘
 ```
 
-## 9. Documentación adicional
+- **Validadores:** guardan la cadena, proponen y votan bloques. Su RPC es solo para administrarlos.
+- **Nodo RPC:** guarda la cadena y ejecuta las transacciones, pero no vota. Los clientes solo hablan
+  con él: si alguien lo satura, el consenso sigue.
+- **Puertos:** todo se publica solo en `127.0.0.1`, salvo el JSON-RPC del nodo RPC, que en Docker
+  también se publica en la IP de la VM (`172.16.4.60:8545`) para que lleguen las otras VMs del
+  proyecto. P2P va por la red interna de Docker `172.30.20.0/24` y no se publica.
 
-- [Red privada (Besu + QBFT)](RED_PRIVADA.md)
-- [Ampliaciones previstas](AMPLIACIONES.md)
-- [Diseño técnico](DESIGN.md)
-- [Guía de implementación e integración](GUIA_IMPLEMENTACION.md)
-- [Contrato](contracts/EcoChainRegistry.sol)
-- [Tests](test/EcoChainRegistry.test.js)
+### 4.3 Genesis
+
+[`network/qbftConfigFile.json`](network/qbftConfigFile.json) → `generate.sh` → `data/genesis.json`.
+Todos los nodos deben arrancar con **el mismo genesis byte a byte**, o no se reconocen como la misma red.
+
+| Campo | Valor | Para qué |
+|---|---|---|
+| `chainId` | 202611 | Identifica la red; va en cada transacción firmada (protección *replay*, EIP-155) |
+| `berlin…cancunTime` | 0 | Forks activas: por eso Hardhat compila con `evmVersion: "cancun"` |
+| `zeroBaseFee` | true | Comisión base 0 |
+| `qbft.blockperiodseconds` | 2 | Un bloque cada 2 s |
+| `qbft.requesttimeoutseconds` | 4 | Sin bloque en 4 s → cambio de ronda |
+| `extraData` | RLP | **Lista inicial de validadores** |
+| `alloc` | admin, platform | Saldo inicial (no se gasta, pero evita fallos de herramientas) |
+
+### 4.4 Claves e identidades
+
+| Tipo | Ficheros | Para qué |
+|---|---|---|
+| Clave de nodo | `data/validatorN/key`, `data/rpcnode/key` | Identidad P2P (`enode://<pubkey>@IP:puerto`); en un validador, además firma votos y bloques |
+| Cuenta | `data/accounts/*.key` | Firma transacciones |
+
+Ambas son secp256k1 (la misma curva que las firmas ES256K de PT2). Dirección =
+`keccak256(clave pública)[últimos 20 bytes]`.
+
+Los nodos se conectan con `--static-nodes-file` (malla completa, 4 peers cada uno) y `validator1` hace
+de bootnode. Cada nodo rechaza a quien no esté en su `nodes-allowlist`.
+
+### 4.5 Consenso QBFT
+
+Para cada bloque: **PROPOSE** (el proponente del turno, que rota, arma el bloque) → **PREPARE** (cada
+validador lo comprueba y lo acepta) → **COMMIT** (firma) → con quórum, el bloque es definitivo.
+
+Quórum = ⌈2n/3⌉ → con n = 4 hacen falta **3 votos**. Tolera f = ⌊(n−1)/3⌋ = **1 validador caído o
+malicioso**.
+
+| Validadores activos | Resultado |
+|---|---|
+| 4 de 4 | Normal: 1 bloque cada 2 s |
+| 3 de 4 | Sigue, algo más lenta (cuando le toca al caído se espera el timeout de 4 s) |
+| 2 de 4 | Se para, pero **nunca** crea un bloque inválido. Al volver uno se recupera (hasta ~1 min, porque los timeouts se duplican: 4, 8, 16 s…) |
+
+**Finalidad inmediata:** un bloque aceptado no se revierte nunca. Para la API, incluida = confirmada.
+
+**Gobierno:** la lista de validadores cambia por votación (`qbft_proposeValidatorVote`); se aplica
+cuando vota más de la mitad. Lo gestiona [`network/qbft.sh`](network/qbft.sh).
+
+### 4.6 Permisos y gas
+
+```toml
+nodes-allowlist=["enode://…", …]          # quién puede conectarse
+accounts-allowlist=["0x<admin>", …]        # quién puede enviar transacciones
+```
+
+Una transacción de una cuenta fuera de la lista se rechaza con `Sender account not authorized to send
+transactions`. Las **lecturas** siguen abiertas. Los ciudadanos nunca envían transacciones: la
+plataforma lo hace por ellos.
+
+Gas gratis = `zeroBaseFee` + `--min-gas-price=0` en los nodos + `gasPrice: 0` en Hardhat. El gas se
+sigue **contando** (limita el cómputo por bloque); lo que frena el spam es la allowlist, no el precio.
+
+| Nodo | APIs JSON-RPC |
+|---|---|
+| rpcnode | `ETH, NET, WEB3, QBFT, TXPOOL` |
+| validadores | lo anterior + `ADMIN, PERM` |
+
+Otras opciones de los nodos ([`network/besu-node.sh`](network/besu-node.sh)):
+
+- `--host-allowlist=localhost,127.0.0.1,<nodo>,172.16.4.60`: solo se atienden peticiones dirigidas a
+  esos nombres. Con otro, el nodo responde 403 `Host not authorized`.
+- `--rpc-max-logs-range=0`: sin límite de bloques en `eth_getLogs`. Por defecto Besu admite 5000, y
+  el gateway, al reintentar algo ya anclado o reciclado, busca la transacción original desde el
+  bloque 0. Con el límite, en cuanto la cadena supera los 5000 bloques (unas 3 h) ese reintento falla
+  con `Requested range exceeds maximum RPC range limit`.
+
+### 4.7 Recorrido de una transacción (`recordRecycling`)
+
+```text
+cliente (ethers / web3.py)
+  1. Codifica la llamada con el ABI (chainId 202611, gasPrice 0, nonce) y la firma con la clave de platform
+rpcnode :8545 — eth_sendRawTransaction
+  2. Recupera el firmante → ¿está en accounts-allowlist? → txpool → la difunde a los validadores
+validador proponente
+  3. La mete en el bloque y la ejecuta en la EVM:
+     onlyRole(RELAYER_ROLE) ✓ → require(!recycled) ✓ → recycled = true → _mint → emit Recycled
+  4. PROPOSE → PREPARE → COMMIT (3 de 4)
+los 5 nodos
+  5. Importan el bloque y re-ejecutan: todos llegan al mismo estado
+cliente
+  6. Recibe el recibo (bloque, gas, eventos). Ya es definitivo.
+```
+
+Si un `require` falla, la transacción entra en el bloque como **revertida**, sin cambiar el estado.
+
+### 4.8 Puertos
+
+| Nodo | JSON-RPC | Métricas | P2P (solo modo local) |
+|---|---|---|---|
+| rpcnode | 8545 (+ `172.16.4.60:8545` en Docker) | 9549 | 30307 |
+| validator1…4 | 8546…8549 | 9545…9548 | 30303…30306 |
+
+En Docker se puede ajustar por máquina con `network/.env` (no versionado):
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `BESU_RESTART` | `unless-stopped` | `no` en un portátil, para que la red no arranque sola al encender |
+| `RPC_LAN_BIND` | `172.16.4.60:8545` | Dónde se publica el RPC para las otras VMs. En una máquina sin esa IP: `127.0.0.1:18545` |
+
+### 4.9 Uso directo de `network/`
+
+```bash
+network/generate.sh              # claves, genesis, permisos → data/ (secreto). --accounts añade cuentas
+network/local.sh start|status|stop|reset|stop-node|start-node
+cd network && HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose up -d
+
+source network/data/network.env
+network/qbft.sh validators
+network/qbft.sh vote remove "$VALIDATOR4_ADDRESS"   # y luego: vote add / discard
+```
+
+---
+
+## 5. Despliegue en la VM
+
+Todo va en contenedores (Podman o Docker): en la VM **no** hace falta Besu, Java ni Node. Probado con
+Podman 6.1 + podman-compose 1.6 sin root y con Docker 29.
+
+**Requisitos:** ~2,5 GB de RAM (5 JVM), ~1,5 GB de disco, `jq`, `curl`, `openssl`, y que la subred
+`172.30.20.0/24` esté libre (`ip route | grep 172.30.20` debe salir vacío).
+
+```bash
+cd /opt/ecochain/pt5-blockchain
+./ecochain.sh up          # con el MISMO usuario que la API, nunca con sudo → "== Blockchain lista"
+./ecochain.sh status
+./ecochain.sh check
+```
+
+Para que arranque sola tras reiniciar la VM (Podman sin root, una vez):
+
+```bash
+sudo loginctl enable-linger $USER
+systemctl --user enable --now podman-restart.service
+```
+
+Después, conectar la API como en [§2.3](#23-api-en-contenedor). **Orden:** primero la red, después la API.
+
+| Operación | Comando |
+|---|---|
+| Copia de seguridad | `./ecochain.sh down && tar czf ~/ecochain-$(date +%F).tgz network/data deployments && ./ecochain.sh up` |
+| Actualizar el código | `git pull && ./ecochain.sh up` |
+| Borrar y redesplegar | `./ecochain.sh reset && ./ecochain.sh up` (cambia la dirección del contrato → recrear la API) |
+
+| Problema | Solución |
+|---|---|
+| La red no produce bloques, `Permission denied` en `data/` | Se ejecutó con `sudo`: `sudo chown -R $USER: network/data` y `up` |
+| `Permission denied` con SELinux en Enforcing | Añadir `:z` a los volúmenes del compose (no probado) |
+| `Address already in use` | Otro proceso usa 8545-8549 / 9545-9549 (`ss -ltnp`) |
+| `cannot assign requested address` en `172.16.4.60` | La máquina no es la VM: `RPC_LAN_BIND=127.0.0.1:18545` en `network/.env` |
+| `Requested range exceeds maximum RPC range limit` | Nodos arrancados sin `--rpc-max-logs-range=0`: `git pull`, `./ecochain.sh down && ./ecochain.sh up` |
+| La API no resuelve `rpcnode` | No está en la red `ecochain-network_ecochain`, o arrancó antes que la red |
+
+> ⚠️ `network/data/` contiene **claves privadas**. Si se pierde hay que crear una red nueva.
+
+---
+
+## 6. Demo y verificación
+
+```bash
+./ecochain.sh demo                     # 5 ciudadanos con 8-27 ECO y 9 envases con historial (7 reciclados)
+./ecochain.sh reward 0x<wallet> 50
+./ecochain.sh stop-node validator4     # la red sigue con 3 de 4
+./ecochain.sh start-node validator4
+```
+
+| Prueba | Qué comprueba |
+|---|---|
+| `npm test` | Contrato, en la red en memoria de Hardhat: etapas, varias empresas, duplicados, permisos, firma ES256K real, reciclaje único |
+| `./ecochain.sh check` | chainId, 4 validadores, un bloque cada ~2 s, peers y rechazo de una cuenta no autorizada |
+| `npm run interact:ecochain` | Anclaje firmado + reciclaje + saldo contra la red real (se puede repetir) |
+| `python clients/python/smoke_test.py` | El gateway de la API: ciclo de vida completo con los JWT de PT2, reintentos idempotentes, recompensa y alta/baja de entidades |
+
+Resultados verificados (Besu 26.10.2): 1 bloque cada 2,0 s, 4 peers por nodo, cuenta extraña
+rechazada, `anchorDppSigned` ≈ 219.000 gas, `recordRecycling` ≈ 80.000-96.000 gas (más la primera vez
+que una wallet recibe ECO), la cadena sobrevive a un reinicio, y la votación quita y añade un
+validador en menos de 12 s.
+
+---
+
+## 7. Seguridad y limitaciones
+
+- **Privacidad:** la blockchain no oculta lecturas. Solo se guardan hashes; los datos personales y el
+  DPP completo se quedan fuera de la cadena. El contrato garantiza **integridad, no privacidad**.
+- **Claves:** todas en `network/data/` (permisos `600`, ignoradas por Git). En un servidor, como
+  Secrets (`ECOCHAIN_ADMIN_KEY`, …).
+- **Superficie expuesta:** solo el JSON-RPC del nodo RPC, y solo en la red interna de las VMs
+  (`172.16.4.60:8545`). Cualquiera de esa red puede leer la cadena, pero no escribir: la allowlist de
+  cuentas rechaza las transacciones ajenas. Los validadores nunca atienden a clientes.
+- **Consenso:** quien controle 2 de 4 validadores puede **parar** la red; para crear bloques inválidos
+  haría falta controlar 3. En la demo los 4 son nuestros; en un consorcio real cada participante
+  tendría el suyo.
+- **Mint sin tope:** cualquier cuenta con `RELAYER_ROLE` puede acuñar cualquier `amount`. Lo mitiga
+  que solo cuentas nuestras pueden enviar transacciones.
+- El admin puede registrar o revocar empresas y emisores a voluntad.
+- El contrato no obliga a anclar una etapa antes de reciclar ni a usar versiones consecutivas.
+- Toda la red corre en una sola máquina (VM2): es una red real, pero no reparte el riesgo físico.
+
+---
+
+## 8. Estructura del paquete
+
+| Ruta | Contenido |
+|---|---|
+| `contracts/EcoChainRegistry.sol` | El contrato |
+| `test/EcoChainRegistry.test.js` | Tests (permisos, firmas, reciclaje) |
+| `abi/EcoChainRegistry.json` | ABI que consume el backend |
+| `ecochain.sh` | Comando único: red + despliegue + `api.env` + demo |
+| `clients/python/` | `ecochain_gateway.py` (gateway de la API) y `smoke_test.py` |
+| `config/entities.json` | Empresas de la demo: cuenta, DID, emisor; cuentas de reserva |
+| `scripts/` | `deploy.js`, `entities.js`, `interact.js`, `demo.js`, `check-network.js`, `wait-network.js` |
+| `network/` | Red Besu: `generate.sh`, `besu-node.sh`, `local.sh`, `qbft.sh`, `docker-compose.yml`, `podman.compose.yml`, `api.compose.yml` |
+| `network/data/` | **Generado y secreto**: claves, genesis, permisos, `api.env` (no versionado) |
+| `deployments/` | Dirección del contrato y datos de la demo (no versionado) |
+| `test-vectors/` | Firma ES256K real (de los JWT de ejemplo de PT2) usada en los tests, el despliegue y la demo |
+
+---
+
+## 9. Trabajo futuro
+
+- **Contrato `EcoToken`:** recompensa fijada por material dentro del contrato (con `MAX_REWARD`),
+  `MINTER_ROLE` propio, límites diarios y `pause()`.
+- **Ciudadanos sin wallet y canje:** vales EIP-712 y canje en tiendas quemando ECO, firmado por el
+  ciudadano y enviado por la plataforma (gasless).
+- **Gobierno:** multifirma 2 de 3 + `TimelockController` como único admin.
+- **Calidad:** cobertura al 100 %, *fuzzing* de invariantes con Foundry, Slither y un job de CI.
+- **Operación:** Blockscout y Prometheus + Grafana (las métricas ya están activas en 9545-9549);
+  repartir los nodos entre VMs (con 2 VMs, perder una para la red: hay que pensarlo con PT3).

@@ -67,7 +67,7 @@ mode() {
   elif [ -f "$DATA/.mode" ]; then cat "$DATA/.mode"            # el mismo modo con el que se arrancó
   elif [ ${#COMPOSE[@]} -gt 0 ]; then echo docker               # "docker" = contenedores (Docker o Podman)
   elif [ -n "${BESU:-}" ] || command -v besu >/dev/null 2>&1; then echo local
-  else die "hace falta Docker/Podman con compose (recomendado) o Besu 26.10.2 + Java 21. Ver network/README.md"
+  else die "hace falta Docker/Podman con compose (recomendado) o Besu 26.10.2 + Java 21. Ver README.md §1"
   fi
 }
 

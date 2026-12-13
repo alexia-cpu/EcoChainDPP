@@ -59,6 +59,8 @@ ARGS=(
   --permissions-accounts-config-file-enabled --permissions-accounts-config-file="$RUN/permissions.toml"
   --rpc-http-enabled --rpc-http-host="$RPC_HOST" --rpc-http-port="$RPC_PORT" --rpc-http-api="$APIS"
   --host-allowlist=localhost,127.0.0.1,"$NODE",172.16.4.60
+  --rpc-max-logs-range=0                 # sin límite en eth_getLogs (por defecto 5000 bloques): el
+                                         # gateway busca la tx original de un anclaje/reciclaje desde el bloque 0
   --metrics-enabled --metrics-host="$RPC_HOST" --metrics-port="$METRICS_PORT"
 )
 # validator1 es el bootnode: los demás lo usan para descubrir la red
