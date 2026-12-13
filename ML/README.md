@@ -454,4 +454,4 @@ Com s’ha esmentat, l’aplicació web utilitza ONNX Runtime Web, una bibliotec
 
 Durant les proves de l’aplicació es va detectar lentitud en accedir a la secció de ML i esperar el resultat de la classificació. La demora es devia a la descàrrega del model des del servidor central fins al dispositiu. Per solucionar-ho, s’ha implementat una memòria cau local del model i s’inicia la descàrrega en iniciar la sessió, de manera que el model ja estigui disponible quan calgui classificar una imatge. També s’han estudiat altres opcions per accelerar la classificació, com ara carregar prèviament el model a la memòria. Tanmateix, s’ha considerat que les mesures actuals ofereixen un rendiment suficient.
 
-La integració del model de ML a l’aplicació web es troba als fitxers `YoloModelPreloader.tsx`, `useYooloClassifier.ts`, `classifier.ts` i `PointScanner.tsx`.
+La integració del model de ML a l’aplicació web es troba als fitxers `YoloModelPreloader.tsx`, `useYoloClassifier.ts`, `classifier.ts` i `PointScanner.tsx`.
