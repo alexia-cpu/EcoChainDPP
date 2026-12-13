@@ -43,7 +43,9 @@ With the mock, any credentials work.
 
 ## Run everything with Docker (one command)
 
-Requires Docker. From `webapp/`:
+Requires Docker with Docker Compose 2.20 or later (`docker compose version`): `docker-compose.yml`
+uses `include` to pull in PT2's compose file, and older versions reject it. `deploy.sh` also
+needs `curl`, to wait until the services answer. From `webapp/`:
 
 ```bash
 ./deploy.sh          # builds and starts PT2 (database + API), the bridge and the app
@@ -63,8 +65,9 @@ PT2's migrations create the demo users, and the database is kept between runs (v
 
 Everything goes to PT2: register, log in, profile and wallet, recycling sessions and the deposit
 history. To open a session you need an entity with the `RECYCLING_POINT` role: PT2's migrations
-create Punt Verd Demo (see "Recycling point user" below). The balance shows "—" until PT5 issues
-the rewards.
+create Punt Verd Demo (see "Recycling point user" below). The balance shows "—" when PT2 can't
+read it from the blockchain: the user has no wallet, or PT2 runs without a network (as
+`./deploy.sh` does).
 
 ## Run locally (for development)
 
@@ -161,9 +164,12 @@ because `deploy.sh` doesn't publish the bridge's port 8080.
 [`frontend/src/features/identify/classifier.ts`](frontend/src/features/identify/classifier.ts)
 exposes `classify(frame: ImageData) → Promise<{ materialCategory, confidence, modelVersion }>`. It
 calls `features/scan/useYoloClassifier.ts`, which loads `frontend/public/models/yolo26s-cls_v1.5.onnx`.
-`YoloModelPreloader` loads the model as soon as a `RECYCLING_POINT` user signs in, so the first
-scan doesn't wait. To change the model, put the `.onnx` in `public/models/` and update the path in
-`useYoloClassifier.ts` and `modelVersion` in `classifier.ts`. The classifier must **not** call the
+`YoloModelPreloader` starts loading the model as soon as a `RECYCLING_POINT` user signs in, so it
+is usually ready by the first scan; on a slow connection or device the first scan may still wait
+for it to finish. To change the model, put the `.onnx` in `public/models/` under a **new file
+name** and update `MODEL_PATH` in `useYoloClassifier.ts` and `modelVersion` in `classifier.ts`.
+nginx tells browsers to cache `/models/` for a year, so a file replaced under the same name
+would keep loading the old model. The classifier must **not** call the
 API: `/recycle` sends the only deposit.
 
 The bridge still has `POST /v1/ml/identify` (503 without `ML_API_URL`), but the app no longer
@@ -232,7 +238,8 @@ frontend/               with its Dockerfile and nginx.conf (serves the app, forw
   mock/examples.yaml    demo data for the Prism mock
   scripts/              builds the mock spec from the PT2 contract + examples
   src/api/              generated types, HTTP client (tokens, refresh, errors), endpoints
-  public/models/        ML models (.onnx) loaded in the browser
+  public/models/        ML models (.onnx); the app loads yolo26s-cls_v1.5, the yolo26n ones are
+                        earlier versions
   src/auth/             session state, routes protected by role
   src/components/       top bar, wallet, account menu, deposit rows
   src/features/scan/    camera, QR scanner, session countdown, YOLO classifier and preloader

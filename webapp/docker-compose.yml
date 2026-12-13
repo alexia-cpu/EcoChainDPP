@@ -14,7 +14,8 @@ services:
     image: ecochain-webapp-bridge:latest
     environment:
       PT2_API_URL: http://api:8000
-      # The ML service (PT1), once it exists. Empty: POST /v1/ml/identify answers 503.
+      # Optional ML service. The app classifies in the browser and doesn't use it; empty:
+      # POST /v1/ml/identify answers 503.
       ML_API_URL: ${ML_API_URL:-}
     depends_on: [api]
 
