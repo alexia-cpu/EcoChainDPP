@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Botella PET de la demo del 27/11 (formato feria): DPP y DTE ya firmados, y el QR para imprimir.
+"""Botella PET de las demos (feria del 27/11 y presentación final del 15/12): DPP y DTE ya firmados, y el QR.
 
 A diferencia de los 12 DPP de demo, estos DPP NO se cargan en ninguna migración: se suben en directo
 desde la web app (Hacendado, /register-dpp). El QR solo contiene el productId, que queda fijado al
@@ -8,6 +8,12 @@ firmar, así que se puede imprimir y pegar en la botella antes de que el DPP exi
 Dos juegos, cada uno con su propia botella (cada envase solo se recicla una vez, también on-chain):
   assaig  para ensayar desde ya (todas las horas son del 23/11 por la mañana, ya pasadas)
   demo    para el viernes 27/11; no subir NADA de este juego antes de la demo
+  assaig-final  para ensayar la presentación final (horas del 13/12 por la mañana, ya pasadas)
+  final         para la presentación final del 15/12; no subir NADA de este juego antes de la demo
+
+Historia del juego "final" (CET): 12/12 09:00 fabricación (validFrom); 14/12 08:30 SHIPPED;
+14/12 17:00 RECEIVED; 14/12 19:30 SOLD; 15/12 RECYCLED en la presentación. Los DTE de "final" solo
+son válidos desde el 14/12 (la API rechaza un validFrom futuro).
 
 Historia del juego "demo" (horas de Barcelona, CET):
   23/11 09:00  Hacendado fabrica la botella y firma su DPP (validFrom)
@@ -115,8 +121,8 @@ def small_sheet(tiles: list[tuple[str, Image.Image]]) -> Image.Image:
     return sheet
 
 
-def at(day: int, hour: int, minute: int = 0) -> datetime:
-    return datetime(2026, 11, day, hour, minute, tzinfo=TZ)
+def at(day: int, hour: int, minute: int = 0, month: int = 11) -> datetime:
+    return datetime(2026, month, day, hour, minute, tzinfo=TZ)
 
 
 # juego: (itemNumber, unidad, lote, fabricación/validFrom, [envío, recepción, venta])
@@ -125,7 +131,12 @@ SETS = {
                at(23, 7), [at(23, 8, 0), at(23, 8, 45), at(23, 9, 30)]),
     "demo": ("3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a72", 4, "FERIA-2026-11-27",
              at(23, 9), [at(25, 8, 30), at(25, 17, 0), at(26, 19, 30)]),
+    "assaig-final": ("3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a73", 5, "FINAL-ASSAIG-2026-12",
+                     at(13, 8, 0, 12), [at(13, 9, 0, 12), at(13, 9, 45, 12), at(13, 10, 30, 12)]),
+    "final": ("3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0a74", 6, "FINAL-2026-12-15",
+              at(12, 9, 0, 12), [at(14, 8, 30, 12), at(14, 17, 0, 12), at(14, 19, 30, 12)]),
 }
+LABELS = {"demo": "DEMO 27/11", "assaig": "ASSAIG", "assaig-final": "ASSAIG FINAL", "final": "FINAL 15/12"}
 STEPS = ("shipped", "received", "sold")
 
 
@@ -198,7 +209,7 @@ def main() -> int:
         tile = demo_dpps.qr_image(dpp["credentialSubject"]["id"], f"{stem} · plastic")
         tile.save(out / "qr.png")
         tiles.append(tile)
-        small = small_qr(dpp["credentialSubject"]["id"], "DEMO 27/11" if name == "demo" else name.upper())
+        small = small_qr(dpp["credentialSubject"]["id"], LABELS[name])
         small.save(out / "qr-pequeno.png", dpi=(DPI, DPI))
         smalls.append((name, small))
         print(f"{name:7} QR = {dpp['credentialSubject']['id']}")
