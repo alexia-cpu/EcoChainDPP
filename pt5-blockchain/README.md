@@ -147,8 +147,10 @@ No se sube al repositorio. Si se pierde, hay que crear una red nueva y volver a 
 
 ## Ejecutarlo en local
 
-Hace falta Docker (o Podman) con Compose, y `jq`, `curl` y `openssl`. Sin Docker también funciona
-con Besu 26.10.2 y Java 21 instalados (`ecochain.sh up --local`).
+Hace falta Docker (o Podman) con Compose, y `jq`, `curl` y `openssl`. Con Docker no hace falta nada
+más: el contrato se despliega desde un contenedor `node:22`. Sin Docker también funciona
+(`ecochain.sh up --local`), pero entonces hay que tener instalados Besu 26.10.2, Java 21 y
+Node.js 22 o superior, que es con lo que se despliega el contrato.
 
 ```bash
 pt5-blockchain/ecochain.sh up
