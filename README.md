@@ -22,9 +22,9 @@ La diferència respecte a altres solucions DPP és que cobrim **tot el cicle de 
 
 1. **Fabricació:** el fabricant emet un DPP per envàs, signat (Verifiable Credential UNTP, ES256K) i registrat a l'API.
 2. **Cadena de subministrament:** els actors registren esdeveniments de traçabilitat (DTE) signats.
-3. **Punt net:** el ciutadà obre una sessió de reciclatge. El mòbil del punt llegeix el QR i classifica el material amb el model YOLO (TFLite), executat al navegador amb ONNX Runtime Web (WebGPU si està disponible; altrament, CPU/WASM).
+3. **Punt net:** el ciutadà obre una sessió de reciclatge. El personal del punt llegeix el QR de l'envàs i en captura una imatge; la web app classifica el material amb el model YOLO exportat a ONNX, executat al navegador amb ONNX Runtime Web (WebGPU si està disponible; altrament, CPU/WASM).
 4. **Validació:** l'API verifica la signatura del DPP, compara el material del DPP amb la classificació del model (confiança ≥ 0,80) i comprova que l'envàs no s'hagi reciclat abans.
-5. **Recompensa:** el reciclatge queda registrat en blockchain i el ciutadà rep tokens ECO segons el material: piles 20, roba 15, metall 10, vidre 10, plàstic 5 i cartró 3. La recompensa queda pendent fins que es confirma la transacció. Vegeu els detalls a `pt2-dpp-api/backend/README.md`.
+5. **Recompensa:** si la blockchain està configurada, el reciclatge queda registrat en cadena i el ciutadà rep tokens ECO segons el material: piles 20, roba 15, metall 10, vidre 10, plàstic 5 i cartró 3. Sense blockchain configurada, les recompenses queden pendents. Vegeu els detalls a `pt2-dpp-api/backend/README.md` i `pt5-blockchain/README.md`.
 
 ## Organització del repositori
 
@@ -49,9 +49,9 @@ La coordinació (PT7) la porta Alèxia Perera. Cada carpeta té el seu propi `RE
 
 ## Com executar-ho en local
 
-**Requisits:** Docker amb el plugin Docker Compose v2. Per executar les proves Python cal Python 3.10. Cada component pot tenir requisits addicionals; consulteu el seu README.
+**Requisits:** Docker i Docker Compose v2 amb suport per a `include` (utilitzat per `webapp/docker-compose.yml`). Per executar les proves Python cal Python 3.10. Cada component pot tenir requisits addicionals; consulteu el seu README.
 
-**Demo completa** (PostgreSQL + API + web app i bridge), des de l'arrel del repositori:
+**Demo web local** (PostgreSQL + API + web app i bridge), des de l'arrel del repositori:
 
 ```bash
 ./webapp/deploy.sh
@@ -62,6 +62,8 @@ Obriu `http://localhost:8081`. L'API respon a `http://localhost:8000/health`. Pe
 ```bash
 ./webapp/deploy.sh down
 ```
+
+Aquesta demo no inicia la xarxa blockchain de PT5. Sense configurar-la, les recompenses queden pendents; vegeu `pt5-blockchain/README.md` per iniciar la blockchain local.
 
 **Només API + PostgreSQL**, des de l'arrel del repositori:
 
