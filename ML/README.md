@@ -55,7 +55,7 @@ ML/
 │   └── rename_format.py
 ```
 
-L’estructura separa clarament:
+Dins del directori podem trobar també els següents arxius:
 
 - `models/dataset_EcoChainDPP`: conjunt principal de dades, partit en entrenament, validació i prova.
 - `models/YOLOmodels`: pesos originals i exportats del model en formats PyTorch (`.pt`), ONNX i TFLite.
@@ -206,14 +206,14 @@ A continuació es mostren les mètriques principals obtingudes durant l’avalua
 
 | Model | Loss mínim | TOP1 Accuracy | TOP5 Accuracy | Estat |
 | --- | ---: | ---: | ---: | --- |
-| `yolo26-clsV1.0` | 0.01746 | 0.9844 | 0.9998 | Primera versió |
-| `yolo26-clsV1.1` | 0.0187 | 0.9844 | 0.9998 | El resultat empitjora |
-| `yolo26-clsV1.2` | 0.01275 | 0.9788 | 0.9998 | Resultats inferiors a la V1.0 |
-| `yolo26-clsV1.3` | 0.13696 | 0.9726 | 1.0000 | Aturat per manca de millora a l’època 176 |
+| `yolo26n-clsV1.0` | 0.01746 | 0.9844 | 0.9998 | Primera versió |
+| `yolo26n-clsV1.1` | 0.0187 | 0.9844 | 0.9998 | El resultat empitjora |
+| `yolo26n-clsV1.2` | 0.01275 | 0.9788 | 0.9998 | Resultats inferiors a la V1.0 |
+| `yolo26n-clsV1.3` | 0.13696 | 0.9726 | 1.0000 | Aturat per manca de millora a l’època 176 |
 | `yolo26s-clsV1.4` | 0.07847 | 0.97903 | 0.99949 | Primera prova amb el model de mida `s`; aturat per manca de millores substancials respecte del model `n` |
 | `yolo26s-clsV1.5` | 0.0051 | 0.98072 | 0.99966 | Entrenat amb l’optimitzador AdamW |
 
-### yolo26-clsV1.0
+### yolo26n-clsV1.0
 
 Aquest model és la primera versió entrenada amb el conjunt de dades preparat. La pèrdua mínima registrada va ser de `0.01746`, cosa que indica una convergència estable durant les primeres 100 èpoques.
 
@@ -241,7 +241,7 @@ Aquest model és la primera versió entrenada amb el conjunt de dades preparat. 
 <p align="center"><strong>Matriu de confusió — V1.0</strong></p>
 <p align="center">La majoria de les prediccions es concentren a la diagonal, cosa que indica una bona classificació.</p>
 
-### yolo26-clsV1.1
+### yolo26n-clsV1.1
 
 - `Èpoques`: 100
 - `Loss mínim`: 0.0187
@@ -271,7 +271,7 @@ El model presenta sobreajustament (*overfitting*): les èpoques addicionals han 
 <p align="center"><strong>Matriu de confusió — V1.1</strong></p>
 <p align="center">Les prediccions correctes predominen a la diagonal i les confusions entre classes són escasses.</p>
 
-### yolo26-clsV1.2
+### yolo26n-clsV1.2
 
 - `Èpoques`: 300
 - `Loss mínim`: 0.01275
@@ -301,7 +301,7 @@ Tot i que la pèrdua millora, el model no ha après patrons que es tradueixin en
 <p align="center"><strong>Matriu de confusió — V1.2</strong></p>
 <p align="center">La matriu mostra les principals confusions i ajuda a identificar possibles millores.</p>
 
-### yolo26-clsV1.3
+### yolo26n-clsV1.3
 
 - `Èpoques`: 400
 - `Loss mínim`: 0.13696
