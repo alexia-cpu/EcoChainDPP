@@ -3,7 +3,7 @@
 Diseño **v0.4.0** del Digital Product Passport y de la API REST, alineado con
 **UN Transparency Protocol (UNTP) v0.8.0** — https://untp.unece.org/docs/specification/ —
 y con los requisitos del reglamento europeo **ESPR** (ver `docs/espr-mapping.md`).
-Responsable: Gabriel Calvo. Estado: **API implementada, con las 24 operaciones del contrato** (autenticación, entidades, DPP, eventos del ciclo de vida, reciclaje, wallet del ciudadano y recompensa por material; ver `backend/README.md`), desplegada en VM2 e integrada con la blockchain de PT5 (probada en local, 14/11). Falta una red blockchain compartida y publicar la API fuera de VM2 (sección 11).
+Responsable: Gabriel Calvo. Estado: **API implementada, con las 24 operaciones del contrato** (autenticación, entidades, DPP, eventos del ciclo de vida, reciclaje, wallet del ciudadano y recompensa por material; ver `backend/README.md`), desplegada en VM2, pública por HTTPS en `https://alana.shark-caiman.ts.net` (Tailscale Funnel, desde el 17/11) y conectada a la red Besu de PT5 en VM3 (desde el 20/11). Usada en la demo del 27/11 con el flujo completo y los ataques de PT6. Informe de seguridad: `docs/informe-seguretat-pt6.pdf` (sección 11).
 
 ## Objetivos de la semana (planificación PT7) → dónde está cada cosa
 
@@ -11,7 +11,7 @@ Responsable: Gabriel Calvo. Estado: **API implementada, con las 24 operaciones d
 |---|---|
 | 1a. Estructura JSON del DPP según la UE y UNTP | `schemas/dpp.schema.json`, `examples/dpp-example.vc.json`, `docs/espr-mapping.md` |
 | 2a. Endpoints para crear, consultar y actualizar DPP | `api/openapi.yaml`: `POST /dpp`, `GET /dpp/{id}`, `POST /dpp/{id}/versions` (contenido), `POST /dpp/{id}/events` (estado) |
-| 2b. `openapi.yaml` para generar el cliente de la web app | **`dist/openapi.bundled.yaml`** (un solo fichero, con ejemplos). Cliente TypeScript generado, compilado y probado contra el mock: ver `mock/README.md` §4 |
+| 2b. `openapi.yaml` para generar el cliente de la web app | `api/openapi.yaml` (y **`dist/openapi.bundled.yaml`**, un solo fichero con ejemplos). La web app genera de él sus tipos TypeScript con `openapi-typescript` (`npm run gen:api`, ver `webapp/README.md`) |
 | 3a. Plan del módulo de firmas y de la autenticación | `docs/seguridad.md` (+ módulo ya funcionando en `tools/dpp_vc.py`) |
 | 4a. Mock para que el equipo pruebe | `mock/` (Prism: local, Docker y Kubernetes). Guía: **`mock/README.md`** |
 
@@ -33,9 +33,16 @@ pt2-dpp-api/
 ├── tools/dpp_vc.py                   Emitir y verificar DPP y DTE como Verifiable Credentials (base del módulo de PT6)
 ├── tools/build_api.py                Genera dist/ (empaqueta, añade ejemplos, valida)
 ├── tools/demo_dpps.py                Genera y firma los 12 DPP de demo (migración 0008) y sus QR
+├── tools/demo_dtes.py                Genera los DTE firmados de demo (envío, recepción, venta) → examples/demo-dtes/
+├── tools/demo_feria.py               Botellas PET de la feria del 27/11 y de la presentación final del 15/12 (DPP + 3 DTE firmados + QR) → examples/demo-feria/
+├── tools/smoke_vm2.py                Prueba de humo del despliegue (sin gastar envases de la demo)
+├── tools/demo_monitor.sh             Monitor de la demo en VM2 (tmux: actividad, blockchain y API, en directo)
 ├── docs/espr-mapping.md              Requisitos del ESPR (UE) → campos del modelo
 ├── docs/seguridad.md                 Plan de seguridad: firmas, autenticación, matriz de permisos
-└── examples/                         DPP v1 y v2 y eventos DTE (envío, recepción, venta y reciclaje), en JSON y firmados; claves de demo; demo-dpps/ (QR de los DPP de demo)
+├── docs/informe-seguretat-pt6.pdf    Informe de seguridad PT6 (en catalán; fuente: informe-seguretat-pt6.md)
+├── docs/interfaces.md                Contratos con ML (PT1) y blockchain (PT5)
+├── docs/issues-github.md             Desglose del trabajo de PT2 en issues (numeración que usa backend/README.md)
+└── examples/                         DPP v1 y v2 y eventos DTE (envío, recepción, venta y reciclaje), en JSON y firmados; claves de demo; demo-dpps/, demo-dtes/ y demo-feria/ (credenciales y QR de la demo)
 ```
 
 ## 1. Qué hemos tomado de UNTP
@@ -70,7 +77,7 @@ pt2-dpp-api/
 - Los clientes **no deben extraer nada de la URL** (UNTP lo prohíbe): el punto limpio envía el contenido del QR tal cual en `productId` y la API lo busca.
 - El resolver no verifica nada; quien lee el DPP verifica la firma.
 - Si un ciudadano escanea el QR del envase con la cámara del móvil, el resolver lo lleva a la página pública `/dpp/:id` de la web app (PT4), que enseña el DPP en formato legible a partir del campo `decoded` de la API. Leer un DPP es público: no hace falta iniciar sesión. Así hay un único camino y nadie interpreta la URL del QR (acordado con Cristian el 14/11).
-- **Despliegue de la demo:** solo hay un puerto público (`nattech.fib.upc.edu:40410`), así que el proxy de VM2 separaría por ruta: `/v1` → API, `/id` → resolver (QR: `…/id/dpp/{id}`, con `ID_BASE_URL` acabado en `/id`) y el resto → web app. Los QR de la demo se generan cuando haya URL pública.
+- **Despliegue de la demo:** la FIB no da IP pública ni dominio, así que VM2 se publica con un túnel HTTPS (Tailscale Funnel) en `https://alana.shark-caiman.ts.net`. Con `ID_BASE_URL` en ese dominio, el QR (`…/dpp/{id}`) abre directamente la página del DPP de la web app; el Identity Resolver no se desplegó en VM2 (funciona en local y con Docker).
 
 ## 4. Actualizar un DPP
 
@@ -140,7 +147,7 @@ Comprobado:
 - `dist/openapi.bundled.yaml` es válido y sus 37 ejemplos cumplen su esquema. El mock responde con ellos.
 
 **Para ver la API:** abrir `dist/openapi.bundled.yaml` en https://editor.swagger.io (un solo fichero, con ejemplos).
-**Para probarla:** `./mock/run-mock.sh` y seguir `mock/README.md`.
+**Para probarla:** la API real está en `https://alana.shark-caiman.ts.net/v1` (VM2) y en local se levanta con Docker (`backend/README.md`, «Ejecutar»). Sin backend, el mock: `./mock/run-mock.sh` y `mock/README.md`.
 **Si se edita `api/openapi.yaml`:** regenerar con `python3 tools/build_api.py`.
 
 ## 8. Seguridad incluida en el diseño (enlace con PT6)
@@ -164,22 +171,26 @@ Plan detallado, con la matriz de permisos por rol, en **`docs/seguridad.md`**.
 - **Un evento por DTE y un envase por evento:** UNTP permite agrupar varios eventos en una credencial y varios envases en un evento; la API acepta uno de cada para simplificar (y porque el digest de cada DTE es único en la BD).
 - **DTE de reciclaje firmado por la plataforma** y no por el punto limpio, porque es la API quien valida el depósito.
 - **Códigos de material propios** (`api.ecochain.local/voc/material`); UNTP sugiere clasificaciones reconocidas.
-- **Hosts `.local`**: provisionales hasta tener los dominios del despliegue en la FIB.
+- **Hosts `.local`** en los DID (`did:web:api.ecochain.local:…`) y en el vocabulario propio: la FIB no da dominio, así que se quedan así en el prototipo. El dominio del QR sí es real (`ID_BASE_URL`, sección 3).
 
-## 10. Temas a cerrar con el equipo
+## 10. Estado con el equipo (a 14/12)
 
-- **PT1 (Jordi):** clases cerradas (`plastic, glass, cardboard, metal, battery, clothes`), sin clase "Altres", y umbral 0.80. Su app, en el móvil del punto limpio, hace login con el usuario `PuntVerd` y llama a `POST /recycling/deposits` con el contenido del QR sin transformar + objeto `MLClassification` (`materialCategory`, no `packagingType`; formato en `docs/interfaces.md` §1). Ya no envía `sessionId`. Pendiente: un DPP de demo con su QR para que pruebe.
-- **PT5 (Lucas):** contrato `EcoChainRegistry` hecho (`pt5-blockchain/`): anclaje con `ecrecover`, una cuenta on-chain por empresa, ERC-20 `ECO` que va a la wallet del ciudadano (siempre tiene una). Hoy `recordRecycling` recibe la cantidad y la API la calcula según el material (§6). Propuesta en curso (14/11): fijar los valores **en el contrato**, para que una API comprometida no pueda acuñar lo que quiera, con una sola función `recordRecycling(dppKey, citizen, uint8 material)` y los valores públicos; la API pasaría el material en vez de la cantidad. Integración en `docs/interfaces.md` §2. Desde el 14/11 hay red Besu local (`ecochain.sh up`) y gateway Python, y la API ya los usa. Pendiente: que la red corra en un sitio compartido (VM2). Los DID documents ya usan su chainId (`eip155:202611`).
-- **PT3 (Alèxia):** la API (`ghcr.io/alexia-cpu/ecochaindpp-api`) y PostgreSQL 16 ya se despliegan en VM2 con Podman (`docker-compose.yml` y `scripts/deploy.sh` de la raíz). En su `.env.production`: `DATABASE_URL`, `JWT_SECRET`, `PLATFORM_PRIVATE_JWK`, `CORS_ALLOWED_ORIGINS` con el dominio de la web app y `FORWARDED_ALLOW_IPS` con la IP o red del proxy que hay delante de la API (límite de intentos por IP). Comprobado el 14/11 por SSH: imagen al día, migraciones aplicadas, login, DID y DPP correctos. Pendiente: (1) **no hay URL pública** (el NAT `nattech.fib.upc.edu:40410` → puerto 8080 de VM2, donde no escucha nada); (2) la API ve todas las peticiones desde `10.89.0.17` (red de Podman), así que el límite de login se comparte entre todos. Propuesta: un nginx en VM2 en el 8080 que pase `X-Forwarded-For` y `FORWARDED_ALLOW_IPS=10.89.0.0/24`. Pedido a la FIB un dominio HTTPS o IP pública. Después: CORS, desplegar el Identity Resolver (servicio aparte) y los dominios definitivos.
-- **PT4 (Cristian):** generar el cliente de la web app (TypeScript) desde `dist/openapi.bundled.yaml` (comando en `mock/README.md` §4) e ir pasando del mock a la API real; mostrar el DPP a partir de `decoded`. Pantallas según `roles` del usuario (ciudadano / entidad). Ciudadano: escanear el QR del punto limpio y abrir la sesión, sesión activa con su caducidad, botón para terminarla (`docs/seguridad.md` §5) y sus depósitos con la recompensa. En su puente Go, las sesiones y `/users/me/deposits` aún responden datos inventados: hay que pasarlos a la API. Pendiente de confirmar quién firma en la demo: la propuesta es que firme el script `tools/dpp_vc.py` y la web app suba el `.vc.jwt`.
+- **PT1 (Jordi):** clases cerradas (`plastic, glass, cardboard, metal, battery, clothes`), sin clase "Altres", y umbral 0.80. El modelo (YOLO `yolo26s-cls` v1.5 en ONNX) corre **en el navegador** del punto limpio con ONNX Runtime Web, dentro de la web app (sesión de `PuntVerd`), que llama a `POST /recycling/deposits` con el QR tal cual y el objeto `MLClassification` (`docs/interfaces.md` §1). Integrado y usado en la demo.
+- **PT5 (Lucas):** contrato `EcoChainRegistry` (anclaje con `ecrecover`, una cuenta por empresa, ERC-20 `ECO`). La API lo usa con una cola de transacciones (`docs/interfaces.md` §2.4) contra la red Besu de VM3 (`172.16.4.60:8545`): anclas, `verify` y ECO confirmados. La propuesta de fijar la recompensa por material **en el contrato** no se aplicó: la cantidad la sigue pasando la API (riesgo aceptado en el informe PT6). El 13/12 Lucas simplificó el contrato (quitó funciones que no usa nadie) y actualizó él mismo la copia del ABI en `backend/vendor/pt5/`.
+- **PT3 (Alèxia):** la API (`ghcr.io/alexia-cpu/ecochaindpp-api`), PostgreSQL 16, el puente Go y la web se despliegan en VM2 con Podman desde el CI; el túnel Funnel da HTTPS. Limitación aceptada: con Podman sin root todos los clientes llegan con la misma IP interna, así que el límite de login por IP se comparte (el de por email funciona).
+- **PT4 (Cristian):** la web app genera sus tipos TypeScript desde `api/openapi.yaml` con `openapi-typescript` (`npm run gen:api`) y trabaja contra la API real; su puente Go reenvía a la API las sesiones, los depósitos (`/v1/recycling/*`) y `/v1/users/me/deposits`. Pantallas: página pública `/dpp/:id` (destino del QR, a partir de `decoded`), subida de DPP/DTE ya firmados (`/register-dpp` y panel de estado), sesiones y depósitos del ciudadano. Las credenciales de la demo las firman los scripts de `tools/` y la web solo sube el `.vc.jwt`.
 - **Todos:** el contrato no permite crear el primer ADMIN ni usuarios de entidad. Resuelto con las migraciones `0002`, `0003` (la tienda Supermercats Cal Jordi) y `0004` (el punto limpio Punt Verd Demo), que crean los usuarios de la demo en cualquier BD donde arranque la API (credenciales de prueba en `backend/README.md`).
 
 ## 11. Próximos pasos
 
 Hecho: esqueleto FastAPI + Alembic, autenticación y roles, entidades (alta, consulta y `PATCH`) + `did.json`, DPP, Identity Resolver, flujo de reciclaje, eventos de la cadena de suministro (`POST /dpp/{id}/events`) e historial público, CORS, IP real detrás del proxy (`FORWARDED_ALLOW_IPS`), usuarios de la demo (migraciones `0002`–`0004`), wallet del ciudadano y recompensa por material (`0005`), integración con la blockchain de PT5 con una cola de transacciones (`0006`, probada en local con la red Besu de Lucas), despliegue en VM2 y tests de cada regla de rechazo y de verificación. **Están las 24 operaciones del contrato.**
 
-1. **API pública en VM2** (con PT3): nginx delante de la API, `FORWARDED_ALLOW_IPS` y, si la FIB lo da, HTTPS. Después, `CORS_ALLOWED_ORIGINS` para la web app.
-2. **Blockchain en VM2** (con PT3 y PT5): la integración está hecha (`docs/interfaces.md` §2.4), pero la red Besu solo corre en local. Falta que corra donde la API de VM2 la alcance y poner las `ECOCHAIN_*` en `.env.production`. Hasta entonces, en VM2 todo queda en `PENDING`.
-3. Desplegar el Identity Resolver (ya redirige los navegadores a la web app con `WEBAPP_URL`) y generar los QR de la demo con la URL pública. Opcional: que compruebe en la API que el envase existe.
-4. **Informe de seguridad PT6** (09/12), con los riesgos aceptados del prototipo: HTTP si no hay HTTPS, un ciudadano a la vez por punto, wallets generadas sin clave (ECO no transferibles).
-5. Opcionales: revocación (Bitstring Status List) y Digital Identity Anchor.
+Hecho después: API pública por HTTPS (Tailscale Funnel), blockchain en VM3, dominio público del QR (`ID_BASE_URL`, migración `0008`), credenciales de demo (`tools/demo_*.py`), prueba de humo y monitor de la demo, **demo del 27/11** (flujo completo y ataques bloqueados) e **informe de seguridad PT6** (`docs/informe-seguretat-pt6.pdf`), y botellas nuevas para la presentación final del 15/12 (`examples/demo-feria/assaig-final/` y `final/`). 379 tests de la API y 18 del resolver.
+
+Fuera del prototipo (trabajo futuro, como recoge el informe):
+
+1. Revocación de credenciales (Bitstring Status List) y Digital Identity Anchor.
+2. QR de un solo uso para la sesión del punto limpio.
+3. Registrar en código la plataforma como emisora de confianza en el contrato (en VM2 se hizo a mano el 26/11).
+4. Recompensa fija por material en el contrato y admin del contrato en una wallet multifirma.
+5. Desplegar el Identity Resolver y un escáner de secretos en el CI.

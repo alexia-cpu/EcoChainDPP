@@ -1,13 +1,13 @@
 # Contratos de interfaz entre servicios
 
 Formato exacto de los datos que se intercambian la API (PT2), el servicio de ML (PT1) y la blockchain (PT5).
-Para revisar y cerrar en la reunión del viernes.
+**Estado a 14/12:** las dos interfaces están integradas en VM2 y se usaron en la demo del 27/11.
 
 ---
 
-## 1. ML (PT1) → API (PT2) — ✅ definido
+## 1. ML (PT1) → API (PT2) — ✅ integrado
 
-Cada vez que se deposita un envase, el nodo del punto limpio hace **una sola llamada**:
+Cada vez que se deposita un envase, la web app del punto limpio (sesión de PuntVerd, con el modelo de PT1 en el navegador) hace **una sola llamada**:
 
 ```
 POST /recycling/deposits
@@ -58,7 +58,7 @@ Si la categoría traducida es igual a `classification.materialCategory`, el tipo
 
 ---
 
-## 2. API (PT2) → Blockchain (PT5) — 🟢 integrado en local (14/11), falta la red compartida
+## 2. API (PT2) → Blockchain (PT5) — ✅ integrado (VM2 + red Besu de VM3, desde el 20/11)
 
 Contrato `EcoChainRegistry` de Lucas: `pt5-blockchain/contracts/EcoChainRegistry.sol`, ABI en
 `pt5-blockchain/abi/EcoChainRegistry.json` y guía en `pt5-blockchain/README.md`.
@@ -67,8 +67,8 @@ Es un ERC-20 propio (`ECO`, 0 decimales) con un registro de etapas por producto.
 **Red** (commit `da7323681` de Lucas): red privada **Besu QBFT**, chainId **202611**, que se levanta con
 `pt5-blockchain/ecochain.sh up` (Docker). Despliega el contrato, da de alta las empresas de
 `pt5-blockchain/config/entities.json` y deja la configuración de la API en `pt5-blockchain/network/data/api.env`
-(**secreto**: contiene claves privadas; no se versiona). Hoy solo corre en local; falta decidir con PT3 y PT5
-dónde corre para VM2. Los DID documents (`alsoKnownAs`) usan `eip155:202611`, el chainId de esta red.
+(**secreto**: contiene claves privadas; no se versiona). En la demo corre en VM3
+(`172.16.4.60:8545`, solo red interna) y la API de VM2 la usa desde el 20/11, con las `ECOCHAIN_*` en su `.env.production`. Los DID documents (`alsoKnownAs`) usan `eip155:202611`, el chainId de esta red.
 
 **Desde la API:** el gateway de Lucas (`pt5-blockchain/clients/python/ecochain_gateway.py`, `web3.py`), copiado sin
 cambios en `backend/vendor/pt5/` porque la imagen Docker solo ve `pt2-dpp-api/`. Solo lo usa `backend/app/blockchain.py`.
@@ -91,7 +91,7 @@ Hay que distinguir dos tipos de clave:
   Su dirección (`entities.eth_address`, la del DID document) se registra en el contrato como emisor de confianza (`setIssuer`).
 - **Cuenta de transacciones** de la entidad (`entities.chain_account`): la cuenta de empresa del contrato
   (`setCompany`, rol `RELAYER_ROLE`). La usa el backend para enviar las transacciones de esa empresa
-  y pagar el gas. Su clave va en un Secret de Kubernetes.
+  y pagar el gas. Su clave va en la variable secreta `ECOCHAIN_RELAYER_KEYS` (en VM2, en `.env.production`).
 
 | Cuenta | Quién la usa | Para qué |
 |---|---|---|
@@ -157,10 +157,17 @@ La API **nunca espera a la blockchain**. Cada endpoint apunta lo que hay que env
 anclados, `onChainAnchorMatches = true` y `tokenBalance = 5`. Con la red parada la API responde igual y los
 trabajos se confirman al volver.
 
-### 2.5 Pendiente con Lucas
+**En VM2 (desde el 20/11) y en la demo del 27/11:** anclas `CONFIRMED`, `verify` con `onChainAnchorMatches = true` y
+recompensas `CONFIRMED`. Incidente del 26/11: los anclajes del DTE de reciclaje fallaban con `untrusted signer` porque la
+dirección de la plataforma no estaba registrada como emisor (ver §2.5). Se arregló a mano en VM2 (`setIssuer` y reencolar
+los trabajos) y la demo fue bien.
+
+### 2.5 Temas con Lucas (estado a 14/12)
 
 - ~~**`version` y `stepType`**~~: resuelto con su gateway (§2.4).
 - ~~**Ciudadano sin wallet**~~: resuelto el 14/11. Todo ciudadano tiene wallet: la suya o una que genera la API al registrarse (solo la dirección).
-- **Red de la demo** y dónde corre el nodo (VM2 u otra máquina accesible desde la API).
-- **Recompensa en el contrato:** hoy `recordRecycling` recibe `amount` y la API la calcula (`REWARD_BY_MATERIAL`). Propuesta: `recordRecycling(dppKey, citizen, uint8 material)` con los valores en el contrato.
-- **Dos fallos en su código** (avisados, no se tocan aquí): el gateway solo cambia de URL del nodo en `health()` (la API lo llama antes de cada tanda) y `network/generate.sh` no usa Docker si no hay Besu instalado (`command -v besu` encuentra la propia función).
+- ~~**Red de la demo**~~: resuelto el 20/11. Besu corre en VM3 y la API de VM2 llega por la red interna.
+- **Recompensa en el contrato (no aplicado):** `recordRecycling` sigue recibiendo `amount` y la API la calcula (`REWARD_BY_MATERIAL`). La propuesta era `recordRecycling(dppKey, citizen, uint8 material)` con los valores en el contrato. Queda como riesgo aceptado y trabajo futuro (`docs/seguridad.md` §6).
+- ~~`network/generate.sh` no usaba Docker sin Besu instalado~~: arreglado por Lucas (usa `type -P besu`).
+- **Sin arreglar en código:** el gateway solo cambia de URL del nodo en `health()` (la API lo llama antes de cada tanda, así que funciona). Y registra la plataforma como emisor (`setIssuer`) solo en el primer `_send` si `health()` no se ha llamado antes; como la API sí lo llama antes, el registro no se hace nunca (causa del `untrusted signer` del 26/11). En VM2 se hizo a mano; con una cadena nueva hay que repetirlo.
+- El 13/12 Lucas simplificó el contrato (quitó `getStep`, `getLatestStep`, `signerOf` y `registeredCompanies`, que no usa la API) y actualizó él mismo la copia del ABI en `backend/vendor/pt5/`.

@@ -8,7 +8,7 @@ Claves SOLO DE PRUEBA.
 
 - *.private.jwk : clave privada. Nunca la uséis fuera de la demo ni la subáis a un repo público.
   En el sistema real la clave privada de una entidad la guarda la entidad, nunca la API.
-  La de la plataforma va en un Secret de Kubernetes.
+  La de la plataforma va en una variable de entorno secreta (PLATFORM_PRIVATE_JWK; en VM2, en .env.production).
 - *.did.json    : DID document público que la API serviría en /v1/entities/{id}/did.json
                   (o /v1/platform/did.json para la plataforma)
 Para generar otras: python3 tools/dpp_vc.py keygen --entity-id <uuid> --out-dir <carpeta>

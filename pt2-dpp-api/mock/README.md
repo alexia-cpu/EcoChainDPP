@@ -1,15 +1,20 @@
 # Mock de la API de EcoChain (Prism)
 
 Servidor falso que responde **exactamente como dice el contrato** (`dist/openapi.bundled.yaml`), con
-datos de ejemplo realistas, entre ellos un DPP firmado de verdad. Sirve para que la app (PT4), el
-servicio de visión (PT1) y la blockchain (PT5) empiecen a integrarse antes de que exista el backend.
+datos de ejemplo realistas, entre ellos un DPP firmado de verdad. Se creó para que la app (PT4), el
+servicio de visión (PT1) y la blockchain (PT5) se integraran antes de tener el backend. **El backend
+ya está implementado** (`backend/`) y es lo que se usa en la integración y en la demo; el mock sigue
+siendo útil para desarrollar y probar un cliente sin levantar la API ni la base de datos.
+
+> La web app (PT4) tiene su propio mock (`npm run mock` en `webapp/frontend/`), que arranca Prism
+> con este mismo contrato y sus datos de demo.
 
 > El mock **no guarda nada**: siempre devuelve los mismos ejemplos. Sí **valida las peticiones**:
 > si mandas un cuerpo que no cumple el contrato, devuelve `422`; si falta el token, `401`.
 
 ## 1. Arrancarlo
 
-| Opción | Comando (desde la raíz del repo) | Requisitos |
+| Opción | Comando (desde `pt2-dpp-api/`) | Requisitos |
 |---|---|---|
 | Local | `./mock/run-mock.sh` | Node.js 18+ |
 | Local, accesible desde otros PC | `HOST=0.0.0.0 ./mock/run-mock.sh` | Node.js 18+ |
@@ -21,7 +26,7 @@ servicio de visión (PT1) y la blockchain (PT5) empiecen a integrarse antes de q
 | API REST | `http://localhost:4010` | `http://<IP-nodo>:30410` |
 | Identity Resolver (QR) | `http://localhost:4011` | `http://<IP-nodo>:30411` |
 
-⚠️ En el mock las rutas van **sin `/v1`**: `http://localhost:4010/dpp/{id}`. En el backend real será `https://api.ecochain.local/v1/dpp/{id}`. Haced la URL base configurable.
+⚠️ En el mock las rutas van **sin `/v1`**: `http://localhost:4010/dpp/{id}`. En el backend real van con `/v1`: en local `http://localhost:8000/v1/dpp/{id}` y en la demo (VM2) `https://alana.shark-caiman.ts.net/v1/dpp/{id}`. Haced la URL base configurable.
 
 🌐 **Web app:** el mock tiene **CORS activado**, así que la web app lo puede llamar directamente desde el navegador en `http://localhost:4010`.
 Si la web y el mock están en ordenadores distintos, arrancad el mock con `HOST=0.0.0.0` y usad la IP del PC.
@@ -80,7 +85,10 @@ curl -X POST http://localhost:4010/dpp -H 'Authorization: Bearer test' \
      -H 'Content-Type: application/vc+jwt' --data-binary @examples/dpp-example.vc.jwt
 ```
 
-## 4. Para PT4 — generar el cliente de la web app
+## 4. Generar un cliente TypeScript (opcional)
+
+> La web app (PT4) **no usa este cliente**: genera solo los tipos con `openapi-typescript`
+> (`npm run gen:api`, ver `webapp/README.md`). Esta sección queda como alternativa para otros clientes.
 
 ```bash
 # OpenAPI Generator (CLI: npm i -g @openapitools/openapi-generator-cli, o pip install openapi-generator-cli)
@@ -97,7 +105,7 @@ Ejemplo de uso:
 ```ts
 import { Configuration, AuthApi, DppApi, UsersApi } from './ecochain-client';
 
-const BASE = 'http://localhost:4010';             // mock. Backend real: https://api.ecochain.local/v1
+const BASE = 'http://localhost:4010';             // mock. Backend real: https://alana.shark-caiman.ts.net/v1
 
 // 1. Login → guardar el token
 const { accessToken } = await new AuthApi(new Configuration({ basePath: BASE }))

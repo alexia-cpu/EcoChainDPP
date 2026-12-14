@@ -19,6 +19,7 @@ backend/
 ├── app/errors.py        Errores RFC 9457 (application/problem+json), sin trazas
 ├── app/schemas.py       Modelos de entrada/salida (copian el contrato; extra = 422)
 ├── app/repository.py    Consultas SQL (parametrizadas)
+├── app/pagination.py    Paginación de los listados por cursor (fecha + id del último elemento, en base64)
 ├── app/routers/         Un router por tag del contrato: auth, users, entities, platform, dpp, lifecycle, recycling
 ├── app/security/        PT6: passwords.py (argon2id), tokens.py (JWT + refresh),
 │                        ratelimit.py (429 en el login), deps.py (rol → 403, token → 401),
@@ -42,12 +43,12 @@ backend/
 
 | Variable | Por defecto | Para qué |
 |---|---|---|
-| `DATABASE_URL` | `postgresql+psycopg://ecochain:ecochain@localhost:5432/ecochain` | Conexión a PostgreSQL. En Kubernetes, desde un Secret |
-| `JWT_SECRET` | — (**obligatoria**, ≥ 32 caracteres) | Secreto HS256 de los access tokens. En Kubernetes, desde un Secret. Sin ella la API no arranca |
+| `DATABASE_URL` | `postgresql+psycopg://ecochain:ecochain@localhost:5432/ecochain` | Conexión a PostgreSQL. Secreta: en VM2, en `.env.production` |
+| `JWT_SECRET` | — (**obligatoria**, ≥ 32 caracteres) | Secreto HS256 de los access tokens. Secreta (en VM2, en `.env.production`). Sin ella la API no arranca |
 | `ACCESS_TOKEN_TTL` | `900` | Validez del access token (s) |
 | `REFRESH_TOKEN_TTL` | `604800` | Validez del refresh token (s, 7 días) |
 | `LOGIN_RATE_LIMIT` | `5` | Intentos de login por minuto, por IP y por email |
-| `PLATFORM_PRIVATE_JWK` | — | Clave privada de la plataforma (JWK secp256k1 en JSON). En Kubernetes, desde un Secret. Sin ella, `GET /v1/platform/did.json` responde `503` y un depósito que se aceptaría también; si no es válida, la API no arranca |
+| `PLATFORM_PRIVATE_JWK` | — | Clave privada de la plataforma (JWK secp256k1 en JSON). Secreta (en VM2, en `.env.production`). Sin ella, `GET /v1/platform/did.json` responde `503` y un depósito que se aceptaría también; si no es válida, la API no arranca |
 | `RECYCLING_SESSION_TTL` | `300` | Duración de una sesión de reciclaje (s) |
 | `ML_CONFIDENCE_THRESHOLD` | `0.80` | Confianza mínima de la clasificación para aceptar un depósito |
 | `ID_BASE_URL` | `https://id.ecochain.local` | Dominio del QR: un DPP nuevo tiene que llevar `{ID_BASE_URL}/dpp/{itemNumber}` como `credentialSubject.id`. **En VM2: `https://alana.shark-caiman.ts.net`**, donde `/dpp/{id}` es la página del DPP de la web app (el QR se abre con la cámara del móvil) |
@@ -155,6 +156,10 @@ docker compose -f pt2-dpp-api/backend/docker-compose.yml -f pt5-blockchain/netwo
 pt5-blockchain/ecochain.sh down          # parar (reset borra la cadena)
 ```
 
+**En VM2** la API usa la red Besu de PT5 en VM3 (`172.16.4.60:8545`, solo red interna) desde el 20/11: anclas,
+`verify` y recompensas `CONFIRMED`. Las `ECOCHAIN_*` están en `.env.production`. No se debe reiniciar la BD de VM2:
+la cadena de VM3 no se reinicia y los envases ya reciclados on-chain no volverían a dar ECO.
+
 ⚠️ Si se borra la BD (`down -v`), hay que resetear también la cadena (`ecochain.sh reset` y `up`), o los envases de ejemplo ya estarán anclados y reciclados.
 
 ## Ejecutar
@@ -204,7 +209,7 @@ Si ya existen, no se tocan. **Credenciales solo de prueba**, no las uséis en na
   y después del envío).
 - El punto limpio es la entidad **Punt Verd Demo** (`1b6f675f-765b-4971-b8d4-bc8fe279d84d`, rol
   `RECYCLING_POINT`): el ciudadano abre la sesión con `POST /v1/recycling/sessions {"pointId": "1b6f675f-…"}` y el
-  móvil del punto (token de PuntVerd) registra el depósito con `POST /v1/recycling/deposits`. Los DTE de reciclaje los
+  la web app del punto limpio (sesión de PuntVerd, con el modelo de PT1 en el navegador) registra el depósito con `POST /v1/recycling/deposits`. Los DTE de reciclaje los
   firma la plataforma, así que su clave de `examples/demo-keys/` no se usa en la demo.
 - **DPP de demo ya cargados** (migraciones `0007` y `0008`): 12 envases de Hacendado, 2 por clase del modelo de PT1
   (lata → `metal`, botella PET → `plastic`, botella de vidrio → `glass`, brick → `cardboard`, pila → `battery`,
@@ -240,14 +245,12 @@ y pytest no puede cargarlos en la misma sesión.
 - Variables en `.env.production` (no se suben al repo): `DATABASE_URL`, `JWT_SECRET`,
   `PLATFORM_PRIVATE_JWK`, `CORS_ALLOWED_ORIGINS` y `FORWARDED_ALLOW_IPS` (tabla de arriba). La imagen no
   lleva ningún secreto.
-- La API solo escucha en `127.0.0.1:8000` de VM2. **Estado a 14/11:** imagen y migraciones al día,
-  pero **sin URL pública**: el NAT `nattech.fib.upc.edu:40410` lleva al puerto 8080 de VM2 y ahí no
-  escucha nada. Solo se llega por túnel SSH (VPN de la UPC + `ssh -p 22041 -L 18000:127.0.0.1:8000 alumne@nattech.fib.upc.edu`).
-- Con Podman sin root, la API ve **todas** las peticiones desde `10.89.0.17` (red `10.89.0.0/24`), así
-  que el límite de login lo comparten todos los usuarios. Publicar `8080:8000` no lo arregla: hace falta
-  un proxy que pase la IP real. Propuesta: nginx en el host, en el 8080, con
-  `proxy_set_header X-Forwarded-For $remote_addr` hacia `127.0.0.1:8000`, y `FORWARDED_ALLOW_IPS=10.89.0.0/24`.
-  Si la FIB da HTTPS, se configura en el mismo nginx.
+- La API solo escucha en `127.0.0.1:8000` de VM2. Desde fuera se llega por el túnel HTTPS
+  (`https://alana.shark-caiman.ts.net/v1/…`, ver «HTTPS para la demo») o, con la VPN de la UPC, por túnel
+  SSH (`ssh -p 22041 -L 18000:127.0.0.1:8000 alumne@nattech.fib.upc.edu`).
+- `FORWARDED_ALLOW_IPS=10.89.0.0/24` (red de Podman): la API solo se fía de `X-Forwarded-For` si viene del
+  puente. Aun así, con Podman sin root todos los clientes llegan con la misma IP interna, así que el límite
+  de login **por IP** se comparte (el de por email funciona). Riesgo aceptado del prototipo.
 - Al arrancar, `alembic upgrade head` crea o actualiza el esquema, los usuarios de la demo (`0002`–`0004`), las wallets (`0005`), la cola de la blockchain (`0006`) y los DPP de demo (`0007`, sustituidos por la `0008`).
 - Healthcheck sobre `GET /health`, puerto 8000.
 - La imagen corre como usuario sin privilegios (`appuser`, uid 10001).
@@ -256,15 +259,18 @@ y pytest no puede cargarlos en la misma sesión.
   plataforma, los logins de CalvoCalvet y PuntVerd, que estén los 12 DPP de demo y en qué estado, la
   verificación de una lata y una sesión con un depósito **rechazado a propósito** (confianza 0.10 →
   `LOW_CONFIDENCE`), para no gastar ningún envase de la demo. `--solo-lectura` se salta la sesión y el depósito.
-  Hace 2 logins: no lo lances más de dos veces por minuto (límite por IP).
+  Hace 2 logins: no lo lances más de dos veces por minuto (límite por IP). Por el túnel:
+  `python3 tools/smoke_vm2.py https://alana.shark-caiman.ts.net` (ahí `/health` no se expone; usa `/v1/healthz`).
+- **Monitor de la demo:** `tools/demo_monitor.sh` (en VM2; tmux con la actividad en lenguaje normal, la
+  blockchain y la API). Solo lee: no toca la BD ni los contenedores.
 
 ### HTTPS para la demo (túnel)
 
 La FIB no puede dar IP pública ni dominio (respuesta del 16/11). Sin HTTPS, el navegador del móvil del
-punto limpio no deja usar la cámara, así que no se podría leer el QR ni clasificar. La propuesta es un
-**túnel saliente** desde VM2: **Tailscale Funnel** (`https://<máquina>.<tailnet>.ts.net`, certificado
-válido y nombre fijo, gratis y sin abrir puertos). Como plan B, el túnel rápido de Cloudflare
-(`cloudflared tunnel --url …`), aunque su URL cambia en cada reinicio. Instalarlo es trabajo de PT3.
+punto limpio no deja usar la cámara, así que no se podría leer el QR ni clasificar. Solución, en uso
+desde el 17/11: un **túnel saliente** desde VM2 con **Tailscale Funnel** → `https://alana.shark-caiman.ts.net`
+(certificado válido, nombre fijo, sin abrir puertos). Camino: Funnel → nginx de la web app → puente Go → API.
+Usado en la demo del 27/11 y en la presentación final.
 
 Lo que necesita la API:
 
@@ -277,8 +283,6 @@ Lo que necesita la API:
   web app añade la IP del cliente a `X-Forwarded-For` y el puente la conserva. Hay que comprobarlo en
   `podman logs` con un login desde fuera: tiene que salir la IP del móvil, no la de una red interna. Si no
   sale, todos comparten el límite de 5 logins/min.
-- **Ojo:** hoy en VM2 solo corren `db` y `api` (compose de la raíz). `webapp/docker-compose.yml` incluye
-  **su propia** copia de `db` y `api`. No se pueden levantar los dos: PT3 y PT4 tienen que decidir cómo se
-  añaden el puente y la web en VM2 contra la misma API y la misma BD.
+- En VM2 corren `db`, `api`, `bridge` y `web` en un mismo compose (desde el 16/11), contra la misma BD.
 - Los DID siguen siendo `did:web:api.ecochain.local:…`. El túnel no los cambia, y la verificación de la
   demo no los resuelve por red.

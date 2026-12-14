@@ -1,6 +1,6 @@
 # Identity Resolver (PT2)
 
-Servicio al que apunta el QR de cada envase (`https://id.ecochain.local/dpp/{itemId}`). Implementa el contrato `../api/resolver.openapi.yaml` (UNTP Identity Resolver).
+Servicio al que apuntaría el QR de cada envase (`{ID_BASE_URL}/dpp/{itemId}`; por defecto `https://id.ecochain.local`). Implementa el contrato `../api/resolver.openapi.yaml` (UNTP Identity Resolver).
 
 | Petición | Respuesta |
 |---|---|
@@ -16,6 +16,8 @@ Servicio al que apunta el QR de cada envase (`https://id.ecochain.local/dpp/{ite
 curl -i http://localhost:8000/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12                            # → API (JSON)
 curl -i -H "Accept: text/html" http://localhost:8000/dpp/6f1c2b8e-4a7d-4e2b-9c1a-3d5e7f9a0b12     # → web app
 ```
+
+**Despliegue:** en la demo no se desplegó (PT3 tiene unos manifests de Kubernetes de prueba en `k8s/`, que no se usan en VM2). Con `ID_BASE_URL=https://alana.shark-caiman.ts.net` el QR ya lleva a la página del DPP de la web app, y un programa usa `GET /v1/dpp/{id}` de la API.
 
 El resolver **no verifica nada**: solo indica dónde están las credenciales. De momento construye los enlaces a partir del id, sin consultar la API (ya implementada): conectarlo para que compruebe que el envase existe está pendiente.
 

@@ -1,8 +1,9 @@
 # Seguridad (PT6)
 
-**Estado a 16/11:** las §1–§3 empezaron siendo el plan inicial (semana del 20/10) y ya están
-implementadas en la API (`backend/`), salvo lo marcado como pendiente. La §4 recoge cómo se despliega
-la demo (VM2) y qué riesgos aceptamos. La §6 resume los riesgos aceptados para el informe del 09/12.
+**Estado a 14/12:** las §1–§3 empezaron siendo el plan inicial (semana del 20/10) y están
+implementadas en la API (`backend/`), salvo lo marcado como pendiente. La §4 recoge cómo se desplegó
+la demo (VM2) y qué riesgos aceptamos. La §6 resume los riesgos aceptados, recogidos en el informe PT6
+(`docs/informe-seguretat-pt6.pdf`).
 
 Hay dos problemas distintos que no hay que confundir:
 
@@ -27,7 +28,7 @@ y `verify_dte_jwt()` para eventos (DTE). Las dos están integradas en la API: la
 - **Quién firma qué:**
   - DPP → el fabricante.
   - Eventos de la cadena (envío, recepción, venta, reutilización) → la entidad que actúa.
-  - Evento de reciclaje → la **plataforma** (`did:web:api.ecochain.local:v1:platform`, `GET /platform/did.json`), porque lo genera la API al validar el depósito. Su clave privada va en un Secret de Kubernetes.
+  - Evento de reciclaje → la **plataforma** (`did:web:api.ecochain.local:v1:platform`, `GET /platform/did.json`), porque lo genera la API al validar el depósito. Su clave privada va en la variable secreta `PLATFORM_PRIVATE_JWK` (en VM2, en `.env.production`).
 - **Integridad a largo plazo:** `credentialDigest = sha256(JWT)` se ancla en la blockchain (PT5).
 
 ### 1.2 Pipeline de verificación
@@ -53,11 +54,11 @@ Cualquier paso que falla → `400` con la lista de comprobaciones fallidas (`Ver
 ### 1.3 Gestión de claves
 
 - **La clave privada nunca llega a la API.** Cada entidad firma en su lado y solo registra la pública. La BD rechaza un JWK que contenga la parte privada (`CHECK ... NOT public_jwk ? 'd'`).
-- **Claves de transacción de la blockchain** (PT5): en el contrato de Lucas, cada empresa tiene su propia cuenta on-chain, y la API envía las transacciones en su nombre y paga el gas. Las claves van en **Secrets de Kubernetes**, nunca en el repositorio ni en la imagen Docker, y se coordinan con PT3. Son: el admin del contrato, la cuenta de cada entidad (`entities.chain_account`) y la de la plataforma. Detalle en `docs/interfaces.md` §2.2.
+- **Claves de transacción de la blockchain** (PT5): en el contrato de Lucas, cada empresa tiene su propia cuenta on-chain, y la API envía las transacciones en su nombre y paga el gas. Las claves van en **variables de entorno secretas** (en VM2, en `.env.production`), nunca en el repositorio ni en la imagen Docker. Son: el admin del contrato, la cuenta de cada entidad (`entities.chain_account`) y la de la plataforma. Detalle en `docs/interfaces.md` §2.2.
   - **No son las claves de firma.** La cuenta de transacciones de una entidad es distinta de su clave de firma (la BD lo impide con `chain_account <> eth_address`). Si se comprometiera el backend, se podrían enviar transacciones, pero no inventarse credenciales: `anchorDppSigned` exige la firma de un emisor de confianza (`trustedIssuers`).
-  - **Implementación (14/11):** la API lee esas claves de las variables `ECOCHAIN_ADMIN_KEY`, `ECOCHAIN_PLATFORM_KEY` y `ECOCHAIN_RELAYER_KEYS` (o del fichero `api.env` que genera `pt5-blockchain/ecochain.sh up`, con `ECOCHAIN_ENV_FILE`). En VM2 tienen que ir en `.env.production`, nunca en el repo ni en la imagen. Solo las usa `backend/app/blockchain.py`.
+  - **Implementación (14/11):** la API lee esas claves de las variables `ECOCHAIN_ADMIN_KEY`, `ECOCHAIN_PLATFORM_KEY` y `ECOCHAIN_RELAYER_KEYS` (o del fichero `api.env` que genera `pt5-blockchain/ecochain.sh up`, con `ECOCHAIN_ENV_FILE`). En VM2 están en `.env.production` (desde el 20/11), nunca en el repo ni en la imagen. Solo las usa `backend/app/blockchain.py`.
   - **Riesgo aceptado:** la API tiene la clave de admin del contrato, así que una API comprometida podría dar de alta un emisor falso (`setIssuer`) y anclar credenciales suyas, o acuñar ECO con `recordRecycling` (la cantidad la pone la API). En producción, el admin estaría en una cartera aparte (multifirma) y no en la API.
-  - **Mitigación en curso con PT5 (14/11):** Lucas propone fijar la recompensa en el contrato, para que una API comprometida no pueda acuñar lo que quiera. Nuestra contrapropuesta: una sola función `recordRecycling(dppKey, citizen, uint8 material)` con una tabla pública `REWARDS[6]`, y la API pasa el material en lugar de la cantidad. Pendiente de que PT5 cambie el contrato.
+  - **Mitigación propuesta a PT5 (14/11), no aplicada:** Lucas propuso fijar la recompensa en el contrato, para que una API comprometida no pueda acuñar lo que quiera. Nuestra contrapropuesta: una sola función `recordRecycling(dppKey, citizen, uint8 material)` con una tabla pública `REWARDS[6]`, y la API pasaría el material en lugar de la cantidad. El contrato final sigue recibiendo `amount`: queda como riesgo aceptado y trabajo futuro (§6).
   - **Disponibilidad:** la blockchain nunca bloquea la API (patrón *outbox*, `docs/interfaces.md` §2.4). Lo que va a la cadena se apunta en `chain_jobs` en la misma transacción que el dato: no se pierde nada si la red cae, y no se duplica al reintentar (el gateway es idempotente).
 - **Claves de demo** (`examples/demo-keys/`): solo para pruebas y marcadas como tales.
 - **Rotación:** se registra una clave nueva como `#key-2` en el DID document. Las credenciales antiguas siguen siendo verificables con `#key-1`.
@@ -91,10 +92,10 @@ o quitar roles con `PATCH /entities/{id}`.
 | Elemento | Decisión |
 |---|---|
 | Credenciales de usuario | Email + contraseña. Hash **argon2id** (librería `argon2-cffi`) |
-| Token de acceso | **JWT** firmado por el servidor (HS256 con secreto en un Secret de K8s), validez **15 min** |
+| Token de acceso | **JWT** firmado por el servidor (HS256 con el secreto de la variable `JWT_SECRET`; en VM2, en `.env.production`), validez **15 min** |
 | Claims del token | `sub` (userId), `roles` (lista: `[CITIZEN]`, los de la entidad, o `[ADMIN]`), `entityId` (si aplica), `iat`, `exp`, `jti` |
 | Renovación | *Refresh token* opaco y aleatorio, validez 7 días, **rotación** en cada uso. En la BD solo se guarda su sha256 (`refresh_tokens`); si se reutiliza uno ya rotado, se revocan todos los del usuario |
-| Transporte | Objetivo: solo **HTTPS**. En el prototipo no hay Kubernetes ni IP pública: ver §4.1 (túnel HTTPS para la demo) |
+| Transporte | Objetivo: solo **HTTPS**. En el prototipo no hay IP pública: HTTPS por el túnel de §4.1 |
 | Fuerza bruta | Límite de intentos en `/auth/login` (p. ej. 5/min por IP y por email) → `429` |
 | IP real detrás de un proxy | La API solo acepta `X-Forwarded-For` de los proxies de `FORWARDED_ALLOW_IPS` (uvicorn), leyendo de derecha a izquierda; de cualquier otro origen, la ignora. Así el límite por IP no se comparte entre todos los usuarios del proxy, y un cliente no puede inventarse una IP para saltárselo. `*` no se acepta |
 | Entidades | Las cuentas de entidades (fabricante, punto limpio…) las crea un ADMIN. El registro público solo crea ciudadanos |
@@ -150,7 +151,7 @@ Los datos del DPP son **públicos a propósito**: el objetivo del pasaporte es l
 - **CORS:** solo los orígenes de `CORS_ALLOWED_ORIGINS` (la web app) pueden leer respuestas desde el navegador; sin la variable, ninguno. Lista explícita (`*` no se acepta), métodos y cabeceras limitados a los del contrato y sin `allow_credentials`: la sesión va en `Authorization: Bearer`, no en cookies, así que otra web no puede actuar en nombre del usuario. CORS no sustituye a la autenticación: solo controla qué páginas pueden leer las respuestas desde un navegador.
 - **Wallets de los ciudadanos:** si el ciudadano no da su propia dirección al registrarse, la API genera un par de claves secp256k1 y **guarda solo la dirección**; la clave privada se descarta en el momento (`app/security/wallets.py`). Así la API no custodia claves de usuarios y no hay secretos de ciudadanos que robar. Limitación aceptada: los ECO de una wallet generada quedan registrados y visibles on-chain, pero no se pueden transferir. Si el ciudadano quiere usarlos, pone su propia wallet con `PATCH /users/me` (los siguientes ECO van ahí).
 - **Recompensa según el DPP, no según el ML:** la cantidad de ECO depende del material del envase que dice su DPP firmado (`REWARD_BY_MATERIAL` en `config.py`), no de lo que diga la cámara. Como además el material del ML tiene que coincidir con el del DPP, no se puede subir la recompensa engañando al modelo.
-- **Secretos:** nunca en el repo. `.gitignore` excluye `.env` y `*.private.jwk` (salvo las claves de demo de `examples/demo-keys/`). En VM2 van en `.env.production`, fuera del repo; el CI despliega con una clave SSH guardada en los *Secrets* de GitHub. Pendiente: un escáner de secretos en el CI (p. ej. gitleaks), a proponer a PT3.
+- **Secretos:** nunca en el repo. `.gitignore` excluye `.env` y `*.private.jwk` (salvo las claves de demo de `examples/demo-keys/`). En VM2 van en `.env.production`, fuera del repo; el CI despliega con una clave SSH guardada en los *Secrets* de GitHub. Trabajo futuro: un escáner de secretos en el CI (p. ej. gitleaks).
 - **Revisión del resto de servicios** (encargo del PT6): ya no hay servicio de inferencia (PT1 corre en el navegador, ver arriba). El nodo de la blockchain (PT5) no debe ser accesible desde fuera: la API habla con él directamente, por la red interna.
 
 ---
@@ -161,7 +162,7 @@ Los datos del DPP son **públicos a propósito**: el objetivo del pasaporte es l
 
 - **Situación (16/11):** la FIB no puede dar IP pública ni dominio. VM2 solo tiene una redirección de puertos del NAT (`nattech.fib.upc.edu:40410` → `:8080`), sin HTTPS.
 - **Por qué hace falta HTTPS:** el navegador del móvil no deja usar la cámara (`getUserMedia`) fuera de un origen seguro, y sin cámara el punto limpio no puede leer el QR ni clasificar. Además, sin TLS las contraseñas y los tokens viajarían en claro.
-- **Propuesta:** **Tailscale Funnel** en VM2. VM2 abre la conexión hacia fuera, así que no hay que abrir puertos, y se obtiene un nombre fijo (`https://<máquina>.<tailnet>.ts.net`) con certificado válido. Plan B: el túnel rápido de Cloudflare (URL que cambia en cada reinicio). Se descartan la VPN de la UPC y eduroam: no dan HTTPS y el público de la demo no tendría acceso. Lo instala PT3.
+- **Solución (activa desde el 17/11):** **Tailscale Funnel** en VM2, en `https://alana.shark-caiman.ts.net`. VM2 abre la conexión hacia fuera, así que no hay que abrir puertos, y se obtiene un nombre fijo con certificado válido. Plan B descartado: el túnel rápido de Cloudflare (URL que cambia en cada reinicio). Se descartaron la VPN de la UPC y eduroam: no dan HTTPS y el público de la demo no tendría acceso. Lo montó PT3.
 - **Arquitectura:** el túnel apunta a la web app (nginx), que reenvía `/v1/` al puente Go, y este a la API. La API sigue escuchando solo en `127.0.0.1:8000`. Como el navegador lo ve todo en el mismo origen, **no hace falta abrir CORS**.
 - **Límite:** TLS termina en el agente de Tailscale de VM2; dentro de la máquina, el tráfico va en claro por la interfaz local. Lo aceptamos: no sale de VM2.
 
@@ -170,27 +171,29 @@ Los datos del DPP son **públicos a propósito**: el objetivo del pasaporte es l
 Hasta ahora a VM2 solo se llegaba con la VPN de la UPC. Con el túnel, **cualquiera** puede llegar a la web app y, a través de ella, a la API. Antes de abrirlo:
 
 - **Usuarios de demo:** sus contraseñas están en `backend/README.md` (repo privado), y entre ellos hay un **ADMIN**. Con la API expuesta, quien las conozca puede crear entidades o desactivar las existentes. Medida: abrir el túnel **solo durante la demo** y las pruebas, o cambiar la contraseña de La_Coordi en VM2.
-- **Límite de login por IP:** con Podman sin root, la API ve todas las peticiones desde la pasarela (`10.89.0.17`), y todos los usuarios compartirían el límite de 5 intentos por minuto. Para que vea la IP real, la cadena nginx → puente tiene que conservar `X-Forwarded-For` (ya lo hace) y `FORWARDED_ALLOW_IPS` tiene que incluir la red del puente. Hay que comprobarlo en los logs con un login desde fuera.
+- **Límite de login por IP:** con Podman sin root, la API ve todas las peticiones desde la pasarela (`10.89.0.17`), y todos los usuarios compartirían el límite de 5 intentos por minuto. Para que vea la IP real, la cadena nginx → puente tiene que conservar `X-Forwarded-For` (ya lo hace) y `FORWARDED_ALLOW_IPS` tiene que incluir la red del puente. Resultado: nginx pasa `X-Forwarded-For $remote_addr` y `FORWARDED_ALLOW_IPS=10.89.0.0/24`, así que una IP falsa no se cuela; pero con Podman sin root todos los clientes llegan con la misma IP interna, de modo que el límite **por IP** se comparte (el de por email funciona). Riesgo aceptado (§6).
 - **Documentación interactiva:** FastAPI publica `/docs` y `/openapi.json`. No es secreto (el contrato está en el repo), pero tampoco está pensado para el público. A través de la web app solo se reenvía `/v1/`, así que no quedan expuestos.
 - **Acceso a las VMs:** SSH como `alumne` con la contraseña por defecto de la asignatura, que es débil. Hoy solo se puede entrar con la VPN. Si se instala Tailscale, conviene cambiarla y entrar con clave SSH, y no activar Tailscale SSH.
 
 ### 4.3 Verificación tras cada despliegue
 
 - `tools/smoke_vm2.py` comprueba la API desplegada: health, clave de la plataforma cargada, logins, que están los 12 DPP de demo y en qué estado, verificación de una firma y el flujo del punto limpio con un depósito **rechazado a propósito**, para no gastar ningún envase de la demo.
-- **Resultado del 16/11 en VM2:** todo OK (imagen `294f8be`). Ningún DPP está anclado y no hay ECO, porque en VM2 todavía no hay red blockchain: los trabajos se quedan en la cola `chain_jobs` (patrón *outbox*) y se enviarán cuando la red esté disponible. La API funciona igual sin blockchain.
+- **Resultado del 16/11 en VM2:** todo OK (imagen `294f8be`), aún sin blockchain: los trabajos se quedaron en la cola `chain_jobs` (patrón *outbox*) y la API funcionó igual.
+- **Desde el 20/11** la API de VM2 usa la red Besu de VM3: la cola se vació (anclas `CONFIRMED`) y un depósito real dio 10 ECO `CONFIRMED`. Por el túnel: `python3 tools/smoke_vm2.py https://alana.shark-caiman.ts.net`.
+- **Demo del 27/11:** flujo completo (fabricación → cadena → reciclaje → ECO) y ataques bloqueados: límite de login (`429`), DPP y DTE modificados, DTE de una entidad que no toca, escaneos erróneos, doble reciclaje y comprobación de hashes.
 
 ---
 
-## 5. Pendiente de decidir con el equipo
+## 5. Decisiones con el equipo y temas abiertos
 
 - **Sesión del ciudadano en el punto limpio (decidido el 09/11 para el prototipo):** el nodo usa una cuenta `RECYCLING_POINT`, no envía `sessionId` y la API usa la sesión abierta en ese punto. Si no hay exactamente una, `409` y no se registra nada: nunca se dan tokens a quien no toca. Limitaciones aceptadas: (1) solo un ciudadano a la vez por punto; (2) abrir una sesión no demuestra estar físicamente allí, así que alguien podría abrirla a distancia para llevarse la recompensa de otro o, abriendo una segunda, bloquear el punto hasta 5 min. Mejora prevista: que el ciudadano enseñe un QR de un solo uso que el punto escanee.
-- **Quién firma los DPP y los eventos en la demo:** un script con la clave de demo de la entidad (`tools/dpp_vc.py issue`) o una pantalla en la web app de entidad (PT4) que firme en el navegador.
+- **Quién firma los DPP y los eventos en la demo (decidido):** los scripts de `tools/` (`dpp_vc.py`, `demo_*.py`) con las claves de demo de cada entidad; la web app (`/register-dpp`, `/update-status`) solo sube el `.vc.jwt` ya firmado. Ninguna clave privada pasa por la web ni por la API.
 - **did:web y la blockchain:** si el DID document solo está en nuestro servidor y desaparece, ya no se podrían verificar las credenciales. El contrato de PT5 ya guarda las direcciones de los emisores de confianza (`trustedIssuers`) y la empresa de cada cuenta (`companyId = keccak256(DID)`). Falta vincular directamente cada DID con su dirección de firma (por ejemplo, `issuerOf(didHash)`); a hablar con PT5.
 - **Revocación** (Bitstring Status List): después del prototipo.
 
 ---
 
-## 6. Riesgos aceptados en el prototipo (para el informe del 09/12)
+## 6. Riesgos aceptados en el prototipo (recogidos en el informe PT6)
 
 | Riesgo | Por qué lo aceptamos | Mitigación actual / en producción |
 |---|---|---|
@@ -198,10 +201,10 @@ Hasta ahora a VM2 solo se llegaba con la VPN de la UPC. Con el túnel, **cualqui
 | API accesible desde Internet durante la demo, con usuarios de demo conocidos (incluido un ADMIN) | Hace falta para que el público pruebe la demo | Abrir el túnel solo en la demo; cambiar la contraseña del ADMIN en VM2 (§4.2) |
 | Un ciudadano a la vez por punto; sesión abierta a distancia | Simplicidad del prototipo (§5) | `409` si hay más de una sesión. Futuro: QR de un solo uso que escanea el punto |
 | Clasificación del ML hecha por el cliente (navegador del punto) | No hay servicio de inferencia | Validación contra el DPP firmado, rol `RECYCLING_POINT`, recompensa según el DPP (§3) |
-| La API tiene la clave de admin del contrato y decide la cantidad de ECO | Una sola pieza envía todas las transacciones | Recompensa fija en el contrato (propuesta a PT5, §1.3). En producción, admin multifirma |
+| La API tiene la clave de admin del contrato y decide la cantidad de ECO | Una sola pieza envía todas las transacciones | Recompensa fija en el contrato (propuesta a PT5, no aplicada; §1.3). En producción, admin multifirma |
 | Wallets generadas sin clave: sus ECO no se pueden transferir | La API no custodia claves de ciudadanos | El ciudadano puede poner su wallet con `PATCH /users/me` (§3) |
 | Contraseña débil de las VMs | La da la asignatura; hoy solo se entra con la VPN | Cambiarla y usar clave SSH si VM2 queda expuesta (§4.2) |
-| Límite de login compartido si no llega la IP real | Podman sin root oculta la IP del cliente | Cadena de `X-Forwarded-For` + `FORWARDED_ALLOW_IPS` (§4.2) |
+| Límite de login compartido si no llega la IP real | Podman sin root oculta la IP del cliente | Cadena de `X-Forwarded-For` + `FORWARDED_ALLOW_IPS` (§4.2): con Podman sin root sigue compartido; el límite por email sí funciona |
 | did:web depende de nuestro servidor | Prototipo sin dominio real | Vincular DID y dirección de firma en el contrato (§5) |
 | El QR depende del nombre de Tailscale (`alana.shark-caiman.ts.net`) | La FIB no da dominio propio | Si cambia, los QR impresos solo funcionan dentro de la app. En producción, un dominio propio y estable (como GS1 Digital Link) |
 | La migración `0008` borró DPP de prueba con los triggers desactivados | Cambiar el dominio de los envases de demo | Solo ids fijos de prueba; triggers reactivados en la misma transacción (§3) |

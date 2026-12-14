@@ -13,7 +13,7 @@ Imprimir hoja-qr.png (o cada PNG suelto) y pegar cada QR en un objeto del materi
 
 Cada QR contiene el productId: https://alana.shark-caiman.ts.net/dpp/3f0a6c1e-8b2d-4e57-9a13-6c7d8e9f0aXY
 (X = material 1..6 en el orden de arriba, Y = unidad 1..2). Con la cámara del móvil abre la página del
-DPP en VM2 (Tailscale Funnel); desde la app del punto limpio se lee como texto, igual que antes.
+DPP en VM2 (Tailscale Funnel); desde la web app del punto limpio (/identify) se lee como texto y se envía tal cual en productId.
 
 Un envase aceptado queda RECYCLED y no se puede reciclar otra vez (ALREADY_RECYCLED). Los rechazos
 (confianza baja, material distinto) no lo gastan. En local: docker compose down -v para empezar de cero.
